@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-11-29 聊天文本选择覆盖 C168.4
+
+- `MaterialMarkdown` 默认代码块从 Material `Text` 换成 `SelectableContent` + `BetterText`，横向滚动和等宽样式保持不变。
+- 工作区 Markdown 预览的代码块浅色下已点验可长按选择；深色主题确认代码文字可读，未重复验长按。浮动窗口按实现推断走同一外层容器，未点验；语言标签、图片替代文本仍未覆盖。
+- 测试：app 编译/单测/spotless/markdownlint 通过；设备上工作区预览的代码块已点验，浮动窗口未点验。
+
 ## 2026-11-29 聊天文本选择覆盖 C168.3
 
 - `DiffView` 和 `CodeHighlightText` 增加 AndroidX `SelectionContainer`，覆盖 diff 行、search_web fallback JSON 和 workspace_read/write_file 摘要里的代码；工作区详情代码块走既有的 `HighlightCodeBlock`，未改。

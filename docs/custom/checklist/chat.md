@@ -602,3 +602,11 @@
 - 理由：两者都是 Compose `Text`，`SelectableContent` 对它们无效；DiffView 和工具代码预览没有复制入口，长按选择是直接补充。横向滚动仍是 `Column` 自身的 `horizontalScroll`（在选择容器内）；选择容器包住整个 `Column`（含 clip/background/IntrinsicSize/padding）。长按后的拖动由行内 `Text` 的选区手势消费，普通拖动仍归横向滚动。
 - 合并注意：`DiffView` 的横向滚动、行截断和增减色背景不变；`CodeHighlightText` 的调用方（workspace 文件摘要、search 详情 fallback JSON）仍控制 maxLines/softWrap/overflow；`modifier` 仍作用在文本上，不作用于选择容器。没有新字符串或数据结构。`MaterialMarkdown` 默认代码块、浮动窗口代码块和工作区预览里的 Material 代码块仍不在本批；C168.2 仍缺列表里的 DiffView/CodeHighlightText 由本节补上。
 - 测试：`:app:compileGithubDebugKotlin`、`:ui:compileDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，DiffView 横向滚动加长按、工具代码预览的选择/复制未做设备点验。
+
+### C168.4 MaterialMarkdown 默认代码块
+
+- 来源：延续 C168 的 surface 审计；不是上游提交。
+- 落点：`MaterialMarkdown.kt` 的默认 `CodeBlock` 把 Compose `Text` 换成 `SelectableContent { Row(horizontalScroll) { BetterText(AnnotatedString(block.code)) } }`；语言标签仍是普通 `Text`。
+- 理由：`MaterialMarkdown` 的默认代码块此前是 Material `Text`，外层 `SelectableContent` 只注册 BetterText，所以浮动窗口预览和工作区 Markdown 预览里的代码块长按不可选。换成 BetterText 后，有外层 `SelectableContent` 时并入同一个 registry，没有外层时自己建容器。
+- 合并注意：保持 `bodySmall` + `Monospace`、横向滚动、不强制折行；不引入语法高亮，和原实现一致；`BetterText` 不会像 Material `Text` 那样自动继承 `LocalContentColor`，样式里必须显式给 `color`，否则深色主题会变成黑字。语言标签、图片替代文本仍不可选；`MaterialMarkdown` 的代码块没有复制按钮，选择由系统工具栏提供。没有新字符串或数据结构。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；设备上浅色主题用 `selection-code.md` 验了工作区 Markdown 预览的代码块长按出 Copy/Select all；深色主题验了代码文字为浅色可读，深色下长按未重复验；浮动窗口代码块未点验。

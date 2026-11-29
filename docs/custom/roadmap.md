@@ -348,7 +348,7 @@
 
 ### 已知交互缺口
 
-- 聊天文本的长按选择/复制覆盖仍不完整：C168.1 已补翻译正文、上下文检查点、search_web/scrape_web 详情 Markdown 和浮动窗口预览；C168.2 补了错误卡正文、压缩卡展开内容、ask_user 问题/已答答案、search_web 摘要答案、scrape_web URL、workspace_shell 摘要和工作区 Markdown 预览。工作区预览只有 BetterText 段落可选，Material 代码块和图片替代文本仍不可选。仍缺：其余工具摘要与纯 Text 卡片、引用列表、浮动窗口代码块、`MaterialMarkdown` 默认代码块与工作区预览里的 Material 代码块、用户气泡点击取消选区、复制 sheet 只含 Text part、选择模式没有复制动作。后续按审计分 surface 处理：纯 Text 用 AndroidX `SelectionContainer`，BetterText 叶子继续用 `SelectableContent`，不要提到消息根或跨 sheet 复用 registry；设备上覆盖普通消息、流式、工具参数/结果、翻译、代码块、浮动窗口和选择模式。
+- 聊天文本的长按选择/复制覆盖仍不完整：C168.1 已补翻译正文、上下文检查点、search_web/scrape_web 详情 Markdown 和浮动窗口预览；C168.2 补了错误卡正文、压缩卡展开内容、ask_user 问题/已答答案、search_web 摘要答案、scrape_web URL、workspace_shell 摘要和工作区 Markdown 预览。工作区预览的正文与 Material 代码块都可选，图片替代文本仍不可选；C168.3/C168.4 已补 DiffView、工具代码预览和 MaterialMarkdown 代码块。仍缺：其余工具摘要与纯 Text 卡片、引用列表、图片替代文本、用户气泡点击取消选区、复制 sheet 只含 Text part、选择模式没有复制动作。后续按审计分 surface 处理：纯 Text 用 AndroidX `SelectionContainer`，BetterText 叶子继续用 `SelectableContent`，不要提到消息根或跨 sheet 复用 registry；设备上覆盖普通消息、流式、工具参数/结果、翻译、代码块、浮动窗口和选择模式。
 
 ### 提示词注入与世界书
 
