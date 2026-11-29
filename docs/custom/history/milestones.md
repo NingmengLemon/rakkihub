@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-11-29 聊天文本选择覆盖 C168.2
+
+- 给错误卡正文、压缩卡展开内容、ask_user 问题/答案、search_web 摘要、scrape_web URL、shell 摘要加 AndroidX `SelectionContainer`；工作区 Markdown 预览用 `SelectableContent`。
+- 按钮、输入框、折叠 header 留在容器外；其余工具摘要、引用、DiffView/代码块、浮动代码块、用户气泡和复制语义仍待后续。
+- 测试：app 编译/单测 885 条全过/spotless/markdownlint 通过；长按选区与按钮点击未做设备点验。
+
 ## 2026-11-28 聊天文本选择覆盖 C168.1
 
 - 补四类叶子 Markdown 的 `SelectableContent`：聊天内翻译正文、上下文检查点摘要、search_web answer、scrape_web content、浮动窗口预览。

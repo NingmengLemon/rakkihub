@@ -586,3 +586,11 @@
 - 理由：这些 surface 的正文此前没有 `SelectableContent`，长按不会出选区；围栏代码块经 `HighlightCodeBlock` 自带容器是例外。审计确认正文由 BetterText 渲染，补容器成本最低；布局、复制按钮和点击行为按实现推断不变，但未上机验证。
 - 合并注意：移植上游对这四个文件的改动时保留叶子上的 `SelectableContent`。`SelectableContent` 只对 BetterText 生效；Compose `Text` 的卡片、工具摘要、DiffView/CodeHighlightText 和浮动窗口代码块不在本批，需要后续换渲染原语或另建 AndroidX 容器。浮动窗口生成中会自动滚到底，长按建立选区后可能被继续滚动打断，这是已知限制，设备点验时确认。不要把容器提到消息根：`ChatMessage.kt` 里每个 Text part/SVG 段各自建容器，提到根会让 `ModalBottomSheet` 继承 `LocalInSelectionContainer`，复用外层 registry，出现跨窗口问题。翻译与检查点的按钮、折叠/编辑入口留在容器外。没有新字符串或数据结构。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，翻译、检查点、工具详情、浮动窗口的长按选区/复制未做设备点验。
+
+### C168.2 纯 Text 卡片、工具摘要与工作区 Markdown 预览
+
+- 来源：延续 C168.1 的 surface 审计；不是上游提交。
+- 落点：用 AndroidX `SelectionContainer` 包纯 Compose `Text`：`ErrorCard.kt` 的错误正文、`CompressionCard.kt` 展开后的压缩提示/摘要、`ChatMessageTools.kt` 的 ask_user 问题与已答答案、`BuiltinToolUIs.kt` 的 search_web 摘要 answer 与 scrape_web URL、`WorkspaceToolUIs.kt` 的 shell 摘要（命令/退出状态/输出）。`WorkspaceFileEditorPage.kt` 的工作区 Markdown 预览用 `SelectableContent` 包 `MaterialMarkdown`。
+- 理由：`SelectableContent` 只注册 BetterText；纯 `Text` 必须用 AndroidX `SelectionContainer` 才能长按选择。这些卡片此前没有复制入口或只能整条复制，长按选择是更直接的补充。
+- 合并注意：只包文本块，复制/关闭/重试/批准按钮、ask_user chip/输入框、压缩卡 header 的折叠点击都留在容器外；不要在已经包了 `SelectableContent` 的 Markdown 上再套 AndroidX 容器。`ErrorCard` 的标题与链接文本都在容器外，链接点击不受影响；错误卡自动消失的计时不会因选区暂停，默认关闭，设备验收时可确认。工作区 Markdown 预览是 BetterText 叶子，用 `SelectableContent`，不要提升到编辑器根。没有新字符串或数据结构。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 885 条全过、`spotlessCheck`、markdownlint 通过；ktlint 报出的新增缩进/import 排序已手工修正。没有 Compose UI 自动化测试，错误卡/压缩卡/ask_user/工具摘要/工作区预览的长按选区与按钮点击未做设备点验。仍缺的 surface（其余工具摘要、引用、DiffView/CodeHighlightText、浮动代码块、用户气泡点击、复制 sheet/选择模式语义）保持在 roadmap 的已知缺口里。

@@ -54,6 +54,7 @@ import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MaterialMarkdown
+import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
@@ -274,10 +275,12 @@ fun WorkspaceFileEditorPage(
                         .padding(innerPadding),
                 ) {
                     item {
-                        MaterialMarkdown(
-                            content = currentText,
-                            modifier = Modifier.padding(16.dp),
-                        )
+                        SelectableContent {
+                            MaterialMarkdown(
+                                content = currentText,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
                     }
                 }
 

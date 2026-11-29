@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -336,36 +337,38 @@ object ShellToolUI : ToolUIRenderer {
                 .joinToString("\n")
                 .trim()
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (command != null) {
-                Text(
-                    text = command,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    maxLines = SUMMARY_COMMAND_MAX_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (content != null) ShellExitStatus(content, MaterialTheme.typography.labelSmall)
-            if (combined.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                        .shimmer(isLoading = context.loading),
-                ) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (command != null) {
                     Text(
-                        text = combined.lineSequence().take(SUMMARY_MAX_LINES).joinToString("\n"),
+                        text = command,
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
-                        maxLines = SUMMARY_MAX_LINES,
+                        maxLines = SUMMARY_COMMAND_MAX_LINES,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+                if (content != null) ShellExitStatus(content, MaterialTheme.typography.labelSmall)
+                if (combined.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .shimmer(isLoading = context.loading),
+                    ) {
+                        Text(
+                            text = combined.lineSequence().take(SUMMARY_MAX_LINES).joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            maxLines = SUMMARY_MAX_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

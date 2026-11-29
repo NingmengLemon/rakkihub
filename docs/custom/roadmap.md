@@ -338,6 +338,7 @@
 - Gemini 缓存控制已调研，结论是不做 explicit `cachedContents`：默认 generateContent 路径的 implicit caching 已自动生效并解析成 cachedTokens，explicit 只支持 Gemini 3/2.5 且是 Beta，有 4096/2048 token 下限和按小时计的存储费，约 18 到 60 次复用才回本，还会关闭同一请求的 implicit caching。剩余可选小项：给 OpenAI 兼容入口的 usage 解析补一个 cached token 字段的兜底。
 - U+FFFD 替换字符按 C100 重新登记为独立行为对齐项，低优先级、不排期：经中转使用 Claude 时偶发，用户侧对照显示同一中转下官方 Claude Code 正常，中转方称不是服务端问题。2026-11-21 用 provider mock 做过一轮定位：把合法多字节文本按 7 字节切片写出、让字符跨写边界时，真实 ClaudeProvider 解码后逐字正确且没有 U+FFFD；只有线上字节本身非法（删掉一个续字节）时才复现出 U+FFFD。SSE 读取器是把字节缓冲到完整事件后再解码的，这条路径上分块边界不可能是原因；但 Web UI、其它 provider、中继在行以上的改写、以及线上已经是 U+FFFD 的情况都没有覆盖，要定位仍得在真实失败会话上抓原始字节。两个场景留在 `tools/provider-mock` 里作回归用例。不要先做全局替换字符清洗。
 - 简易文件管理器（未排期）：现在「设置 → 文件管理」只列 `upload/` 附件，工作区文件要进工作区详情的 Files tab，或从系统文件管理器通过 SAF 访问；两处能力也不一致（附件页有 OCR、清理，工作区页有导入/导出/分享/删除）。先定范围：只做统一入口和互相跳转，还是做一个只读的统一列表（附件 + 各本地工作区的 `files/`）；不做移动/重命名/新建文件夹这类通用管理器能力，远程工作区不暴露。落地时注意 `AttachmentCleaner` 的引用语义、大目录分页、缩略图与删除确认。
+- 工作区文本编辑器可选显示行号（未排期）：当前 `WorkspaceFileEditorPage` 用多行软换行 `TextField` 加等宽字体和统一滚动状态，没有行号 gutter；只读 LINUX 文本也用同一控件，Markdown/HTML 预览是另一分支。要做成可选开关，需要先定行号按逻辑行还是软换行后的视觉行、与 `scrollState` 和光标/选区的同步、大文件下的测量开销；不要引入完整代码编辑器依赖。
 - Dependabot PR 分批处理（进行中）：安全/patch 批次已完成 okhttp、jsoup、slf4j 与 slf4j-android、sshd、jmdns、pebble、quickjs、bouncycastle、uiautomator；web-ui 批次已完成 react 19.3、streamdown 2.8、ky 2.2、i18next 27、react-i18next 17、file-type 22、react-resizable-panels 4.24 等升级；Gradle 批次已完成 wrapper 9.9.1、AGP 9.5.2、KSP 2.3.14、Ktor 3.6.1、spotless 8.11.0 等升级，并把 haze 2.1.0 的玻璃样式 API 改到 `GlassStyle.material3` 与 `optics { }`。两批都在真机上看过对应界面与 Web Server。material3 `1.5.0-rc01` 与 `androidx.ink` `1.1.0-alpha11` 同一次升级落地并验过界面，对应的 PR 等 Dependabot 自行回收；两项目前都已有更新的版本（material3 1.5.0 正式版、ink alpha12），等新 PR 出来再按同样方式验。仍待处理：等 rehype-katex 支持后再升的 katex 0.19 与单独重排的 oxfmt；PR 不自动合并，合并或关闭前确认。
 - 上游更新挑选与移植（未排期）：`ref` 保持只读，按批次查看上游提交，优先 bugfix、安全修复和会影响现有行为的改动；每批一个主题，手工移植并带设备验收，不做整分支 merge。
 - 上游 issue 跟进（2026-11-22 调研）：候选与排序见 [`history/upstream.md`](history/upstream.md) 的「2026-11-22 issue 调研」。`conversation_search` 未按当前助手过滤与月之暗面思考参数分派已修（C154、C156）。`#2376` 自定义 body 的合并策略暂缓、目前没有需求：以后再做时，给 `CustomBody` 增加行级操作（默认 replace，可选 merge-by-name/append/prepend），只对 `tools` 做按名合并并保持本地顺序在前，其余数组仍原样拼接；不要照搬 Clash Party 的 `+` 键名语法，借它的「操作与值解耦」思路即可。
@@ -347,7 +348,7 @@
 
 ### 已知交互缺口
 
-- 聊天文本的长按选择/复制覆盖仍不完整：C168.1 已补翻译正文、上下文检查点、search_web/scrape_web 详情 Markdown 和浮动窗口预览；工具摘要/普通 `Text` 卡片、DiffView/CodeHighlightText、浮动窗口代码块、压缩/错误/引用卡、用户气泡点击取消选区、复制 sheet 只含 Text part 等仍缺。后续按审计分 surface 处理：纯 Text 用 AndroidX `SelectionContainer`，BetterText 叶子继续用 `SelectableContent`，不要提到消息根或跨 sheet 复用 registry；设备上覆盖普通消息、流式、工具参数/结果、翻译、代码块、浮动窗口和选择模式。
+- 聊天文本的长按选择/复制覆盖仍不完整：C168.1 已补翻译正文、上下文检查点、search_web/scrape_web 详情 Markdown 和浮动窗口预览；C168.2 补了错误卡正文、压缩卡展开内容、ask_user 问题/已答答案、search_web 摘要答案、scrape_web URL、workspace_shell 摘要和工作区 Markdown 预览。工作区预览只有 BetterText 段落可选，Material 代码块和图片替代文本仍不可选。仍缺：其余工具摘要与纯 Text 卡片、引用列表、DiffView/CodeHighlightText、浮动窗口代码块、用户气泡点击取消选区、复制 sheet 只含 Text part、选择模式没有复制动作。后续按审计分 surface 处理：纯 Text 用 AndroidX `SelectionContainer`，BetterText 叶子继续用 `SelectableContent`，不要提到消息根或跨 sheet 复用 registry；设备上覆盖普通消息、流式、工具参数/结果、翻译、代码块、浮动窗口和选择模式。
 
 ### 提示词注入与世界书
 

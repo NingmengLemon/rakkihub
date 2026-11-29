@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -186,25 +187,29 @@ internal fun CompressionCard(
                     modifier = Modifier.padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.chat_page_compression_prompt),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    Text(
-                        text = promptText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentColor,
-                    )
-                    if (summaryText.isNotBlank()) {
-                        Text(
-                            text = stringResource(R.string.chat_page_compression_summary),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Text(
-                            text = summaryText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = contentColor,
-                        )
+                    SelectionContainer {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = stringResource(R.string.chat_page_compression_prompt),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            Text(
+                                text = promptText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = contentColor,
+                            )
+                            if (summaryText.isNotBlank()) {
+                                Text(
+                                    text = stringResource(R.string.chat_page_compression_summary),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                Text(
+                                    text = summaryText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = contentColor,
+                                )
+                            }
+                        }
                     }
                     if (!streaming) {
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
