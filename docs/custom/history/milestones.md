@@ -6,7 +6,7 @@
 
 - 给错误卡正文、压缩卡展开内容、ask_user 问题/答案、search_web 摘要、scrape_web URL、shell 摘要加 AndroidX `SelectionContainer`；工作区 Markdown 预览用 `SelectableContent`。
 - 按钮、输入框、折叠 header 留在容器外；其余工具摘要、引用、DiffView/代码块、浮动代码块、用户气泡和复制语义仍待后续。
-- 测试：app 编译/单测 885 条全过/spotless/markdownlint 通过；长按选区与按钮点击未做设备点验。
+- 测试：app 编译/单测 885 条全过/spotless/markdownlint 通过；设备上工作区 Markdown 预览和聊天错误卡正文可长按出选区，其余 surface 未点验。
 
 ## 2026-11-28 聊天文本选择覆盖 C168.1
 
@@ -18,7 +18,7 @@
 
 - `TerminalExtraKey` 改为按下/抬起手势：方向键、PgUp/PgDn、Home/End 按住 350ms 后每 70ms 连发；Ctrl/Alt/IME、ESC/TAB 和符号键保持单次。
 - 滑出/触摸取消会停止连发，松手不会补发一次 click；没有新字符串或终端核心改动。
-- 测试：app 编译/单测/spotless/markdownlint 通过；设备终端点验未做。
+- 测试：app 编译/单测/spotless/markdownlint 通过；设备上长按终端左方向键观察到光标多步移动，完整按键矩阵未验。
 
 ## 2026-11-28 Shell description（C165）、忽略电池优化入口（C166）
 

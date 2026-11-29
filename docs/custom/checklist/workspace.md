@@ -196,4 +196,4 @@
 - 落点：`WorkspaceTerminalPage.kt` 的 `TerminalExtraKeySpec` 增加 `repeatable`；方向键、PgUp/PgDn、Home/End 标为可重复，Ctrl/Alt/IME 和 ESC/TAB/符号键保持单次。`TerminalExtraKey` 对可重复键改用 `pointerInput` 的按下/抬起手势：按下立即记 Press，350ms 后每 70ms 调用一次，抬手同步取消连发并只在不重复时补一次 click；滑出或触摸取消不补 click。保留 `LocalIndication` ripple，并补 `Role.Button` 语义。
 - 理由：Termux 式功能键栏的预期是按住方向/翻页键连续移动或翻页，之前只有短按，长按没有反馈；不能把连发加在系统 IME 或终端模拟器核心上，否则范围不可控。
 - 合并注意：只改额外功能键栏，不改 `TerminalView`、SoftKeyboard 或终端会话；短按仍是按下后抬起触发一次，Ctrl/Alt/IME 仍只切换状态。单排、双排共用同一按下手势，350ms 首发延迟一致；横向滚动仍由父级滚动处理，取消时连发 goroutine 会停止。没有新增字符串、持久化字段或公开 API；`repeatable` 是私有 UI 元数据，连发间隔和延迟集中在常量，避免输入洪水。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，方向键/翻页键短按与长按、滑出取消、单排/双排、Ctrl/Alt/IME 和 TalkBack 需要设备点验，当前未做终端设备点验。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备上在 TestWorkspace 终端长按左方向键，观察到光标多步移动（命令从 `echo abc` 到错误行 `echoX`），连发基本生效；短按、滑出取消、单排/双排、Ctrl/Alt/IME 和 TalkBack 未逐项验。
