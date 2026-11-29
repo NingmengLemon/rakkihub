@@ -594,3 +594,11 @@
 - 理由：`SelectableContent` 只注册 BetterText；纯 `Text` 必须用 AndroidX `SelectionContainer` 才能长按选择。这些卡片此前没有复制入口或只能整条复制，长按选择是更直接的补充。
 - 合并注意：只包文本块，复制/关闭/重试/批准按钮、ask_user chip/输入框、压缩卡 header 的折叠点击都留在容器外；不要在已经包了 `SelectableContent` 的 Markdown 上再套 AndroidX 容器。`ErrorCard` 的标题与链接文本都在容器外，链接点击不受影响；错误卡自动消失的计时不会因选区暂停，默认关闭，设备验收时可确认。工作区 Markdown 预览是 BetterText 叶子，用 `SelectableContent`，不要提升到编辑器根。没有新字符串或数据结构。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 885 条全过、`spotlessCheck`、markdownlint 通过；ktlint 报出的新增缩进/import 排序已手工修正。设备上在工作区 `readme-test.md` 预览长按 `Hello` 出 Copy/Select all，在聊天错误卡长按错误正文出 Copy/Select all/Read aloud；压缩卡、ask_user、工具摘要、翻译和浮动窗口未点验。仍缺的 surface（其余工具摘要、引用、DiffView/CodeHighlightText、浮动代码块、用户气泡点击、复制 sheet/选择模式语义）保持在 roadmap 的已知缺口里。
+
+### C168.3 DiffView 与工具代码预览
+
+- 来源：延续 C168 的 surface 审计；不是上游提交。
+- 落点：`core/ui/.../richtext/DiffView.kt` 把内部 `Column` 包进 AndroidX `SelectionContainer`，覆盖 unified diff 行、截断提示；`CodeHighlightText.kt` 把高亮代码的 `Text` 包进 `SelectionContainer`，覆盖 search_web 详情 fallback JSON 和 workspace_read/write_file 文件摘要里的代码。工作区详情里的代码块走 `HighlightCodeBlock`（自带 BetterText 选择容器），本提交未改。
+- 理由：两者都是 Compose `Text`，`SelectableContent` 对它们无效；DiffView 和工具代码预览没有复制入口，长按选择是直接补充。横向滚动仍是 `Column` 自身的 `horizontalScroll`（在选择容器内）；选择容器包住整个 `Column`（含 clip/background/IntrinsicSize/padding）。长按后的拖动由行内 `Text` 的选区手势消费，普通拖动仍归横向滚动。
+- 合并注意：`DiffView` 的横向滚动、行截断和增减色背景不变；`CodeHighlightText` 的调用方（workspace 文件摘要、search 详情 fallback JSON）仍控制 maxLines/softWrap/overflow；`modifier` 仍作用在文本上，不作用于选择容器。没有新字符串或数据结构。`MaterialMarkdown` 默认代码块、浮动窗口代码块和工作区预览里的 Material 代码块仍不在本批；C168.2 仍缺列表里的 DiffView/CodeHighlightText 由本节补上。
+- 测试：`:app:compileGithubDebugKotlin`、`:ui:compileDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，DiffView 横向滚动加长按、工具代码预览的选择/复制未做设备点验。

@@ -1,5 +1,6 @@
 package me.rerere.rikkahub.ui.components.richtext
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,7 +15,10 @@ import me.rerere.bettertext.highlight.CODE_FONT_FEATURES
 import me.rerere.bettertext.highlight.HighlightTextColorPalette
 import me.rerere.bettertext.highlight.rememberHighlightedCode
 
-/** 用 Material 的 [Text] 显示高亮后的代码，用在不需要和正文一起选择的地方（如工具调用的预览） */
+/**
+ * 用 Material 的 [Text] 显示高亮后的代码，用在不需要和正文一起选择的地方（如 workspace 文件摘要、search fallback JSON）；
+ * 外层 SelectionContainer 只让这段代码自身可长按选择。
+ */
 @Composable
 fun CodeHighlightText(
     code: String,
@@ -31,18 +35,20 @@ fun CodeHighlightText(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
 ) {
-    Text(
-        modifier = modifier,
-        text = rememberHighlightedCode(code, language, colors),
-        style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_FONT_FEATURES),
-        fontSize = fontSize,
-        fontFamily = fontFamily,
-        fontStyle = fontStyle,
-        fontWeight = fontWeight,
-        lineHeight = lineHeight,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-        minLines = minLines,
-    )
+    SelectionContainer {
+        Text(
+            modifier = modifier,
+            text = rememberHighlightedCode(code, language, colors),
+            style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_FONT_FEATURES),
+            fontSize = fontSize,
+            fontFamily = fontFamily,
+            fontStyle = fontStyle,
+            fontWeight = fontWeight,
+            lineHeight = lineHeight,
+            overflow = overflow,
+            softWrap = softWrap,
+            maxLines = maxLines,
+            minLines = minLines,
+        )
+    }
 }
