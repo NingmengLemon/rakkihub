@@ -55,6 +55,82 @@ class ChatDraftStoreTest {
     }
 
     @Test
+    fun `an editing draft round trips with its original parts and parked input`() = runTest {
+        val messageId = Uuid.random()
+        val original = UIMessagePart.Image("file:///data/user/0/pkg/files/upload/a.png")
+        val added = UIMessagePart.Image("file:///data/user/0/pkg/files/upload/b.png")
+        val draft = ChatDraftStore.Draft(
+            text = "改到一半",
+            parts = listOf(added),
+            editingMessageId = messageId,
+            editingParts = listOf(
+                original,
+                UIMessagePart.Reasoning("原文思考"),
+                UIMessagePart.Text("原文"),
+            ),
+            editingReasoning = "改过的思考",
+            parked = ChatDraftStore.Draft(text = "进编辑前的输入"),
+        )
+
+        store.save(conversationId, draft)
+
+        assertEquals(draft, store.load(conversationId))
+    }
+
+    @Test
+    fun `an editing draft with no text is not treated as empty`() = runTest {
+        val draft = ChatDraftStore.Draft(editingMessageId = Uuid.random())
+
+        store.save(conversationId, draft)
+
+        assertTrue(fileOf(conversationId).isFile)
+        assertEquals(draft, store.load(conversationId))
+    }
+
+    @Test
+    fun `without editing keeps new content and drops the original parts`() = runTest {
+        val original = UIMessagePart.Image("file:///data/user/0/pkg/files/upload/a.png")
+        val added = UIMessagePart.Image("file:///data/user/0/pkg/files/upload/b.png")
+        val draft = ChatDraftStore.Draft(
+            text = "改到一半",
+            parts = listOf(original, added),
+            editingMessageId = Uuid.random(),
+            editingParts = listOf(original),
+        )
+
+        assertEquals(
+            ChatDraftStore.Draft(text = "改到一半", parts = listOf(added)),
+            draft.withoutEditing(),
+        )
+    }
+
+    @Test
+    fun `referenced file urls include editing originals and parked input`() = runTest {
+        val original = "file:///data/user/0/pkg/files/upload/original.png"
+        val parked = "file:///data/user/0/pkg/files/upload/parked.png"
+        store.save(
+            conversationId,
+            ChatDraftStore.Draft(
+                editingMessageId = Uuid.random(),
+                editingParts = listOf(UIMessagePart.Image(original)),
+                parked = ChatDraftStore.Draft(
+                    parts = listOf(UIMessagePart.Image(parked)),
+                ),
+            ),
+        )
+
+        assertEquals(setOf(original, parked), store.referencedFileUrls())
+    }
+
+    @Test
+    fun `an old draft without editing fields decodes as a normal draft`() = runTest {
+        directory.mkdirs()
+        fileOf(conversationId).writeText("""{"text":"旧草稿"}""")
+
+        assertEquals(ChatDraftStore.Draft(text = "旧草稿"), store.load(conversationId))
+    }
+
+    @Test
     fun `saving again replaces the previous draft`() = runTest {
         store.save(conversationId, ChatDraftStore.Draft(text = "第一版"))
         store.save(conversationId, ChatDraftStore.Draft(text = "第二版"))

@@ -70,6 +70,35 @@ class ChatInputStateTest {
     }
 
     @Test
+    fun `editing state round trips through a draft`() {
+        val reasoning = UIMessagePart.Reasoning("old thought")
+        val original = listOf(
+            reasoning,
+            UIMessagePart.Text("answer"),
+        )
+        val state = editing(original)
+        state.editingReasoning!!.setTextAndPlaceCursorAtEnd("new thought")
+        state.textContent.setTextAndPlaceCursorAtEnd("new answer")
+        state.messageContent = listOf(UIMessagePart.Image("file:///new.png"))
+
+        val draft = state.toDraft()
+        val restored = ChatInputState().apply { restoreEditing(draft) }
+
+        assertEquals(draft.editingMessageId, restored.editingMessage)
+        assertEquals("new answer", restored.textContent.text.toString())
+        assertEquals("new thought", restored.editingReasoning?.text?.toString())
+        assertEquals(listOf(UIMessagePart.Image("file:///new.png")), restored.messageContent)
+        assertEquals(
+            listOf(
+                reasoning.copy(reasoning = "new thought"),
+                UIMessagePart.Text("new answer"),
+                UIMessagePart.Image("file:///new.png"),
+            ),
+            restored.getContents(),
+        )
+    }
+
+    @Test
     fun `clear input resets reasoning editing`() {
         val state = editing(listOf(UIMessagePart.Reasoning("thought"), UIMessagePart.Text("answer")))
 

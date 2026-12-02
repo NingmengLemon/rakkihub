@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import me.rerere.rikkahub.data.files.ChatDraftStore
+import me.rerere.rikkahub.data.model.Conversation
 
 /**
  * 编辑历史消息期间暂存的草稿。
@@ -51,4 +52,17 @@ internal class ChatEditDraft {
     /** 编辑刚结束、还没放回去就离开界面：别拿空输入把暂存的那份删掉 */
     fun draftToPersistOnExit(current: ChatDraftStore.Draft): ChatDraftStore.Draft =
         if (current.isEmpty) parked ?: current else current
+}
+
+/** 原消息仍在且 parts 没被改过时才恢复编辑态，否则降级为普通草稿 */
+internal fun isEditingDraftStillValid(
+    draft: ChatDraftStore.Draft,
+    conversation: Conversation?,
+): Boolean {
+    val messageId = draft.editingMessageId ?: return false
+    val node = conversation?.getMessageNodeByMessageId(messageId) ?: return false
+    // 编辑走分支：原消息还在但已不是当前选中分支时，恢复编辑只会再建一个旧分支
+    if (node.messages.getOrNull(node.selectIndex)?.id != messageId) return false
+    val message = node.messages.firstOrNull { it.id == messageId } ?: return false
+    return message.parts == draft.editingParts
 }

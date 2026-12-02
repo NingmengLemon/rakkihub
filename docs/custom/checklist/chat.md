@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172。
 
 <a id="c35"></a>
 
@@ -639,4 +639,14 @@
 - 落点：`ChatVM` 增加 `draftRestored`/`incomingContentHandled` 和 `applyIncomingContent()`，分享/路由的文本与文件统一在 VM 里等草稿加载完成后再应用；有草稿时分享内容整段丢弃，且每个 VM 只应用一次。`ChatPage` 只调用 `vm.applyIncomingContent(files, text)`，不再直接写输入框。`ChatService` 增加 `conversationDeletedFlow`/`conversationRestoredFlow`，在删除草稿、撤销删除后发出；`ChatVM` 收到删除后先置 `conversationDeleted`、清掉 `ChatEditDraft` 暂存并清空输入，再在写盘 mutex 内删一次草稿；收到恢复后复位标记。`writeDraft` 用同一把 mutex 串行化，删除后用户重新输入或页面重建时复位标记、重新允许落盘；`onCleared` 的补写改走进程级 `AppScope`，不再在主线程 `runBlocking` 等 mutex。分享文件拷贝完成后再判一次输入是否为空，文本仍会在附件设置后应用。草稿加载完成时若会话已被删则跳过回填。`FilesManager` 通过 DI 注入 `ChatVM`，分享文件的拷贝仍在 IO 上执行。
 - 理由：旧实现 `ChatPage` 的 `LaunchedEffect(files, text)` 会在重进页面/进程重建时重复覆盖输入框，可能压掉已恢复的草稿；跨页删除会话时聊天页不知道文件已删，退出时可能把草稿写回。上游的“草稿优先、分享丢弃”和删除通知能消掉这两条边。
 - 合并注意：草稿与分享内容不是合并，有草稿时分享内容直接丢弃；`incomingContentHandled` 是每个 VM 一次，旋转屏幕不会重复填入。恢复草稿前若输入框已有内容（或正在编辑）不覆盖它。删除通知只清内存和输入，草稿文件/附件仍由 `ChatService`/`ChatDraftStore` 处理；C32 的附件引用清理不变。没有新的持久化字段或字符串。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 886 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；新增 `ChatEditDraft.clear` 的 JVM 用例；没有 UI 自动化测试，分享/重进页面/跨页删除/删除撤销未做设备点验。编辑态落盘仍未实现，见 roadmap。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 886 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；新增 `ChatEditDraft.clear` 的 JVM 用例；没有 UI 自动化测试，分享/重进页面/跨页删除/删除撤销未做设备点验；编辑态落盘由 C172 接续。
+
+<a id="c172"></a>
+
+## C172 编辑态草稿持久化
+
+- 来源：C31 草稿实现与上游 `463ac23c7` 的编辑态能力；不整体移植上游的落点与附件删除语义。
+- 落点：`ChatDraftStore.Draft` 增加 `editingMessageId`/`editingParts`/`editingReasoning`/`parked` 四个带默认值字段，`isEmpty` 把编辑态和 parked 算作非空，新增 `withoutEditing()`；`ChatInputState` 增加 `toDraft()`/`restoreEditing()`；`ChatEditDraft` 保留暂存/放回规则；`ChatVM` 编辑期间也走 500ms 防抖写盘，`beginEditingMessage` 立即落一次编辑态+parked，编辑结束立即补写；`ChatEditDraft.isEditingDraftStillValid()` 用 `chatService.getConversation()` 校验原消息仍是选中分支且 parts 未变，失效就降级为普通草稿，`onCleared` 编辑中写 `currentDraft()`。
+- 理由：旧实现编辑期间不写盘，进程被杀只保住进编辑前那份，编辑框里的内容丢失且不会回到编辑态。`parked` 必须一起落盘，否则只照搬上游会把 C31 已有的「编辑前输入可恢复」退化成丢失。
+- 合并注意：草稿文件仍留在 `noBackupFilesDir/chat-drafts`，不改 `filesDir`，也不引入任何删附件的路径；旧 JSON 缺新字段时按普通草稿解码，新文件被旧构建读到会静默丢编辑字段，可接受。编辑期间原消息附件归会话，新附件归草稿，`referencedFileUrls` 的原文扫描自动覆盖新字段；编辑走分支：别的客户端编辑同一条消息会新建并选中分支，原消息因此不再是选中分支，恢复时仍会降级；只有原消息本身被原地改写（OCR、压缩检查点等）才走 parts 比较。原消息被删、原地被改写或不再是选中分支时降级，pre-edit parked 内容、编辑过的 reasoning 不随降级保留，parked 里的附件失去唯一引用后可能被 C32 回收。取消编辑后会立即补写一次，补写落盘前进程死亡仍可能回到已取消的编辑，这是接受的窄窗口。没有新字符串、Room 或 DataStore 变更。
+- 测试：`ChatDraftStoreTest` 新增编辑态往返、非空判定、`withoutEditing`、编辑/parked 附件扫描、旧 JSON 兼容；`ChatInputStateTest` 新增 `toDraft`/`restoreEditing` 往返；`ChatEditDraftTest` 新增编辑恢复有效性判定。`:app:testGithubDebugUnitTest` 893 条（JBR 21）全过、`:ai:testDebugUnitTest` 453、`:app:compileGithubDebugKotlin`、`spotlessCheck`、markdownlint 通过；设备上未验编辑中杀进程、web 端改消息后恢复、编辑中加附件后清理。

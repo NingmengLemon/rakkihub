@@ -1,8 +1,15 @@
 package me.rerere.rikkahub.ui.pages.chat
 
+import me.rerere.ai.core.MessageRole
+import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.data.files.ChatDraftStore.Draft
+import me.rerere.rikkahub.data.model.Conversation
+import me.rerere.rikkahub.data.model.MessageNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -103,5 +110,45 @@ class ChatEditDraftTest {
 
         assertEquals(second, draft.draftToPersistOnExit(second))
         assertEquals(empty, draft.draftToPersistOnExit(empty))
+    }
+
+    @Test
+    fun `editing restore requires the original message and unchanged parts`() {
+        val message = UIMessage(
+            role = MessageRole.USER,
+            parts = listOf(UIMessagePart.Text("原文")),
+        )
+        val conversation = Conversation(
+            assistantId = kotlin.uuid.Uuid.random(),
+            messageNodes = listOf(MessageNode(messages = listOf(message))),
+        )
+        val draft = Draft(
+            editingMessageId = message.id,
+            editingParts = message.parts,
+        )
+
+        assertTrue(isEditingDraftStillValid(draft, conversation))
+        assertFalse(isEditingDraftStillValid(draft, null))
+        assertFalse(
+            isEditingDraftStillValid(
+                draft.copy(editingParts = listOf(UIMessagePart.Text("改过"))),
+                conversation,
+            )
+        )
+
+        // 原消息还在，但已经换成另一个分支：也不能恢复编辑
+        val newer = message.copy(
+            id = kotlin.uuid.Uuid.random(),
+            parts = listOf(UIMessagePart.Text("新分支")),
+        )
+        val branched = conversation.copy(
+            messageNodes = listOf(
+                MessageNode(messages = listOf(message, newer), selectIndex = 1),
+            ),
+        )
+        assertFalse(isEditingDraftStillValid(draft, branched))
+
+        // 原消息已经不在会话里
+        assertFalse(isEditingDraftStillValid(draft, conversation.copy(messageNodes = emptyList())))
     }
 }

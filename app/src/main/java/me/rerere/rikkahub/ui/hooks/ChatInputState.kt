@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.data.files.ChatDraftStore
 import kotlin.uuid.Uuid
 
 class ChatInputState {
@@ -18,6 +19,27 @@ class ChatInputState {
     var editingReasoning by mutableStateOf<TextFieldState?>(null)
         private set
     private var editingParts: List<UIMessagePart>? = null
+
+    /** 当前输入（编辑中时连同编辑目标和原消息 parts）转成可落盘的草稿 */
+    fun toDraft(): ChatDraftStore.Draft = ChatDraftStore.Draft(
+        text = textContent.text.toString(),
+        parts = messageContent,
+        editingMessageId = editingMessage,
+        editingParts = editingParts.takeIf { isEditing() },
+        editingReasoning = editingReasoning?.text?.toString().takeIf { isEditing() },
+    )
+
+    /** 从持久化草稿恢复到编辑态；调用方应先确认原消息仍在且内容未变 */
+    fun restoreEditing(draft: ChatDraftStore.Draft) {
+        val messageId = requireNotNull(draft.editingMessageId) { "Not an editing draft" }
+        editingMessage = messageId
+        editingParts = draft.editingParts.orEmpty()
+        editingReasoning = editingParts.orEmpty()
+            .editableReasoningOrNull()
+            ?.let { TextFieldState(draft.editingReasoning.orEmpty()) }
+        setMessageText(draft.text)
+        messageContent = draft.parts
+    }
 
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")

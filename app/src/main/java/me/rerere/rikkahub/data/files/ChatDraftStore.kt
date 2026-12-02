@@ -18,7 +18,8 @@ import kotlin.uuid.Uuid
  * 输入状态本来只在 ViewModel 里，进程一死就没了，附件引用也跟着消失。草稿落盘之后有两个好处：
  * 重进应用还在，以及「哪些附件仍被引用」这件事对库外的清理逻辑可见（去重的标记-清除要用）。
  *
- * 一个会话一个文件，取 [Uuid] 作文件名，内容坏掉时当作没有草稿，不阻塞聊天页。放
+ * 一个会话一个文件，取 [Uuid] 作文件名，保存普通输入或正在编辑的输入（含原消息与 parked 草稿），
+ * 内容坏掉时当作没有草稿，不阻塞聊天页。放
  * `noBackupFilesDir`：`filesDir` 整个目录被 web 路由暴露，草稿不该出现在那里；它也不进备份。
  *
  * 方法都在 [Dispatchers.IO] 上跑：调用点在输入观察与页面生命周期里，不能占主线程。
@@ -32,8 +33,31 @@ class ChatDraftStore(
     data class Draft(
         val text: String = "",
         val parts: List<UIMessagePart> = emptyList(),
+        // 编辑历史消息时的原消息与编辑内容；旧草稿没有这些字段，按普通草稿处理
+        val editingMessageId: Uuid? = null,
+        val editingParts: List<UIMessagePart>? = null,
+        val editingReasoning: String? = null,
+        // 进入编辑前输入框里的内容，避免编辑中进程被杀后连原草稿也丢
+        val parked: Draft? = null,
     ) {
-        val isEmpty: Boolean get() = text.isBlank() && parts.isEmpty()
+        val isEmpty: Boolean
+            get() = text.isBlank() && parts.isEmpty() && editingMessageId == null && parked == null
+
+        /** 原消息已删或已被改写时退出编辑，只保留编辑内容和新加的附件 */
+        fun withoutEditing(): Draft {
+            // 按出现次数扣减，不能整体 in：内容寻址下新附件可能与原附件是同一个 part
+            val original = editingParts.orEmpty().toMutableList()
+            val remaining = parts.filter { part ->
+                val index = original.indexOf(part)
+                if (index >= 0) {
+                    original.removeAt(index)
+                    false
+                } else {
+                    true
+                }
+            }
+            return Draft(text = text, parts = remaining)
+        }
     }
 
     suspend fun load(conversationId: Uuid): Draft? = withContext(Dispatchers.IO) {

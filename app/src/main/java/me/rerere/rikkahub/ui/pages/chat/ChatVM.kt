@@ -134,14 +134,14 @@ class ChatVM(
         // 记住对话ID, 方便下次启动恢复
         context.writeLastConversationId(_conversationId)
 
-        // 输入框里的附件要让附件清理看得见：编辑历史消息期间草稿不写输入框，这段只在内存里
+        // 输入框里的附件要让附件清理看得见：编辑期间也会写盘，防抖窗口内的附件仍靠这里兜住
         viewModelScope.launch {
             snapshotFlow { inputState.messageContent.localFileUrls() }
                 .collect { urls -> liveReferences.put(this@ChatVM, urls) }
         }
 
         // 草稿：先把上次的恢复出来，再开始观察，否则恢复本身会被当成一次「清空」写回去。
-        // 编辑历史消息期间观察到的值是 null（不写盘），编辑结束由下面那段观察把编辑前的内容放回输入框
+        // 编辑历史消息期间也照常写盘（含编辑目标和 parked 原输入），编辑结束由下面那段观察把编辑前的内容放回输入框
         viewModelScope.launch {
             val restored = draftStore.load(_conversationId)
             if (conversationDeleted) {
@@ -152,28 +152,52 @@ class ChatVM(
             lastPersistedDraft = restored
             when {
                 inputState.isEditing() ->
-                    // 输入框被编辑占用：先存着，编辑结束后再放回
-                    restored?.let { editDraft.restoreAfterEditing(it) }
+                    // 输入框被编辑占用：先存着，编辑结束后再放回；磁盘编辑态降级成普通草稿
+                    restored?.let { editDraft.restoreAfterEditing(it.withoutEditing()) }
 
                 // 输入框里已经有内容时不覆盖它；分享门控会等这里完成
                 !inputState.isEmpty() -> Unit
 
+                restored?.editingMessageId != null -> {
+                    val conversation = runCatching { chatService.getConversation(_conversationId) }
+                        .getOrNull()
+                    if (conversationDeleted) {
+                        draftRestored.complete(false)
+                        return@launch
+                    }
+                    if (isEditingDraftStillValid(restored, conversation)) {
+                        inputState.restoreEditing(restored)
+                        restored.parked?.let { editDraft.restoreAfterEditing(it) }
+                    } else {
+                        // 原消息已删、原地被改或不再是选中分支：退出编辑，只保留文字与新附件
+                        applyDraftToInput(restored.withoutEditing())
+                    }
+                }
+
+                restored?.parked != null -> applyDraftToInput(restored.parked)
+
                 else -> restored?.let(::applyDraftToInput)
             }
             draftRestored.complete(restored != null)
-            snapshotFlow { if (inputState.isEditing()) null else currentDraft() }
-                .debounce(DRAFT_SAVE_DELAY)
-                .collectLatest { draft -> if (draft != null) writeDraft(draft) }
-        }
-        viewModelScope.launch {
-            // 编辑结束（发送、长按发送、取消）都要把输入框还给用户，不能等防抖
-            snapshotFlow { inputState.isEditing() }
-                .distinctUntilChanged()
-                .collect { editing ->
-                    if (!editing && !conversationDeleted) {
-                        editDraft.finishEditing(currentDraft())?.let(::applyDraftToInput)
+            // 恢复完成后再观察编辑结束，否则初始的 false 会把还没加载的草稿文件当成一次清空
+            launch {
+                // 编辑结束（发送、长按发送、取消）都要把输入框还给用户，不能等防抖
+                snapshotFlow { inputState.isEditing() }
+                    .distinctUntilChanged()
+                    .collect { editing ->
+                        if (!editing && !conversationDeleted) {
+                            val draft = currentDraft()
+                            editDraft.finishEditing(draft)?.let {
+                                applyDraftToInput(it)
+                                viewModelScope.launch { writeDraft(currentDraft()) }
+                            } ?: viewModelScope.launch { writeDraft(draft) }
+                        }
                     }
-                }
+            }
+            // 编辑期间也要正常写盘，这样进程被杀后能恢复编辑态
+            snapshotFlow { currentDraft() }
+                .debounce(DRAFT_SAVE_DELAY)
+                .collectLatest { draft -> writeDraft(draft) }
         }
     }
 
@@ -213,12 +237,12 @@ class ChatVM(
         // 防抖窗口里的最后一行还没落盘，这里补一次；交给 AppScope，别在主线程等 IO
         if (!conversationDeleted) {
             val draft = if (inputState.isEditing()) {
-                // 编辑中被销毁：输入框里是编辑内容，磁盘上该留的是进编辑前那份
-                editDraft.parkedDraft()
+                // 编辑中被销毁：输入框里是编辑内容，草稿里还会带上 parked 的原输入
+                currentDraft()
             } else {
                 editDraft.draftToPersistOnExit(currentDraft())
             }
-            draft?.let {
+            draft.let {
                 // onCleared 在主线程上，不能阻塞等 IO；交给进程级 scope 完成补写
                 appScope.launch {
                     runCatching { writeDraft(it) }
@@ -239,26 +263,29 @@ class ChatVM(
      */
     fun beginEditingMessage(messageId: Uuid, parts: List<UIMessagePart>) {
         if (!inputState.isEditing()) {
-            val current = currentDraft()
-            editDraft.beginEditing(current)
-            if (!current.isEmpty) viewModelScope.launch { writeDraft(current) }
+            editDraft.beginEditing(currentDraft())
         }
         inputState.editingMessage = messageId
         inputState.setContents(parts)
+        // 编辑态和 parked 一起立即落盘，关掉进入编辑到首次防抖之间的进程死亡窗口
+        viewModelScope.launch { writeDraft(currentDraft()) }
     }
 
     private suspend fun writeDraft(draft: ChatDraftStore.Draft) {
         draftWriteMutex.withLock {
+            val toPersist = draft.copy(
+                parked = editDraft.parkedDraft().takeIf { draft.editingMessageId != null },
+            )
             if (conversationDeleted) {
-                if (draft.isEmpty) return@withLock
+                if (toPersist.isEmpty) return@withLock
                 // 删除后用户又输入了内容：页面已经换成同 id 的新会话，可以重新落盘
                 conversationDeleted = false
                 lastPersistedDraft = null
             }
-            if (draft == lastPersistedDraft) return@withLock
+            if (toPersist == lastPersistedDraft) return@withLock
             try {
-                draftStore.save(_conversationId, draft)
-                lastPersistedDraft = draft
+                draftStore.save(_conversationId, toPersist)
+                lastPersistedDraft = toPersist
             } catch (e: CancellationException) {
                 // 取消不是写失败，交给上层按取消处理
                 throw e
@@ -307,10 +334,7 @@ class ChatVM(
         }
     }
 
-    private fun currentDraft() = ChatDraftStore.Draft(
-        text = inputState.textContent.text.toString(),
-        parts = inputState.messageContent,
-    )
+    private fun currentDraft() = inputState.toDraft()
 
     private fun applyDraftToInput(draft: ChatDraftStore.Draft) {
         inputState.messageContent = draft.parts
