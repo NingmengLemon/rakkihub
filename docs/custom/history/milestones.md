@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-03 分享与删除会话的草稿边界（C171）
+
+- 分享/路由内容改为在 `ChatVM` 等草稿恢复后只应用一次；有草稿时草稿优先，`ChatPage` 不再直接覆盖输入框。
+- `ChatService` 删除会话后发 `conversationDeletedFlow`，打开的 `ChatVM` 清空输入并停止回写草稿。
+- 测试：app 编译/单测 886（JBR 21）全过、spotless/markdownlint 通过；分享与跨页删除未做设备点验。
+
 ## 2026-12-02 图片长边 8000（C169）、Gemini XHIGH/MAX（C170）
 
 - C169 补上游 `a45e43674`：图片长边上限 10,000 → 8,000，避免超长截图触发 OpenAI 单边 8192px 上限；4MP 像素预算不变，补长截图测试。

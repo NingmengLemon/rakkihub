@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171。
 
 <a id="c35"></a>
 
@@ -630,3 +630,13 @@
 - 理由：Gemini 3/4 的 thinkingLevel 新增 xhigh 档；把所有非 LOW/MEDIUM 都映射成 high 会丢掉用户选择的最高档。
 - 合并注意：只改 thinkingLevel 的映射，不重排整个 `when`；保留 NOTSET/AUTO/OFF 的既有语义和 `includeThoughts` 行为。模型能力表/注册表没有变化。
 - 测试：新增 `GoogleThinkingConfigTest`（覆盖 NOTSET/AUTO/OFF/LOW/MEDIUM/HIGH/XHIGH/MAX 与 legacy thinkingBudget），`InteractionsApiTest` 补 gemini-4 的 LOW/MEDIUM/HIGH/XHIGH/MAX 断言（移除 2.5-pro 的 XHIGH 断言）；`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；不需要设备点验。
+
+<a id="c171"></a>
+
+## C171 分享与删除会话的草稿边界
+
+- 来源：C31 草稿实现与上游 `463ac23c7`（2026-11-30）对比后的两个缺口；不整体移植上游。
+- 落点：`ChatVM` 增加 `draftRestored`/`incomingContentHandled` 和 `applyIncomingContent()`，分享/路由的文本与文件统一在 VM 里等草稿加载完成后再应用；有草稿时分享内容整段丢弃，且每个 VM 只应用一次。`ChatPage` 只调用 `vm.applyIncomingContent(files, text)`，不再直接写输入框。`ChatService` 增加 `conversationDeletedFlow`/`conversationRestoredFlow`，在删除草稿、撤销删除后发出；`ChatVM` 收到删除后先置 `conversationDeleted`、清掉 `ChatEditDraft` 暂存并清空输入，再在写盘 mutex 内删一次草稿；收到恢复后复位标记。`writeDraft` 用同一把 mutex 串行化，删除后用户重新输入或页面重建时复位标记、重新允许落盘；`onCleared` 的补写改走进程级 `AppScope`，不再在主线程 `runBlocking` 等 mutex。分享文件拷贝完成后再判一次输入是否为空，文本仍会在附件设置后应用。草稿加载完成时若会话已被删则跳过回填。`FilesManager` 通过 DI 注入 `ChatVM`，分享文件的拷贝仍在 IO 上执行。
+- 理由：旧实现 `ChatPage` 的 `LaunchedEffect(files, text)` 会在重进页面/进程重建时重复覆盖输入框，可能压掉已恢复的草稿；跨页删除会话时聊天页不知道文件已删，退出时可能把草稿写回。上游的“草稿优先、分享丢弃”和删除通知能消掉这两条边。
+- 合并注意：草稿与分享内容不是合并，有草稿时分享内容直接丢弃；`incomingContentHandled` 是每个 VM 一次，旋转屏幕不会重复填入。恢复草稿前若输入框已有内容（或正在编辑）不覆盖它。删除通知只清内存和输入，草稿文件/附件仍由 `ChatService`/`ChatDraftStore` 处理；C32 的附件引用清理不变。没有新的持久化字段或字符串。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 886 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；新增 `ChatEditDraft.clear` 的 JVM 用例；没有 UI 自动化测试，分享/重进页面/跨页删除/删除撤销未做设备点验。编辑态落盘仍未实现，见 roadmap。

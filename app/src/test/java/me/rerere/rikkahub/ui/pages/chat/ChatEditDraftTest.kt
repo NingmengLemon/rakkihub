@@ -87,6 +87,17 @@ class ChatEditDraftTest {
     }
 
     @Test
+    fun `clear drops the parked draft when the conversation is deleted`() {
+        val draft = ChatEditDraft()
+        draft.beginEditing(first)
+        draft.clear()
+
+        assertNull(draft.parkedDraft())
+        assertNull(draft.finishEditing(empty))
+        assertEquals(empty, draft.draftToPersistOnExit(empty))
+    }
+
+    @Test
     fun `leaving with nothing parked persists the input as it is`() {
         val draft = ChatEditDraft()
 

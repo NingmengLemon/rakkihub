@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.chat
 
 import android.app.Application
+import android.net.Uri
 import android.content.Context
 import android.util.Log
 import androidx.compose.runtime.Composable
@@ -13,6 +14,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -23,16 +26,20 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import me.rerere.ai.provider.Model
 import me.rerere.ai.ui.ThoughtSignatureProtocol
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyInputMessage
+import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.files.ChatDraftStore
+import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.LiveAttachmentReferences
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.Conversation
@@ -48,6 +55,7 @@ import me.rerere.rikkahub.service.ChatService
 import me.rerere.rikkahub.service.MessageSaveWarning
 import me.rerere.rikkahub.service.RecordedRetryAttempt
 import me.rerere.rikkahub.ui.hooks.writeLastConversationId
+import me.rerere.rikkahub.utils.base64Decode
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.web.ApiException
 import java.util.Locale
@@ -67,6 +75,8 @@ class ChatVM(
     private val favoriteRepository: FavoriteRepository,
     private val draftStore: ChatDraftStore,
     private val liveReferences: LiveAttachmentReferences,
+    private val filesManager: FilesManager,
+    private val appScope: AppScope,
 ) : ViewModel() {
     private val _conversationId: Uuid = Uuid.parse(id)
     val conversation: StateFlow<Conversation> = chatService.getConversationFlow(_conversationId)
@@ -86,6 +96,11 @@ class ChatVM(
 
     // 这个会话已经被删掉了，退出时不能把草稿写回一个不存在的会话
     private var conversationDeleted = false
+
+    // 分享/路由内容只应用一次，并且要等草稿恢复完成；有草稿时草稿优先
+    private val draftRestored = CompletableDeferred<Boolean>()
+    private var incomingContentHandled = false
+    private val draftWriteMutex = Mutex()
 
     // 异步任务 (从ChatService获取，响应式)
     val conversationJob: StateFlow<Job?> =
@@ -129,15 +144,23 @@ class ChatVM(
         // 编辑历史消息期间观察到的值是 null（不写盘），编辑结束由下面那段观察把编辑前的内容放回输入框
         viewModelScope.launch {
             val restored = draftStore.load(_conversationId)
-            lastPersistedDraft = restored
-            restored?.let {
-                if (inputState.isEditing()) {
-                    // 恢复得刚好撞上进编辑：别覆盖编辑内容，编辑结束后再放回
-                    editDraft.restoreAfterEditing(it)
-                } else {
-                    applyDraftToInput(it)
-                }
+            if (conversationDeleted) {
+                // 草稿还没读完会话就被删了，别再回填
+                draftRestored.complete(false)
+                return@launch
             }
+            lastPersistedDraft = restored
+            when {
+                inputState.isEditing() ->
+                    // 输入框被编辑占用：先存着，编辑结束后再放回
+                    restored?.let { editDraft.restoreAfterEditing(it) }
+
+                // 输入框里已经有内容时不覆盖它；分享门控会等这里完成
+                !inputState.isEmpty() -> Unit
+
+                else -> restored?.let(::applyDraftToInput)
+            }
+            draftRestored.complete(restored != null)
             snapshotFlow { if (inputState.isEditing()) null else currentDraft() }
                 .debounce(DRAFT_SAVE_DELAY)
                 .collectLatest { draft -> if (draft != null) writeDraft(draft) }
@@ -147,14 +170,47 @@ class ChatVM(
             snapshotFlow { inputState.isEditing() }
                 .distinctUntilChanged()
                 .collect { editing ->
-                    if (!editing) editDraft.finishEditing(currentDraft())?.let(::applyDraftToInput)
+                    if (!editing && !conversationDeleted) {
+                        editDraft.finishEditing(currentDraft())?.let(::applyDraftToInput)
+                    }
                 }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            chatService.conversationDeletedFlow.collect { id ->
+                if (id != _conversationId) return@collect
+                // 先拦住新的写盘，等正在进行的 save 结束后再删一次，避免它把文件写回来
+                conversationDeleted = true
+                editDraft.clear()
+                // 先清输入再等锁，避免退出恰好插在锁与清输入之间又把旧草稿补写回来
+                inputState.clearInput()
+                draftWriteMutex.withLock {
+                    lastPersistedDraft = null
+                    draftStore.delete(_conversationId)
+                }
+            }
+        }
+        viewModelScope.launch {
+            chatService.conversationRestoredFlow.collect { id ->
+                if (id != _conversationId) return@collect
+                draftWriteMutex.withLock {
+                    conversationDeleted = false
+                    lastPersistedDraft = null
+                }
+            }
         }
     }
 
     override fun onCleared() {
         super.onCleared()
-        // 防抖窗口里的最后一行还没落盘，这里补一次；草稿很小，同步写不会卡住退出
+        // 删除后页面继续使用同一个 id 新建会话时，用户新输入的内容要重新允许落盘
+        if (conversationDeleted && !inputState.isEmpty()) {
+            conversationDeleted = false
+            lastPersistedDraft = null
+        }
+        // 防抖窗口里的最后一行还没落盘，这里补一次；交给 AppScope，别在主线程等 IO
         if (!conversationDeleted) {
             val draft = if (inputState.isEditing()) {
                 // 编辑中被销毁：输入框里是编辑内容，磁盘上该留的是进编辑前那份
@@ -163,8 +219,11 @@ class ChatVM(
                 editDraft.draftToPersistOnExit(currentDraft())
             }
             draft?.let {
-                runCatching { runBlocking { writeDraft(it) } }
-                    .onFailure { error -> Log.w(TAG, "Failed to persist the chat draft", error) }
+                // onCleared 在主线程上，不能阻塞等 IO；交给进程级 scope 完成补写
+                appScope.launch {
+                    runCatching { writeDraft(it) }
+                        .onFailure { error -> Log.w(TAG, "Failed to persist the chat draft", error) }
+                }
             }
         }
         // 移除对话引用与输入框的附件登记
@@ -189,15 +248,62 @@ class ChatVM(
     }
 
     private suspend fun writeDraft(draft: ChatDraftStore.Draft) {
-        if (draft == lastPersistedDraft) return
-        try {
-            draftStore.save(_conversationId, draft)
-            lastPersistedDraft = draft
-        } catch (e: CancellationException) {
-            // 取消不是写失败，交给上层按取消处理
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to persist the chat draft", e)
+        draftWriteMutex.withLock {
+            if (conversationDeleted) {
+                if (draft.isEmpty) return@withLock
+                // 删除后用户又输入了内容：页面已经换成同 id 的新会话，可以重新落盘
+                conversationDeleted = false
+                lastPersistedDraft = null
+            }
+            if (draft == lastPersistedDraft) return@withLock
+            try {
+                draftStore.save(_conversationId, draft)
+                lastPersistedDraft = draft
+            } catch (e: CancellationException) {
+                // 取消不是写失败，交给上层按取消处理
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to persist the chat draft", e)
+            }
+        }
+    }
+
+    /** 处理分享/路由带进来的内容；有草稿时整段丢弃，保证每个 VM 只应用一次 */
+    fun applyIncomingContent(files: List<Uri>, text: String?) {
+        if (incomingContentHandled) return
+        incomingContentHandled = true
+        if (files.isEmpty() && text.isNullOrEmpty()) return
+        viewModelScope.launch {
+            if (draftRestored.await()) return@launch
+            // 等草稿期间用户已经开始输入时，整段丢弃分享内容
+            if (!inputState.isEmpty()) return@launch
+            if (files.isNotEmpty()) {
+                val parts = withContext(Dispatchers.IO) { createIncomingParts(files) }
+                // 拷贝大文件期间用户可能已经开始输入，这时整段丢弃分享内容，不覆盖用户输入
+                if (!inputState.isEmpty()) return@launch
+                if (parts.isNotEmpty()) inputState.messageContent = parts
+            }
+            // 分享可以同时带文件和文本，文本不能在设置附件后再判空
+            text?.base64Decode()?.takeIf { it.isNotEmpty() }?.let(inputState::setMessageText)
+        }
+    }
+
+    private suspend fun createIncomingParts(files: List<Uri>): List<UIMessagePart> {
+        val localFiles = filesManager.createChatFilesByContents(files)
+        val contentTypes = files.map { file -> filesManager.getFileMimeType(file) }
+        return buildList {
+            localFiles.forEachIndexed { index, file ->
+                when {
+                    contentTypes.getOrNull(index)?.startsWith("image/") == true ->
+                        add(UIMessagePart.Image(url = file.toString()))
+
+                    contentTypes.getOrNull(index)?.startsWith("video/") == true ->
+                        add(UIMessagePart.Video(url = file.toString()))
+
+                    contentTypes.getOrNull(index)?.startsWith("audio/") == true ->
+                        add(UIMessagePart.Audio(url = file.toString()))
+                }
+            }
         }
     }
 

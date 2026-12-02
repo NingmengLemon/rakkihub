@@ -29,6 +29,11 @@ internal class ChatEditDraft {
         if (parked == null) parked = draft
     }
 
+    /** 会话被删除：暂存内容不能再在编辑退出时回填输入框 */
+    fun clear() {
+        parked = null
+    }
+
     /**
      * 编辑结束，[current] 是此刻输入框里的内容，返回要放回输入框的草稿。
      *

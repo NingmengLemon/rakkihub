@@ -11,8 +11,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -243,6 +246,14 @@ class ChatService(
         onSessionRemoved = memoryConsolidationScheduler::onConversationLeft,
         messageQueueStore = messageQueueStore,
     )
+
+    // 删除会话后通知仍打开的页面清理输入和草稿状态
+    private val _conversationDeletedFlow = MutableSharedFlow<Uuid>(extraBufferCapacity = 32)
+    val conversationDeletedFlow: SharedFlow<Uuid> = _conversationDeletedFlow.asSharedFlow()
+
+    // 撤销删除后通知页面允许继续写草稿
+    private val _conversationRestoredFlow = MutableSharedFlow<Uuid>(extraBufferCapacity = 32)
+    val conversationRestoredFlow: SharedFlow<Uuid> = _conversationRestoredFlow.asSharedFlow()
 
     // 错误状态
     private val _errors = MutableStateFlow<List<ChatError>>(emptyList())
@@ -1602,6 +1613,7 @@ class ChatService(
         }
         // 会话的输入框内容也属于它。没落过库的新会话在仓库里查不到，所以删在这里
         chatDraftStore.delete(conversationId)
+        _conversationDeletedFlow.emit(conversationId)
         messageQueueStore.delete(conversationId)
         // 卡片不自动消失，被删会话留下的错误也要一起清掉
         clearErrors(conversationId)
@@ -1614,6 +1626,7 @@ class ChatService(
         session.replace(conversation, existsInDatabase = true) {
             conversationStore.write(previous = null, current = conversation)
         }
+        _conversationRestoredFlow.emit(conversation.id)
         sessionManager.removeIfIdle(session)
     }
 
