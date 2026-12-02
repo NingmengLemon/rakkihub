@@ -405,7 +405,9 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                 when (params.reasoningLevel) {
                                     ReasoningLevel.LOW -> put("thinkingLevel", "low")
                                     ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
-                                    else -> put("thinkingLevel", "high") // HIGH, XHIGH
+                                    ReasoningLevel.HIGH -> put("thinkingLevel", "high")
+                                    ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put("thinkingLevel", "xhigh")
+                                    else -> put("thinkingLevel", "high")
                                 }
                             } else {
                                 put("thinkingBudget", params.reasoningLevel.budgetTokens)

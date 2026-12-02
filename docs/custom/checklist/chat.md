@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170。
 
 <a id="c35"></a>
 
@@ -552,7 +552,7 @@
 - 来源：上游 `f37f66b31`（2026-11-25），Fixes #2365。
 - 落点：`FileEncoder.kt` 的图片总像素上限从 16MP 降到 4MP，长边上限 8,000（C163 初始为 10,000，C169 按上游 #2391 下调）；新增 `calculateImageTargetSize()`，先按 2 的幂次采样解码、再用 `Bitmap.createScaledBitmap` 精确缩放到目标尺寸，`calculateImageInSampleSize()` 改成不采到目标以下。`ChatService.runTurn()` 在 `Exception` 之前新增 `OutOfMemoryError` 分支，暂停 `messageQueue`、记日志、显示 `error_generation_out_of_memory` 错误，并补四 locale 文案。
 - 理由：多张原图一起发送时 base64 JSON 可达上百 MB，序列化 OOM；`OutOfMemoryError` 不是 `Exception`，旧代码只落到 AppScope 日志，界面没有错误，历史图片每轮重发还会让该会话之后的请求继续失败。降低像素上限从源头缩小请求体，精确缩放避免 2 的幂次采样把长截图缩得过小。
-- 合并注意：保留 8,000 长边上限；4MP 预算内的长截图保持原尺寸，超出预算按比例缩小；GIF 仍原样发送；EXIF 归一化在缩放之后执行。OOM 分支只暂停队列并报错，不自动删用户图片；`messageQueue` 是本分支的命名，不是上游的 `inbox`。新增字符串走 `tools/i18n`。
+- 合并注意：保留 8,000 长边上限；4MP 预算内且长边不超过 8,000 的长截图保持原尺寸，超出预算或长边限制按比例缩小；GIF 仍原样发送；EXIF 归一化在缩放之后执行。OOM 分支只暂停队列并报错，不自动删用户图片；`messageQueue` 是本分支的命名，不是上游的 `inbox`。新增字符串走 `tools/i18n`。
 - 测试：`FileEncoderExifTransformTest` 覆盖 4MP 预算、预算内长截图保持原尺寸、超长图按长边缩放、采样不低于目标与 4MP 边界；`:ai:testDebugUnitTest` 450、`:app:testGithubDebugUnitTest` 885 条本轮全过、`:app:compileGithubDebugKotlin`、`spotlessCheck`、markdownlint 通过；OOM 分支没有自动化构造，设备上多图发送未单独验；图片解码、缩放、压缩阶段的 `OutOfMemoryError` 已改为重新抛出，不再被外层 `runCatching` 吞掉；EXIF 读取/旋转内部的异常仍回退原图。OCR 与 Markdown 导出也走同一编码器，会同步降到 4MP；导出的点击回调没有专门接住 OOM，`data:`/`http` 图片仍绕过压缩，这些路径未单独验。
 
 <a id="c164"></a>
@@ -617,6 +617,16 @@
 
 - 来源：上游 `a45e43674`（2026-11-30），Fixes #2391。
 - 落点：`FileEncoder.kt` 的 `MAX_IMAGE_DIMENSION` 从 10,000 降到 8,000，`MAX_IMAGE_PIXELS` 仍是 4MP；两个常量改成 internal 供测试使用。`FileEncoderExifTransformTest` 改用常量，新增“400x9000 只有 3.6M 像素但长边超过 8192”用例，期望 `355x8000`；超长图用例期望改成 `40x8000`。
-- 理由：OpenAI 等接口有单边 8192px 上限。只按 4MP 限制时，400x9000 这类长截图不会超像素预算，但长边仍然超限，历史里只要有一张就会让该会话每轮请求都 400。
+- 理由：OpenAI 等接口有单边 8192px 上限。只按 4MP 限制时，400x9000 这类长截图不会超像素预算，但长边仍然超限，历史里只要有一张就会让该会话每轮请求都 400；`data:`/`http` 图片仍绕过压缩，见 C163。
 - 合并注意：长截图的像素预算没有变，变的只是长边上限；预算内且长边不超过 8,000 的图片保持原尺寸，超长图按长边缩放。OCR 与 Markdown 导出继续共用这个编码器，会同步受影响；GIF 仍原样发送。没有新字符串或数据结构。
-- 测试：`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条全过、`:app:compileGithubDebugKotlin`、`spotlessCheck`、markdownlint 通过；没有设备点验，超长截图的实际接口请求未验。
+- 测试：`:ai:testDebugUnitTest` 451、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`:app:compileGithubDebugKotlin`、`spotlessCheck`、markdownlint 通过；没有设备点验，超长截图的实际接口请求未验。
+
+<a id="c170"></a>
+
+## C170 Gemini XHIGH/MAX 映射
+
+- 来源：上游 `6e709e04a`（2026-12-01）。
+- 落点：`GoogleProvider.kt` 的 `thinkingLevel` 映射补 `HIGH -> high`、`XHIGH`/`MAX -> xhigh`；`InteractionsAPI.kt` 的 `thinkingLevel()` 同步，`XHIGH`/`MAX` 不再落到 `high`。旧的 Gemini 2.5 仍走 `thinkingBudget`，XHIGH/MAX 的 budget 不变；C86 的 `NOTSET`/`AUTO` 省略和 `OFF` 分支保留。
+- 理由：Gemini 3/4 的 thinkingLevel 新增 xhigh 档；把所有非 LOW/MEDIUM 都映射成 high 会丢掉用户选择的最高档。
+- 合并注意：只改 thinkingLevel 的映射，不重排整个 `when`；保留 NOTSET/AUTO/OFF 的既有语义和 `includeThoughts` 行为。模型能力表/注册表没有变化。
+- 测试：新增 `GoogleThinkingConfigTest`（覆盖 AUTO/OFF/LOW/MEDIUM/HIGH/XHIGH/MAX 与 legacy thinkingBudget），`InteractionsApiTest` 的 XHIGH 断言改为 xhigh 并补 MAX；`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；不需要设备点验。

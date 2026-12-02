@@ -2,10 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
-## 2026-12-02 图片长边 8000（C169）
+## 2026-12-02 图片长边 8000（C169）、Gemini XHIGH/MAX（C170）
 
 - C169 补上游 `a45e43674`：图片长边上限 10,000 → 8,000，避免超长截图触发 OpenAI 单边 8192px 上限；4MP 像素预算不变，补长截图测试。
-- 测试：`:ai` 453、app 885 条全过、编译/spotless/markdownlint 通过；无设备点验。
+- C170 补上游 `6e709e04a`：Gemini 3/4 的 `XHIGH`/`MAX` 映射到 `thinkingLevel=xhigh`，Interactions 同步；旧 Gemini 2.5 继续用 thinkingBudget。
+- 测试：`:ai` 453、app 885 条（JBR 21）全过、编译/spotless/markdownlint 通过；无设备点验。
 
 ## 2026-11-29 聊天文本选择覆盖 C168.4
 
