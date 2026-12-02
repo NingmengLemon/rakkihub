@@ -629,4 +629,4 @@
 - 落点：`GoogleProvider.kt` 的 `thinkingLevel` 映射补 `HIGH -> high`、`XHIGH`/`MAX -> xhigh`；`InteractionsAPI.kt` 的 `thinkingLevel()` 同步，`XHIGH`/`MAX` 不再落到 `high`。旧的 Gemini 2.5 仍走 `thinkingBudget`，XHIGH/MAX 的 budget 不变；C86 的 `NOTSET`/`AUTO` 省略和 `OFF` 分支保留。
 - 理由：Gemini 3/4 的 thinkingLevel 新增 xhigh 档；把所有非 LOW/MEDIUM 都映射成 high 会丢掉用户选择的最高档。
 - 合并注意：只改 thinkingLevel 的映射，不重排整个 `when`；保留 NOTSET/AUTO/OFF 的既有语义和 `includeThoughts` 行为。模型能力表/注册表没有变化。
-- 测试：新增 `GoogleThinkingConfigTest`（覆盖 AUTO/OFF/LOW/MEDIUM/HIGH/XHIGH/MAX 与 legacy thinkingBudget），`InteractionsApiTest` 的 XHIGH 断言改为 xhigh 并补 MAX；`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；不需要设备点验。
+- 测试：新增 `GoogleThinkingConfigTest`（覆盖 NOTSET/AUTO/OFF/LOW/MEDIUM/HIGH/XHIGH/MAX 与 legacy thinkingBudget），`InteractionsApiTest` 补 gemini-4 的 LOW/MEDIUM/HIGH/XHIGH/MAX 断言（移除 2.5-pro 的 XHIGH 断言）；`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；不需要设备点验。

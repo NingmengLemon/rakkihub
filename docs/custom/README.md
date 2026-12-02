@@ -63,7 +63,7 @@ git log --oneline <上次查看点>..upstream/master
 
 ### 上次查看点
 
-上游 `upstream/master` 已到 `55a0631fe`（2026-11-26），本地 `ref` 停在 `2435dbdf`（3.3.1）；下一次查看从 `55a0631fe` 之后开始。查看点、每轮提交与 issue 调研记录见 [`history/upstream.md`](history/upstream.md)。
+上游 `upstream/master` 已到 `4a05c4087`（3.3.4，2026-12-02），本地 `ref` 停在 `2435dbdf`（3.3.1）；下一次查看从 `4a05c4087` 之后开始。查看点、每轮提交与 issue 调研记录见 [`history/upstream.md`](history/upstream.md)。
 
 ## 定制原则
 
