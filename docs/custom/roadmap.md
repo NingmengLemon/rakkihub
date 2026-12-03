@@ -336,7 +336,7 @@
 
 - 默认提示词重写（含压缩提示词和摘要文案）暂缓：现状、调研结论与草稿保留在 [`prompts.md`](prompts.md)，等压缩面板和交互稳定后再按同一套方法过标题、翻译、OCR。
 - Gemini 缓存控制已调研，结论是不做 explicit `cachedContents`：默认 generateContent 路径的 implicit caching 已自动生效并解析成 cachedTokens，explicit 只支持 Gemini 3/2.5 且是 Beta，有 4096/2048 token 下限和按小时计的存储费，约 18 到 60 次复用才回本，还会关闭同一请求的 implicit caching。剩余可选小项：给 OpenAI 兼容入口的 usage 解析补一个 cached token 字段的兜底。
-- C174 真机验证（未排期）：构建后重跑 91 工具请求和 GitHub MCP 工具调用，重点看 `additionalProperties` 是否触发 `MALFORMED_FUNCTION_CALL`；正常则 C174 收口，失败时只加按 schema 位置的窄投影，不恢复全局按键名过滤。Vertex 与第三方代理仍按 C173 的未验结论。
+- C174 真机验证（未排期）：启用含 `additionalProperties` 的 8 个工具（GitHub `issue_write`/`push_files`、MT2 的 write/patch 工具等）后重跑，重点看 `additionalProperties` 是否触发 `MALFORMED_FUNCTION_CALL`；正常则 C174 收口，失败时只加按 schema 位置的窄投影，不恢复全局按键名过滤。Vertex 与第三方代理仍按 C173 的未验结论。
 - U+FFFD 替换字符按 C100 重新登记为独立行为对齐项，低优先级、不排期：经中转使用 Claude 时偶发，用户侧对照显示同一中转下官方 Claude Code 正常，中转方称不是服务端问题。2026-11-21 用 provider mock 做过一轮定位：把合法多字节文本按 7 字节切片写出、让字符跨写边界时，真实 ClaudeProvider 解码后逐字正确且没有 U+FFFD；只有线上字节本身非法（删掉一个续字节）时才复现出 U+FFFD。SSE 读取器是把字节缓冲到完整事件后再解码的，这条路径上分块边界不可能是原因；但 Web UI、其它 provider、中继在行以上的改写、以及线上已经是 U+FFFD 的情况都没有覆盖，要定位仍得在真实失败会话上抓原始字节。两个场景留在 `tools/provider-mock` 里作回归用例。不要先做全局替换字符清洗。
 - 简易文件管理器（未排期）：现在「设置 → 文件管理」只列 `upload/` 附件，工作区文件要进工作区详情的 Files tab，或从系统文件管理器通过 SAF 访问；两处能力也不一致（附件页有 OCR、清理，工作区页有导入/导出/分享/删除）。先定范围：只做统一入口和互相跳转，还是做一个只读的统一列表（附件 + 各本地工作区的 `files/`）；不做移动/重命名/新建文件夹这类通用管理器能力，远程工作区不暴露。落地时注意 `AttachmentCleaner` 的引用语义、大目录分页、缩略图与删除确认。
 - 工作区文本编辑器可选显示行号（未排期）：当前 `WorkspaceFileEditorPage` 用多行软换行 `TextField` 加等宽字体和统一滚动状态，没有行号 gutter；只读 LINUX 文本也用同一控件，Markdown/HTML 预览是另一分支。要做成可选开关，需要先定行号按逻辑行还是软换行后的视觉行、与 `scrollState` 和光标/选区的同步、大文件下的测量开销；不要引入完整代码编辑器依赖。

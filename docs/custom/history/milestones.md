@@ -6,7 +6,7 @@
 
 - 只读审计 4 个 MCP server、91 个工具：`enum` 77 处、`additionalProperties` 8 处，`const`/`format` 关键字/`propertyNames`/`exclusive*` 为 0；TvLink 的 `tavily_extract`/`tavily_crawl` 有名为 `format` 的参数。
 - `GoogleProvider` 删除 `removeElements` 调用和 import，完整 schema 直接进 `parametersJsonSchema`；`Request.kt` 的函数保留但不再调用，`InteractionsAPI` 与 MCP 层不动。原生 Gemini 与 Vertex 共用 builder，Vertex 和第三方代理沿用 C173 的未验结论。
-- 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。真实 91 工具请求和 GitHub MCP 工具调用待验证；`additionalProperties` 若触发 MALFORMED 再按 schema 位置加窄投影。
+- 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。2026-12-04 04:25 HAR 验证 13 次 Gemini 请求全 200、67 个 declarations 全用 `parametersJsonSchema`，恢复的 520 处 `enum` 和 39 个 `format` 属性名被接受；3 次 GitHub MCP 调用 1 次成功、2 次路径不存在，协议 2025-11-25 不要求 `Mcp-Param-*` 头。8 个含 `additionalProperties` 的工具本轮未启用，仍待验。
 
 ## 2026-12-04 Gemini 原生工具 schema 改用 parametersJsonSchema（C173）
 
