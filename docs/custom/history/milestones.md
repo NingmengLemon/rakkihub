@@ -5,7 +5,7 @@
 ## 2026-12-04 Gemini 原生工具 schema 改用 parametersJsonSchema（C173）
 
 - `GoogleProvider` 的 `functionDeclarations` 从 legacy `parameters` 换成 `parametersJsonSchema`，用于消除 MCP `x-mcp-header` 触发的 Gemini unknown field 400；null 工具省略两个字段。
-- 本批保留 `removeElements` 黑名单，`InteractionsAPI` 与 MCP 层不动；临时 key 实测 `parametersJsonSchema` 200、legacy `parameters` 400，app 内完整请求、GitHub MCP 工具调用、Vertex 和第三方代理待验。
+- 本批保留 `removeElements` 黑名单，`InteractionsAPI` 与 MCP 层不动；临时 key 实测 `parametersJsonSchema` 200、legacy `parameters` 400；2026-12-04 03:11 的 HAR 验证 app 内 15 次 Gemini 请求全 200、67 个 declarations 全用 `parametersJsonSchema`，10 次 GitHub MCP `tools/call` 全带 `Mcp-Param-*` 头，8 次成功。Vertex 和第三方代理待验。
 - 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。Phase 2 的黑名单清理已记入 roadmap 待办。
 
 ## 2026-12-03 编辑态草稿持久化（C172）
