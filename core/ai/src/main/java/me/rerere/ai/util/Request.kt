@@ -110,6 +110,9 @@ private fun mergeJsonObjects(base: JsonObject, overlay: JsonObject): JsonObject 
  * @param keys 要操作的键列表
  * @param keepOnly 如果为 true，则只保留指定的键；如果为 false，则移除指定的键
  * @return 处理后的 JsonElement
+ *
+ * 注意：这是按 key 名递归删除，不区分 JSON Schema 位置；不要用它清理
+ * Gemini 的 `parametersJsonSchema`，否则会误删同名属性和字面量键。
  */
 fun JsonElement.removeElements(keys: List<String>, keepOnly: Boolean = false): JsonElement {
     return when (this) {

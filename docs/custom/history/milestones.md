@@ -2,11 +2,17 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-04 Gemini 工具 schema 全量恢复（C174）
+
+- 只读审计 4 个 MCP server、91 个工具：`enum` 77 处、`additionalProperties` 8 处，`const`/`format` 关键字/`propertyNames`/`exclusive*` 为 0；TvLink 的 `tavily_extract`/`tavily_crawl` 有名为 `format` 的参数。
+- `GoogleProvider` 删除 `removeElements` 调用和 import，完整 schema 直接进 `parametersJsonSchema`；`Request.kt` 的函数保留但不再调用，`InteractionsAPI` 与 MCP 层不动。原生 Gemini 与 Vertex 共用 builder，Vertex 和第三方代理沿用 C173 的未验结论。
+- 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。真实 91 工具请求和 GitHub MCP 工具调用待验证；`additionalProperties` 若触发 MALFORMED 再按 schema 位置加窄投影。
+
 ## 2026-12-04 Gemini 原生工具 schema 改用 parametersJsonSchema（C173）
 
 - `GoogleProvider` 的 `functionDeclarations` 从 legacy `parameters` 换成 `parametersJsonSchema`，用于消除 MCP `x-mcp-header` 触发的 Gemini unknown field 400；null 工具省略两个字段。
 - 本批保留 `removeElements` 黑名单，`InteractionsAPI` 与 MCP 层不动；临时 key 实测 `parametersJsonSchema` 200、legacy `parameters` 400；2026-12-04 03:11 的 HAR 验证 app 内 15 次 Gemini 请求全 200、67 个 declarations 全用 `parametersJsonSchema`，10 次 GitHub MCP `tools/call` 全带 `Mcp-Param-*` 头，8 次成功。Vertex 和第三方代理待验。
-- 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。Phase 2 的黑名单清理已记入 roadmap 待办。
+- 测试：ai 457、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过。Phase 2 的黑名单清理已由 C174 完成（真机验证待补）。
 
 ## 2026-12-03 编辑态草稿持久化（C172）
 

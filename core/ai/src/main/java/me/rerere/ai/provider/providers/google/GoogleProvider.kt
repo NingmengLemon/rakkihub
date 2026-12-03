@@ -65,7 +65,6 @@ import me.rerere.ai.util.mergeCustomBody
 import me.rerere.ai.util.mergeCustomHeaders
 import me.rerere.ai.util.logRequestBody
 import me.rerere.ai.util.parseErrorDetail
-import me.rerere.ai.util.removeElements
 import me.rerere.ai.util.stringSafe
 import me.rerere.ai.util.toHttpException
 import me.rerere.ai.util.withResponse
@@ -440,21 +439,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                     put("name", JsonPrimitive(tool.name))
                                     put("description", JsonPrimitive(tool.description))
                                     tool.parameters()?.let { schema ->
-                                        put(
-                                            key = "parametersJsonSchema",
-                                            element = json.encodeToJsonElement(schema)
-                                                .removeElements(
-                                                    listOf(
-                                                        "const",
-                                                        "exclusiveMaximum",
-                                                        "exclusiveMinimum",
-                                                        "format",
-                                                        "additionalProperties",
-                                                        "propertyNames",
-                                                        "enum",
-                                                    )
-                                                )
-                                        )
+                                        put("parametersJsonSchema", json.encodeToJsonElement(schema))
                                     }
                                 })
                             }

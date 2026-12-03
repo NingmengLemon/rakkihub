@@ -245,7 +245,7 @@ class GoogleToolCombinationTest {
     }
 
     @Test
-    fun `phase one still strips blacklisted keywords`() {
+    fun `schema keywords and colliding property names are preserved`() {
         val body = invokeBuildRequestBody(
             messages = listOf(UIMessage.user("call a tool")),
             params = TextGenerationParams(
@@ -291,10 +291,19 @@ class GoogleToolCombinationTest {
                                         })
                                     })
                                     put("additionalParam", buildJsonObject {
-                                        put("type", "object")
-                                        put("additionalProperties", buildJsonObject {
-                                            put("type", "string")
+                                        put("type", "array")
+                                        put("items", buildJsonObject {
+                                            put("type", "object")
+                                            put("additionalProperties", buildJsonObject {
+                                                put("type", "string")
+                                            })
                                         })
+                                    })
+                                    put("format", buildJsonObject {
+                                        put("type", "string")
+                                    })
+                                    put("enum", buildJsonObject {
+                                        put("type", "string")
                                     })
                                 },
                             )
@@ -312,13 +321,47 @@ class GoogleToolCombinationTest {
             "owner",
             properties["owner"]!!.jsonObject["x-mcp-header"]!!.jsonPrimitive.content,
         )
-        assertFalse(properties["enumParam"]!!.jsonObject.containsKey("enum"))
-        assertFalse(properties["formatParam"]!!.jsonObject.containsKey("format"))
-        assertFalse(properties["constParam"]!!.jsonObject.containsKey("const"))
-        assertFalse(properties["exclusiveParam"]!!.jsonObject.containsKey("exclusiveMinimum"))
-        assertFalse(properties["exclusiveParam"]!!.jsonObject.containsKey("exclusiveMaximum"))
-        assertFalse(properties["propertyNamesParam"]!!.jsonObject.containsKey("propertyNames"))
-        assertFalse(properties["additionalParam"]!!.jsonObject.containsKey("additionalProperties"))
+        assertEquals(
+            listOf("a", "b"),
+            properties["enumParam"]!!.jsonObject["enum"]!!.jsonArray
+                .map { it.jsonPrimitive.content },
+        )
+        assertEquals(
+            "date-time",
+            properties["formatParam"]!!.jsonObject["format"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            "fixed",
+            properties["constParam"]!!.jsonObject["const"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            0,
+            properties["exclusiveParam"]!!.jsonObject["exclusiveMinimum"]!!
+                .jsonPrimitive.content.toInt(),
+        )
+        assertEquals(
+            10,
+            properties["exclusiveParam"]!!.jsonObject["exclusiveMaximum"]!!
+                .jsonPrimitive.content.toInt(),
+        )
+        assertEquals(
+            "^a",
+            properties["propertyNamesParam"]!!.jsonObject["propertyNames"]!!
+                .jsonObject["pattern"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            "string",
+            properties["additionalParam"]!!.jsonObject["items"]!!.jsonObject
+                ["additionalProperties"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            "string",
+            properties["format"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
+        assertEquals(
+            "string",
+            properties["enum"]!!.jsonObject["type"]!!.jsonPrimitive.content,
+        )
     }
 
     private fun functionDeclarations(body: JsonObject): JsonArray =
