@@ -439,21 +439,23 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                 add(buildJsonObject {
                                     put("name", JsonPrimitive(tool.name))
                                     put("description", JsonPrimitive(tool.description))
-                                    put(
-                                        key = "parameters",
-                                        element = json.encodeToJsonElement(tool.parameters())
-                                            .removeElements(
-                                                listOf(
-                                                    "const",
-                                                    "exclusiveMaximum",
-                                                    "exclusiveMinimum",
-                                                    "format",
-                                                    "additionalProperties",
-                                                    "propertyNames",
-                                                    "enum",
+                                    tool.parameters()?.let { schema ->
+                                        put(
+                                            key = "parametersJsonSchema",
+                                            element = json.encodeToJsonElement(schema)
+                                                .removeElements(
+                                                    listOf(
+                                                        "const",
+                                                        "exclusiveMaximum",
+                                                        "exclusiveMinimum",
+                                                        "format",
+                                                        "additionalProperties",
+                                                        "propertyNames",
+                                                        "enum",
+                                                    )
                                                 )
-                                            )
-                                    )
+                                        )
+                                    }
                                 })
                             }
                         }

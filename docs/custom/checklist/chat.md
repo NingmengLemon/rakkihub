@@ -650,3 +650,13 @@
 - 理由：旧实现编辑期间不写盘，进程被杀只保住进编辑前那份，编辑框里的内容丢失且不会回到编辑态。`parked` 必须一起落盘，否则只照搬上游会把 C31 已有的「编辑前输入可恢复」退化成丢失。
 - 合并注意：草稿文件仍留在 `noBackupFilesDir/chat-drafts`，不改 `filesDir`，也不引入任何删附件的路径；旧 JSON 缺新字段时按普通草稿解码，新文件被旧构建读到会静默丢编辑字段，可接受。编辑期间原消息附件归会话，新附件归草稿，`referencedFileUrls` 的原文扫描自动覆盖新字段；编辑走分支：别的客户端编辑同一条消息会新建并选中分支，原消息因此不再是选中分支，恢复时仍会降级；只有原消息本身被原地改写（OCR、压缩检查点等）才走 parts 比较。原消息被删、原地被改写或不再是选中分支时降级，pre-edit parked 内容、编辑过的 reasoning 不随降级保留，parked 里的附件失去唯一引用后可能被 C32 回收。取消编辑后会立即补写一次，补写落盘前进程死亡仍可能回到已取消的编辑，这是接受的窄窗口。没有新字符串、Room 或 DataStore 变更。
 - 测试：`ChatDraftStoreTest` 新增编辑态往返、非空判定、`withoutEditing`、编辑/parked 附件扫描、旧 JSON 兼容；`ChatInputStateTest` 新增 `toDraft`/`restoreEditing` 往返；`ChatEditDraftTest` 新增编辑恢复有效性判定。`:app:testGithubDebugUnitTest` 893 条（JBR 21）全过、`:ai:testDebugUnitTest` 453、`:app:compileGithubDebugKotlin`、`spotlessCheck`、markdownlint 通过；设备上未验编辑中杀进程、web 端改消息后恢复、编辑中加附件后清理。
+
+<a id="c173"></a>
+
+## C173 Gemini 原生工具 schema 改用 parametersJsonSchema
+
+- 来源：本分支 Google/Vertex 与 GitHub MCP 的兼容缺口；2026-12-04 用户提供的 HAR 证据（未入库），不是上游提交。
+- 落点：`GoogleProvider.buildCompletionRequestBody` 的 `functionDeclarations` 从 `parameters` 改为 `parametersJsonSchema`；`tool.parameters()` 为 null 时两个字段都省略，不再写 `parameters: null`。本批保留 `removeElements` 黑名单；`McpToolSchema`、`Request.kt`、`InteractionsAPI` 不改。
+- 理由：GitHub MCP 的 `owner`/`repo` 带 SEP-2243 的 `x-mcp-header` 注解，Gemini 的 legacy `parameters` 是 OpenAPI 3.03 Schema proto，未知字段直接 400，整次请求在生成前被拒。`parametersJsonSchema` 是完整 JSON Schema 的 `Value`，与 `parameters` 互斥，官方 [FunctionDeclaration](https://ai.google.dev/api/generate-content#FunctionDeclaration) 在 `v1`/`v1beta`/Vertex 都有该字段；pi-ai/DSH、Gemini CLI、OpenCode、Vercel 也走这条。本批保留 `removeElements` 是为了不改变 `enum`、`format`、`additionalProperties` 等既有行为；Phase 2 再审计真实 schema 后决定是否移除。
+- 合并注意：upstream 的 `GoogleProvider` 仍是 legacy `parameters` 加 `removeElements`，移植时保留本项。`Request.kt` 的 `removeElements` 本批仍被调用（C3/C96 已分叉文件），不要删函数或改成白名单；它按 key 名递归删除，会误删名为 `enum`、`format`、`const`、`additionalProperties` 等的合法参数和字面量键，这是既有行为，Phase 2 一并审计。`InteractionsAPI` 的 `parameters` 本来就是普通 JSON Schema，不要改成 `parametersJsonSchema`。第三方代理可能不认新字段，本批不为官方端点做自动回退；Vertex 与第三方代理的兼容也未单独验证。应用堆栈里的 `ResponseAPI` 与 HAR 的 native 请求不一致，原因未解释，不写进行为结论。没有新字符串、Room 或 DataStore 变更。
+- 测试：`GoogleToolCombinationTest` 新增 `parametersJsonSchema` 与 `x-mcp-header`、Phase 1 黑名单仍剥离七个旧键、null 工具省略两个字段、空 `InputSchema.Obj` 保留空 `properties` 四条；`McpToolSchemaTest` 新增 `x-mcp-header` 经过 `toSchema()` 仍存在的用例。`:ai:testDebugUnitTest` 457、`:app:testGithubDebugUnitTest` 894 条（JBR 21）全过；`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。另用临时 key（未入库）对 `gemini-4-hydrogen` 实测：同一份含 `x-mcp-header` 的 schema，`parametersJsonSchema` 返回 200，legacy `parameters` 返回 400 且错误与 HAR 一致。真实 app 内 GitHub MCP 工具调用、Vertex 真实请求和第三方代理仍未验，待用户复现。

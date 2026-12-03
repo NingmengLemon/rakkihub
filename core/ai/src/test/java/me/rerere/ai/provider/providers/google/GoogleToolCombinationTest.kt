@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.provider.BuiltInTools
 import me.rerere.ai.provider.Model
@@ -161,6 +162,169 @@ class GoogleToolCombinationTest {
                 .jsonObject["functionResponse"]!!.jsonObject["id"]!!.jsonPrimitive.content
         )
     }
+
+    @Test
+    fun `function tools use parametersJsonSchema`() {
+        val body = invokeBuildRequestBody(
+            messages = listOf(UIMessage.user("call a tool")),
+            params = TextGenerationParams(
+                model = toolModel(),
+                tools = listOf(
+                    Tool(
+                        name = "get_tag",
+                        description = "Get tag details",
+                        parameters = {
+                            InputSchema.Obj(
+                                properties = buildJsonObject {
+                                    put(
+                                        "owner",
+                                        buildJsonObject {
+                                            put("type", "string")
+                                            put("x-mcp-header", "owner")
+                                        }
+                                    )
+                                },
+                                required = listOf("owner"),
+                            )
+                        },
+                        execute = { emptyList() },
+                    )
+                ),
+            ),
+        )
+
+        val declaration = functionDeclarations(body).single().jsonObject
+        assertFalse(declaration.containsKey("parameters"))
+        val schema = declaration["parametersJsonSchema"]!!.jsonObject
+        assertEquals("object", schema["type"]!!.jsonPrimitive.content)
+        assertEquals(
+            listOf("owner"),
+            schema["required"]!!.jsonArray.map { it.jsonPrimitive.content },
+        )
+        val owner = schema["properties"]!!.jsonObject["owner"]!!.jsonObject
+        assertEquals("owner", owner["x-mcp-header"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `tool without schema omits both parameter fields`() {
+        val body = invokeBuildRequestBody(
+            messages = listOf(UIMessage.user("call a tool")),
+            params = TextGenerationParams(
+                model = toolModel(),
+                tools = listOf(testTool()),
+            ),
+        )
+
+        val declaration = functionDeclarations(body).single().jsonObject
+        assertFalse(declaration.containsKey("parameters"))
+        assertFalse(declaration.containsKey("parametersJsonSchema"))
+    }
+
+    @Test
+    fun `tool with empty object schema keeps empty properties`() {
+        val body = invokeBuildRequestBody(
+            messages = listOf(UIMessage.user("call a tool")),
+            params = TextGenerationParams(
+                model = toolModel(),
+                tools = listOf(
+                    Tool(
+                        name = "no_args",
+                        description = "No arguments",
+                        parameters = { InputSchema.Obj(properties = JsonObject(emptyMap())) },
+                        execute = { emptyList() },
+                    )
+                ),
+            ),
+        )
+
+        val declaration = functionDeclarations(body).single().jsonObject
+        val schema = declaration["parametersJsonSchema"]!!.jsonObject
+        assertEquals("object", schema["type"]!!.jsonPrimitive.content)
+        assertEquals(JsonObject(emptyMap()), schema["properties"]!!.jsonObject)
+        assertFalse(declaration.containsKey("parameters"))
+    }
+
+    @Test
+    fun `phase one still strips blacklisted keywords`() {
+        val body = invokeBuildRequestBody(
+            messages = listOf(UIMessage.user("call a tool")),
+            params = TextGenerationParams(
+                model = toolModel(),
+                tools = listOf(
+                    Tool(
+                        name = "schema_mix",
+                        description = "Schema keyword mix",
+                        parameters = {
+                            InputSchema.Obj(
+                                properties = buildJsonObject {
+                                    put(
+                                        "owner",
+                                        buildJsonObject {
+                                            put("type", "string")
+                                            put("x-mcp-header", "owner")
+                                        }
+                                    )
+                                    put("enumParam", buildJsonObject {
+                                        put("type", "string")
+                                        put("enum", buildJsonArray {
+                                            add("a")
+                                            add("b")
+                                        })
+                                    })
+                                    put("formatParam", buildJsonObject {
+                                        put("type", "string")
+                                        put("format", "date-time")
+                                    })
+                                    put("constParam", buildJsonObject {
+                                        put("type", "string")
+                                        put("const", "fixed")
+                                    })
+                                    put("exclusiveParam", buildJsonObject {
+                                        put("type", "number")
+                                        put("exclusiveMinimum", 0)
+                                        put("exclusiveMaximum", 10)
+                                    })
+                                    put("propertyNamesParam", buildJsonObject {
+                                        put("type", "object")
+                                        put("propertyNames", buildJsonObject {
+                                            put("pattern", "^a")
+                                        })
+                                    })
+                                    put("additionalParam", buildJsonObject {
+                                        put("type", "object")
+                                        put("additionalProperties", buildJsonObject {
+                                            put("type", "string")
+                                        })
+                                    })
+                                },
+                            )
+                        },
+                        execute = { emptyList() },
+                    )
+                ),
+            ),
+        )
+
+        val schema = functionDeclarations(body).single()
+            .jsonObject["parametersJsonSchema"]!!.jsonObject
+        val properties = schema["properties"]!!.jsonObject
+        assertEquals(
+            "owner",
+            properties["owner"]!!.jsonObject["x-mcp-header"]!!.jsonPrimitive.content,
+        )
+        assertFalse(properties["enumParam"]!!.jsonObject.containsKey("enum"))
+        assertFalse(properties["formatParam"]!!.jsonObject.containsKey("format"))
+        assertFalse(properties["constParam"]!!.jsonObject.containsKey("const"))
+        assertFalse(properties["exclusiveParam"]!!.jsonObject.containsKey("exclusiveMinimum"))
+        assertFalse(properties["exclusiveParam"]!!.jsonObject.containsKey("exclusiveMaximum"))
+        assertFalse(properties["propertyNamesParam"]!!.jsonObject.containsKey("propertyNames"))
+        assertFalse(properties["additionalParam"]!!.jsonObject.containsKey("additionalProperties"))
+    }
+
+    private fun functionDeclarations(body: JsonObject): JsonArray =
+        body["tools"]!!.jsonArray
+            .single { it.jsonObject.containsKey("functionDeclarations") }
+            .jsonObject["functionDeclarations"]!!.jsonArray
 
     private fun invokeBuildRequestBody(
         messages: List<UIMessage>,

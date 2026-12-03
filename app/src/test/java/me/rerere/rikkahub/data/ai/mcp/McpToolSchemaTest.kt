@@ -4,6 +4,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.core.InputSchema
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,24 @@ class McpToolSchemaTest {
         val properties = """{"query":{"type":"string","description":"keyword"}}"""
 
         assertEquals(json(properties), convert(properties))
+    }
+
+    @Test
+    fun `mcp transport annotations are kept`() {
+        val properties = """
+            {
+              "trigger": {
+                "type": "object",
+                "properties": {
+                  "owner": {"type": "string", "x-mcp-header": "owner"}
+                }
+              }
+            }
+        """
+
+        val result = convert(properties)
+        val owner = result["trigger"]!!.jsonObject["properties"]!!.jsonObject["owner"]!!.jsonObject
+        assertEquals("owner", owner["x-mcp-header"]!!.jsonPrimitive.content)
     }
 
     @Test
