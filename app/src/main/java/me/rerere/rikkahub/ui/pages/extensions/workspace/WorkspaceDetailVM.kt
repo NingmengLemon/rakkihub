@@ -160,6 +160,8 @@ class WorkspaceDetailVM(
 
     fun open(entry: WorkspaceFileEntry) {
         if (!entry.isDirectory) return
+        // 重新进入目录时从顶部开始，不恢复上次离开该目录时的位置
+        fileScrollPositions.remove(state.value.area to entry.path)
         _state.update { it.copy(path = entry.path, entries = emptyList(), loading = true, error = null) }
         refresh()
     }

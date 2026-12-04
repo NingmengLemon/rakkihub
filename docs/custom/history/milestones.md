@@ -5,7 +5,7 @@
 ## 2026-12-05 工作区滚动恢复（C176）、Google 模型列表容错（C175）
 
 - C175 移植上游 `496c6311d`：`GoogleProvider.listModels` 对缺 `supportedGenerationMethods` 或空 `name` 的模型跳过，避免 `!!` 导致整次模型列表失败；provider mock 加两条畸形数据，`ProviderMockIntegrationTest` 新增用例。
-- C176 工作区文件浏览用 `rememberLazyListState`，`WorkspaceDetailVM` 按存储区 + 目录记住滚动位置，返回上级、再次进入子目录、从编辑器回来和系统返回时恢复；打开目录/文件前保存，路径返回的 BackHandler 移入 Files 页与选择态互斥。
+- C176 工作区文件浏览用 `rememberLazyListState`，`WorkspaceDetailVM` 按存储区 + 目录记住滚动位置，返回上级、从编辑器回到同一目录和系统返回时恢复；重新进入子目录从顶部开始。打开目录/文件前保存，路径返回的 BackHandler 移入 Files 页与选择态互斥，恢复改用 `requestScrollToItem` 交给下一次 remeasure。
 - 测试：ai 458、app 894 条（JBR 21）全过，assemble、spotless、markdownlint 通过；C176 没有 Compose UI 自动化，设备滚动恢复待验。
 
 ## 2026-12-04 Gemini 工具 schema 全量恢复（C174）

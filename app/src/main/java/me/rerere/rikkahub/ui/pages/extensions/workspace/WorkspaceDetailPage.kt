@@ -66,7 +66,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -746,13 +745,14 @@ private fun WorkspaceFilesPage(
         }
         if (state.loading || restoredPath == pathKey) return@LaunchedEffect
         val saved = scrollPosition(state.area, state.path)
-        withFrameNanos { }
-        val maxIndex = listState.layoutInfo.totalItemsCount - 1
-        if (saved != null && maxIndex >= 0) {
-            listState.scrollToItem(saved.first.coerceIn(0, maxIndex), saved.second)
-        } else {
-            listState.scrollToItem(0)
+        val maxIndex = when {
+            state.entries.isNotEmpty() -> state.entries.size
+            state.error == null -> 1
+            else -> 0
         }
+        val index = saved?.first?.coerceIn(0, maxIndex) ?: 0
+        // 用 requestScrollToItem 把位置交给下一次 remeasure，避免先显示顶部再滚动
+        listState.requestScrollToItem(index, saved?.second ?: 0)
         restoredPath = pathKey
     }
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
