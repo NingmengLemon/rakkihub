@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -201,10 +203,6 @@ fun WorkspaceDetailPage(id: String) {
 
     val onFilesTab = pagerState.currentPage == WorkspaceDetailTab.FILES.ordinal
 
-    BackHandler(enabled = onFilesTab && state.path.isNotBlank()) {
-        vm.goUp()
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -271,6 +269,8 @@ fun WorkspaceDetailPage(id: String) {
                     WorkspaceDetailTab.FILES -> WorkspaceFilesPage(
                         state = state,
                         isActive = onFilesTab,
+                        scrollPosition = vm::fileScrollPosition,
+                        onSaveScrollPosition = vm::saveFileScrollPosition,
                         onSelectArea = vm::selectArea,
                         onGoUp = vm::goUp,
                         onResolveImage = { entry, area -> vm.resolveImageFile(entry, area) },
@@ -714,6 +714,8 @@ private fun InstallRootfsDialog(
 private fun WorkspaceFilesPage(
     state: WorkspaceDetailState,
     isActive: Boolean,
+    scrollPosition: (WorkspaceStorageArea, String) -> Pair<Int, Int>?,
+    onSaveScrollPosition: (WorkspaceStorageArea, String, Int, Int) -> Unit,
     onSelectArea: (WorkspaceStorageArea) -> Unit,
     onGoUp: () -> Unit,
     onResolveImage: suspend (WorkspaceFileEntry, WorkspaceStorageArea) -> File?,
@@ -723,6 +725,36 @@ private fun WorkspaceFilesPage(
     onBatchExport: (List<WorkspaceFileEntry>) -> Unit,
     onShare: (WorkspaceFileEntry) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val pathKey = "${state.area.name}:${state.path}"
+    var lastPathKey by rememberSaveable { mutableStateOf(pathKey) }
+    var restoredPath by rememberSaveable { mutableStateOf<String?>(null) }
+    fun saveScrollPosition() {
+        if (state.loading) return
+        onSaveScrollPosition(
+            state.area,
+            state.path,
+            listState.firstVisibleItemIndex,
+            listState.firstVisibleItemScrollOffset,
+        )
+    }
+    LaunchedEffect(pathKey, state.loading) {
+        // 路径一变就作废旧标记：子目录还没加载完就返回时，父目录也必须重新恢复自己的位置
+        if (lastPathKey != pathKey) {
+            lastPathKey = pathKey
+            restoredPath = null
+        }
+        if (state.loading || restoredPath == pathKey) return@LaunchedEffect
+        val saved = scrollPosition(state.area, state.path)
+        withFrameNanos { }
+        val maxIndex = listState.layoutInfo.totalItemsCount - 1
+        if (saved != null && maxIndex >= 0) {
+            listState.scrollToItem(saved.first.coerceIn(0, maxIndex), saved.second)
+        } else {
+            listState.scrollToItem(0)
+        }
+        restoredPath = pathKey
+    }
     var selecting by remember(state.area, state.path) { mutableStateOf(false) }
     var selectedPaths by remember(state.area, state.path) { mutableStateOf(emptySet<String>()) }
     val files = state.entries.filterNot { it.isDirectory }
@@ -738,9 +770,14 @@ private fun WorkspaceFilesPage(
     BackHandler(enabled = selecting && isActive) {
         exitSelection()
     }
+    BackHandler(enabled = !selecting && isActive && state.path.isNotBlank()) {
+        saveScrollPosition()
+        onGoUp()
+    }
     val showLoading = rememberDelayedVisibility(state.loading)
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -758,12 +795,18 @@ private fun WorkspaceFilesPage(
                     WorkspaceAreaSelector(
                         selected = state.area,
                         hasRootfs = state.workspace?.capabilities()?.rootfs ?: true,
-                        onSelected = onSelectArea,
+                        onSelected = {
+                            saveScrollPosition()
+                            onSelectArea(it)
+                        },
                     )
                     WorkspacePathBar(
                         path = state.path,
                         canGoUp = state.path.isNotBlank(),
-                        onGoUp = onGoUp,
+                        onGoUp = {
+                            saveScrollPosition()
+                            onGoUp()
+                        },
                     )
                     // 刷新时保留现有列表, 只在顶部提示正在加载
                     if (showLoading && state.entries.isNotEmpty()) {
@@ -817,6 +860,7 @@ private fun WorkspaceFilesPage(
                         selectedPaths = selectedPaths + entry.path
                     },
                     onOpen = {
+                        if (entry.isDirectory || !selecting) saveScrollPosition()
                         if (selecting && !entry.isDirectory) toggleSelection(entry) else onOpen(entry)
                     },
                     onDelete = { onDelete(entry) },

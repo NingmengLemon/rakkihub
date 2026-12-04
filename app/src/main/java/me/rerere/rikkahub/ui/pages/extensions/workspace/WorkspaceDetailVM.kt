@@ -37,6 +37,21 @@ class WorkspaceDetailVM(
 
     private var pendingExport: Pair<WorkspaceStorageArea, List<WorkspaceFileEntry>>? = null
 
+    // 文件浏览按「存储区 + 目录」记住滚动位置；返回上级或从编辑器回来时恢复
+    private val fileScrollPositions = mutableMapOf<Pair<WorkspaceStorageArea, String>, Pair<Int, Int>>()
+
+    fun fileScrollPosition(area: WorkspaceStorageArea, path: String): Pair<Int, Int>? =
+        fileScrollPositions[area to path]
+
+    fun saveFileScrollPosition(
+        area: WorkspaceStorageArea,
+        path: String,
+        index: Int,
+        offset: Int,
+    ) {
+        fileScrollPositions[area to path] = index to offset
+    }
+
     fun prepareBatchExport(entries: List<WorkspaceFileEntry>): Boolean {
         val files = entries.filterNot { it.isDirectory }
         if (pendingExport != null || state.value.exporting || files.isEmpty()) return false
@@ -136,6 +151,7 @@ class WorkspaceDetailVM(
                 area = area,
                 path = "",
                 entries = emptyList(),
+                loading = true,
                 error = null,
             )
         }
@@ -144,7 +160,7 @@ class WorkspaceDetailVM(
 
     fun open(entry: WorkspaceFileEntry) {
         if (!entry.isDirectory) return
-        _state.update { it.copy(path = entry.path, entries = emptyList(), error = null) }
+        _state.update { it.copy(path = entry.path, entries = emptyList(), loading = true, error = null) }
         refresh()
     }
 
@@ -155,6 +171,7 @@ class WorkspaceDetailVM(
             it.copy(
                 path = path.substringBeforeLast('/', missingDelimiterValue = ""),
                 entries = emptyList(),
+                loading = true,
                 error = null,
             )
         }
