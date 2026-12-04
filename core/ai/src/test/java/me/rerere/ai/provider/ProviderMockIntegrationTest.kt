@@ -393,6 +393,14 @@ class ProviderMockIntegrationTest {
         assertNotNull(mock.recorder.find("GET", "/v1beta/models"))
     }
 
+    @Test
+    fun `google listModels skips malformed model metadata`() = runTest {
+        val models = GoogleProvider(client).listModels(googleSetting())
+
+        assertFalse(models.any { it.modelId == "mock-no-methods" })
+        assertFalse(models.any { it.modelId.isBlank() })
+    }
+
     // ---- Helpers ----
 
     private data class StreamedMessage(val message: UIMessage, val finish: StreamChunk.Finish?)

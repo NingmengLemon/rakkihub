@@ -214,6 +214,15 @@ object MockPayloads {
                     putJsonArray("supportedGenerationMethods") { add("generateContent") }
                 }
             }
+            // 部分兼容接口的模型条目缺字段；listModels 应跳过而不是让整次列表失败
+            addJsonObject {
+                put("name", "models/mock-no-methods")
+                put("displayName", "Mock missing methods")
+            }
+            addJsonObject {
+                put("name", "")
+                putJsonArray("supportedGenerationMethods") { add("generateContent") }
+            }
         }
     }.toString()
 
