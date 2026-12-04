@@ -197,3 +197,13 @@
 - 理由：Termux 式功能键栏的预期是按住方向/翻页键连续移动或翻页，之前只有短按，长按没有反馈；不能把连发加在系统 IME 或终端模拟器核心上，否则范围不可控。
 - 合并注意：只改额外功能键栏，不改 `TerminalView`、SoftKeyboard 或终端会话；短按仍是按下后抬起触发一次，Ctrl/Alt/IME 仍只切换状态。单排、双排共用同一按下手势，350ms 首发延迟一致；横向滚动仍由父级滚动处理，取消时连发 goroutine 会停止。没有新增字符串、持久化字段或公开 API；`repeatable` 是私有 UI 元数据，连发间隔和延迟集中在常量，避免输入洪水。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备上在 TestWorkspace 终端长按左方向键，观察到光标多步移动（命令从 `echo abc` 到错误行 `echoX`），连发基本生效；短按、滑出取消、单排/双排、Ctrl/Alt/IME 和 TalkBack 未逐项验。
+
+<a id="c176"></a>
+
+## C176 工作区文件浏览恢复滚动位置
+
+- 来源：本分支交互缺口，不是上游提交。
+- 落点：`WorkspaceDetailVM` 增加按「存储区 + 目录」保存滚动位置的 map、`fileScrollPosition`/`saveFileScrollPosition`；`selectArea`/`open`/`goUp` 同步把 `loading` 置 true。`WorkspaceFilesPage` 用 `rememberLazyListState`，在目录加载完成后按当前 path 恢复位置；打开目录、路径栏返回、系统返回、切换存储区和打开文件前保存。路径返回的 `BackHandler` 从页面外层移到 `WorkspaceFilesPage`，和已有的多选 `BackHandler` 按选择态互斥。
+- 理由：`LazyColumn` 没有 state，目录切换后列表会从顶部重新开始；返回上级或从文件编辑器回来时看不到之前的位置。把位置按目录放进 VM，可以在同一详情页的生命周期内恢复，包括返回上级、再次进入子目录和从编辑器回来。
+- 合并注意：目录位置映射只在 VM 内存里，进程死亡或 VM 重建后丢失，不做持久化；当前列表位置另由 saveable UI 状态保存，进程恢复且路径未变时可能保留，但路径重置后不保证。同一详情页内，FILES/BASIC 切换、终端页往返、uiMode/字号/locale 等配置重建由 saveable 的 `restoredPath`/`lastPathKey` 与 `rememberLazyListState` 保持，首次进入或路径切换后才恢复。文件增删导致索引偏移时按 clamp 处理，不保证精确到同一项。只在 FILES tab 生效；系统返回在无选择且路径非空时返回上级，路径为空才退出页面，选择态仍优先退出选择。`open`/`goUp`/`selectArea` 的 `loading=true` 是防御性同步，避免路径已变但 loading 尚未置位的瞬间被恢复逻辑当成已加载；`refresh` 的 `viewModelScope` 是 Main.immediate，单独依赖它大多数时候也是同步的。没有新字符串、Room 或 DataStore 变更。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 894、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备验证待做：父目录滚动后进子目录再返回、返回后再次进入子目录、打开文件再返回、系统返回、慢加载时在子目录返回父目录、切换存储区、FILES/BASIC tab 切换、从终端页返回、uiMode/字号/locale 配置重建、多选态系统返回先退出选择。
