@@ -699,7 +699,7 @@
 - 落点：`DefaultPlaceholderProvider` 删除三个 placeholder；`DefaultSettings` 的默认助手提示词删除 Date/Timezone 两行；删除 `PlaceholderCtx.context`、`toDateString`/`batteryLevel` 辅助和对应 import；从所有 locale 删除 `placeholder_current_date`、`placeholder_timezone`、`placeholder_battery_level`；`PlaceholderProviderTest` 固定 key 集合，并检查默认提示词里的所有 `{{...}}` 都能在 provider 集合中找到。保留 `model_id`、`model_name`、`locale`、`system_version`、`device_info`、`nickname`、`char`、`user` 这些静态或配置型变量。
 - 理由：这些值每次请求都可能变化，写进系统提示词会让 prompt cache 失效，也会把过时的时间、时区或电量当成事实。时间/日期/时区交给 `LocalToolOption.TimeInfo` 的 `get_time_info` 工具，模型需要时自己调用；这也为后续上下文注入改进留出空间。
 - 合并注意：上游只删 `battery_level`，C178 额外删 `cur_date`/`timezone`，不要按上游 diff 把后两项补回。默认提示词已经删掉 Date/Timezone；已有用户落盘的旧提示词若含 `{{cur_date}}`/`{{timezone}}` 不会被迁移，会原样保留为字面量，需要用户自己删。`TranslationHandler`/`CompressPrompt` 使用的 `applyPlaceholders` 是另一套模板替换，不受影响；`PlaceholderCtx.context` 删除后没有其他调用点。静态变量保留，后续若再讨论时间上下文注入，只改工具侧，不恢复占位符。没有持久化数据或序列化字段变化。
-- 测试：`PlaceholderProviderTest` 2 条（key 集合、默认提示词占位符可解析），`:app:testGithubDebugUnitTest` 904、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上验证助手提示词页不再列出三个变量，且启用 TimeInfo 的助手能调用 `get_time_info`。
+- 测试：`PlaceholderProviderTest` 2 条（key 集合、默认提示词占位符可解析），`:app:testGithubDebugUnitTest` 904、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。K60 设备上打开助手提示词页确认可用变量只剩模型ID/模型名称/语言环境/系统版本/设备信息/用户昵称/助手名称/用户，不再有日期、时区或电量；TimeInfo 工具的实际调用未单独触发。
 
 <a id="c179"></a>
 

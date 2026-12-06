@@ -26,7 +26,7 @@
 
 - 移植上游 `716288868`：写库前替换落单 UTF-16 代理字符，读取失败时尝试修复被 SQLite 吞掉的 JSON 引号/反斜杠，仍失败则跳过节点；FTS 索引和收藏预览同步处理。
 - 适配本分支的 `AttachmentUrlStorage` 包装和仓储构造函数；新增 5 条工具测试和已编译的 instrumented test。
-- 测试：app 900、ai 460、compile/androidTest compile/assemble/spotless/markdownlint 通过；设备上未执行 instrumented test。
+- 测试：app 900、ai 460、compile/androidTest compile/assemble/spotless/markdownlint 通过；K60 上 `ConversationRepositoryLoneSurrogateTest` 5/5 通过。
 
 ## 2026-12-06 发布版不再输出对话内容日志（C179）
 
@@ -37,7 +37,7 @@
 
 - 在上游 `6a903da37` 只移除 `battery_level` 的基础上，同时移除 `cur_date` 和 `timezone`；保留静态或配置型占位符。
 - `PlaceholderCtx.context` 和日期/电量辅助一起删除，三个字符串从所有 locale 移除；新增 key 集合测试。时间/日期/时区改由 `get_time_info` 工具提供，为后续上下文注入改进留空间。
-- 测试：app 895、ai 460、compile/assemble/spotless/markdownlint 通过；设备上提示词页和 TimeInfo 工具未验。
+- 测试：app 895、ai 460、compile/assemble/spotless/markdownlint 通过；K60 上助手提示词页确认三个变量已消失，TimeInfo 工具未单独触发。
 
 ## 2026-12-06 Gemini XHIGH 默认跟随模型能力，可手动覆盖（C177）
 
