@@ -448,16 +448,13 @@
   <string name="photo">写真</string>
   <string name="pin_chat">チャットをピン留め</string>
   <string name="pinned_chats">固定チャット</string>
-  <string name="placeholder_battery_level">バッテリー残量</string>
   <string name="placeholder_char">アシスタント名</string>
-  <string name="placeholder_current_date">日付</string>
   <string name="placeholder_device_info">デバイス情報</string>
   <string name="placeholder_locale">ロケール</string>
   <string name="placeholder_model_id">モデルID</string>
   <string name="placeholder_model_name">モデル名</string>
   <string name="placeholder_nickname">ユーザーニックネーム</string>
   <string name="placeholder_system_version">システムバージョン</string>
-  <string name="placeholder_timezone">タイムゾーン</string>
   <string name="placeholder_user">ユーザー</string>
   <string name="quick_messages_page_add_title">クイックメッセージを追加</string>
   <string name="quick_messages_page_delete_message">"%s"を削除してもよろしいですか？この操作は元に戻せません。</string>

@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 移除会频繁变化的占位符（C178）
+
+- 在上游 `6a903da37` 只移除 `battery_level` 的基础上，同时移除 `cur_date` 和 `timezone`；保留静态或配置型占位符。
+- `PlaceholderCtx.context` 和日期/电量辅助一起删除，三个字符串从所有 locale 移除；新增 key 集合测试。时间/日期/时区改由 `get_time_info` 工具提供，为后续上下文注入改进留空间。
+- 测试：app 895、ai 460、compile/assemble/spotless/markdownlint 通过；设备上提示词页和 TimeInfo 工具未验。
+
 ## 2026-12-06 Gemini XHIGH 默认跟随模型能力，可手动覆盖（C177）
 
 - `Model` 增加可空 `supportsXHighOverride`；null 时由 `ModelRegistry.MODEL_SUPPORTS_XHIGH` 按官方文档命中 `gemini-4-neon`/`gemini-4-hydrogen`，两者默认开，carbon/argon 和 Gemini 3 默认关。`Model.resolvedSupportsXHigh()` 统一解析，Google 模型编辑页显示“支持 XHIGH”开关和说明，写回覆盖值。

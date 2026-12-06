@@ -690,3 +690,13 @@
 - 理由：Google 官方能力表列出 `gemini-4-carbon`/`gemini-4-argon` 只有 low/medium/high，`gemini-4-neon`/`gemini-4-hydrogen` 才支持 xhigh，Gemini 3 系列也不支持。按 modelId 默认可以避免对不支持模型无条件发送 xhigh，同时保留手动覆盖；xhigh 可能耗尽 `max_output_tokens` 导致思考截断，官方也建议不要在小输出上限下使用，用户可在模型页关闭。
 - 合并注意：`supportsXHighOverride` 是带默认值的新序列化字段，旧设置和旧备份缺少该字段时解码为 null，随后按 modelId 解析；C177 未推送前的测试构建写入的旧 `supportsXHigh` 布尔键会被忽略，不做迁移。官方兼容导出会带上新字段，官方读取端按现有未知字段忽略约定应能读取，未单独实测。开关只在有效 provider 为 Google、`model.type == CHAT` 且模型有 REASONING 能力时显示；`XHIGH` 和 `MAX` 都受解析结果约束。选择器保留两个档位是本次产品选择，解析为 false 时选中它们只会得到 `high`，不会发出 `xhigh`。在 generateContent 路径上，Gemini 2.5 的 legacy `thinkingBudget` 以及 `gemini-flash-latest`/`gemini-pro-latest` 这类 latest 别名不走 thinkingLevel；InteractionsAPI 路径本身不按模型判断是否使用 `thinking_level`。新增 `setting_provider_page_xhigh_support`/`..._desc` 两个字符串，已用 i18n CLI 生成各语言译文；没有 Room schema 迁移或 DataStore key 变更。
 - 测试：`ModelSerializationTest` 覆盖旧 JSON 覆盖值为 null、旧 `supportsXHigh` 键被忽略、true/false 回环、`MODEL_SUPPORTS_XHIGH` 对 neon/hydrogen/carbon/argon/3.8 的默认；`GoogleThinkingConfigTest` 覆盖 neon/hydrogen 默认 xhigh、carbon/argon 默认 high、手动覆盖两个方向，以及 legacy budget 在覆盖打开时仍走 `thinkingBudget`；`InteractionsApiTest` 同步覆盖。`:ai:testDebugUnitTest` 460、`:app:testGithubDebugUnitTest` 894 条（JBR 21）、`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上需要验证模型页开关文案/默认状态（Neon/Hydrogen 开、Carbon/Argon 关）、手动覆盖保存和实际请求体。
+
+<a id="c178"></a>
+
+## C178 移除会频繁变化的占位符
+
+- 来源：上游 `6a903da37` 只移除 `battery_level`；本分支按同一原则扩大为移除 `cur_date`、`timezone`、`battery_level` 三个会随时间或设备状态变化的变量，2026-12-06。
+- 落点：`DefaultPlaceholderProvider` 删除三个 placeholder；删除 `PlaceholderCtx.context`、`toDateString`/`batteryLevel` 辅助和对应 import；从所有 locale 删除 `placeholder_current_date`、`placeholder_timezone`、`placeholder_battery_level`；新增 `PlaceholderProviderTest` 固定 key 集合。保留 `model_id`、`model_name`、`locale`、`system_version`、`device_info`、`nickname`、`char`、`user` 这些静态或配置型变量。
+- 理由：这些值每次请求都可能变化，写进系统提示词会让 prompt cache 失效，也会把过时的时间、时区或电量当成事实。时间/日期/时区交给 `LocalToolOption.TimeInfo` 的 `get_time_info` 工具，模型需要时自己调用；这也为后续上下文注入改进留出空间。
+- 合并注意：上游只删 `battery_level`，C178 额外删 `cur_date`/`timezone`，不要按上游 diff 把后两项补回。`TranslationHandler`/`CompressPrompt` 使用的 `applyPlaceholders` 是另一套模板替换，不受影响；`PlaceholderCtx.context` 删除后没有其他调用点。静态变量保留，后续若再讨论时间上下文注入，只改工具侧，不恢复占位符。没有持久化数据或序列化字段变化。
+- 测试：`PlaceholderProviderTest` 1 条，`:app:testGithubDebugUnitTest` 895、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上验证助手提示词页不再列出三个变量，且启用 TimeInfo 的助手能调用 `get_time_info`。

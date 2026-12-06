@@ -1,7 +1,5 @@
 package me.rerere.rikkahub.data.ai.transformers
 
-import android.content.Context
-import android.os.BatteryManager
 import android.os.Build
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,19 +9,12 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.data.datastore.SettingsStore
-import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.data.model.Assistant
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.time.temporal.Temporal
 import java.util.Locale
-import java.util.TimeZone
 
 data class PlaceholderCtx(
-    val context: Context,
     val settingsStore: SettingsStore,
     val model: Model,
     val assistant: Assistant,
@@ -58,10 +49,6 @@ fun buildPlaceholders(block: PlaceholderBuilder.() -> Unit): Map<String, Placeho
 
 object DefaultPlaceholderProvider : PlaceholderProvider {
     override val placeholders: Map<String, PlaceholderInfo> = buildPlaceholders {
-        placeholder("cur_date", { Text(stringResource(R.string.placeholder_current_date)) }) {
-            LocalDate.now().toDateString()
-        }
-
         placeholder("model_id", { Text(stringResource(R.string.placeholder_model_id)) }) {
             it.model.modelId
         }
@@ -74,20 +61,12 @@ object DefaultPlaceholderProvider : PlaceholderProvider {
             Locale.getDefault().displayName
         }
 
-        placeholder("timezone", { Text(stringResource(R.string.placeholder_timezone)) }) {
-            TimeZone.getDefault().displayName
-        }
-
         placeholder("system_version", { Text(stringResource(R.string.placeholder_system_version)) }) {
             "Android SDK v${Build.VERSION.SDK_INT} (${Build.VERSION.RELEASE})"
         }
 
         placeholder("device_info", { Text(stringResource(R.string.placeholder_device_info)) }) {
             "${Build.BRAND} ${Build.MODEL}"
-        }
-
-        placeholder("battery_level", { Text(stringResource(R.string.placeholder_battery_level)) }) {
-            it.context.batteryLevel().toString()
         }
 
         placeholder("nickname", { Text(stringResource(R.string.placeholder_nickname)) }) {
@@ -101,16 +80,6 @@ object DefaultPlaceholderProvider : PlaceholderProvider {
         placeholder("user", { Text(stringResource(R.string.placeholder_user)) }) {
             it.settingsStore.settingsFlow.value.displaySetting.userNickname.ifBlank { "user" }
         }
-    }
-
-    private fun Temporal.toDateString() = DateTimeFormatter
-        .ofLocalizedDate(FormatStyle.MEDIUM)
-        .withLocale(Locale.getDefault())
-        .format(this)
-
-    private fun Context.batteryLevel(): Int {
-        val batteryManager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-        return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
 }
 
@@ -145,7 +114,6 @@ object PlaceholderTransformer : InputMessageTransformer, KoinComponent {
         var result = text
 
         val ctx = PlaceholderCtx(
-            context = ctx.context,
             settingsStore = settingsStore,
             model = ctx.model,
             assistant = ctx.assistant
