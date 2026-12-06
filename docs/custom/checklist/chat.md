@@ -730,3 +730,13 @@
 - 理由：滚动区域原先铺满整个屏幕，内容滚到顶栏下面或键盘后面时仍被当成可见，文本选择手柄会画在顶栏和键盘上；先消费 window insets 再滚动，让滚动区域只占顶栏和键盘之间。
 - 合并注意：四个页面都要改，否则同一个助手详情页切换 tab 时手柄行为不一致；只调整 modifier 顺序，不动页面内容和滚动 state。`consumeWindowInsets` 必须紧跟在 `padding(innerPadding)` 之后，否则键盘/系统栏还会重复占位。
 - 测试：`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose UI 自动化，设备上需在四个 tab 滚动并长按文本，确认手柄被顶栏/键盘裁掉。
+
+<a id="c183"></a>
+
+## C183 修复百灵误匹配并新增 Thinking Machines 图标
+
+- 来源：上游 `1faa51c3d`（Fixes #2421）与 `7704b3549`。
+- 落点：`PATTERN_LING` 从子串匹配改为 `\\b(ling|ring)(?![a-z])|百灵`；新增 `PATTERN_THINKING_MACHINES = Regex("thinking.?machines|inkling")` 和 `thinkingmachines.svg` 资源，匹配顺序放在百灵之前；补 `AIIconMatcherTest` 的 Thinking Machines、ling/ring 正反例，保留本地 RikkaHub/auto 无图标的测试。
+- 理由：Inkling、spring、scoring 等名字原先会命中百灵的 `ling`/`ring` 子串；Thinking Machines 和 Inkling 系列需要独立图标。
+- 合并注意：图标资源是单行 SVG，`fill="currentColor"` 必须在根节点，保持主题着色；匹配顺序不能放到 `PATTERN_LING` 后面，否则 Inkling 会先命中百灵。本地 `AIIconMatcherTest` 已有 RikkaHub 下线相关的断言，新增用例要与它们共存。没有数据或序列化变化。
+- 测试：`AIIconMatcherTest` 5 条，`:app:testGithubDebugUnitTest` 903、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose 图标渲染测试，设备上需确认 Inkling/Thinking Machines 图标和主题色。

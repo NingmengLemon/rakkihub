@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 修复百灵误匹配并新增 Thinking Machines 图标（C183）
+
+- 移植上游 `1faa51c3d` 与 `7704b3549`：百灵规则改为整词匹配，新增 `thinkingmachines.svg` 和 Inkling/Thinking Machines 匹配，补正反例测试。
+- 测试：`AIIconMatcherTest` 5 条、app 903、ai 460、compile/assemble/spotless/markdownlint 通过；图标主题色未在设备上验。
+
 ## 2026-12-06 修复助手页文本选择手柄浮层（C182）
 
 - 移植上游 `c96450544`：四个助手详情页先处理 `innerPadding`/`imePadding` 再 `verticalScroll`，让滚动区域限制在顶栏和键盘之间，选择手柄不再画到浮层上。
