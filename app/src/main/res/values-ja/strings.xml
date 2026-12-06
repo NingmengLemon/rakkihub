@@ -1588,4 +1588,6 @@
   <string name="setting_page_preferences_notification_battery_optimization">バッテリー最適化を無視</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">許可済み。バックグラウンド生成がシステムに停止されにくくなります</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">未許可。バッテリー節約のためバックグラウンド生成が停止される可能性があります</string>
+  <string name="setting_provider_page_xhigh_support">XHIGHをサポート</string>
+  <string name="setting_provider_page_xhigh_support_desc">xhighを公式にサポートするGeminiモデルでのみ有効にしてください。</string>
 </resources>

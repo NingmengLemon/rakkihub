@@ -90,6 +90,7 @@ import me.rerere.ai.provider.TextGenerationParams
 import me.rerere.ai.provider.filterByKeywords
 import me.rerere.ai.provider.supportsQuota
 import me.rerere.ai.registry.ModelRegistry
+import me.rerere.ai.registry.resolvedSupportsXHigh
 import me.rerere.ai.ui.UIMessage
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Add01
@@ -657,8 +658,7 @@ private fun ModelSettingsForm(
                                 ModelAbility.REASONING in model.abilities
                             ) {
                                 ModelXHighToggle(
-                                    supportsXHigh = model.supportsXHighOverride
-                                        ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(model.modelId),
+                                    supportsXHigh = model.resolvedSupportsXHigh(),
                                     onUpdate = {
                                         onModelChange(model.copy(supportsXHighOverride = it))
                                     }
@@ -1176,7 +1176,8 @@ private fun ModelXHighToggle(
         switchItem(
             checked = supportsXHigh,
             onCheckedChange = onUpdate,
-            headlineContent = { Text(stringResource(R.string.reasoning_xhigh)) },
+            headlineContent = { Text(stringResource(R.string.setting_provider_page_xhigh_support)) },
+            supportingContent = { Text(stringResource(R.string.setting_provider_page_xhigh_support_desc)) },
         )
     }
 }

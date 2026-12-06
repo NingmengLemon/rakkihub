@@ -1,6 +1,7 @@
 package me.rerere.ai.registry
 
 import me.rerere.ai.provider.Modality
+import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ModelAbility
 
 fun interface ModelData<T> {
@@ -173,6 +174,7 @@ object ModelRegistry {
         toolReasoningAbility()
     }
 
+    // 仅用于 xhigh 判定，不加入 ALL_MODELS；能力/模态仍由 GEMINI_4 解析
     // 官方 thinking 文档只给 gemini-4-neon 和 gemini-4-hydrogen 支持 xhigh
     private val GEMINI_4_NEON = defineModel {
         tokens("gemini", "4", "neon")
@@ -879,3 +881,6 @@ object ModelRegistry {
     private val Int.k: Int get() = this * 1_000
     private val Int.m: Int get() = this * 1_000_000
 }
+
+fun Model.resolvedSupportsXHigh(): Boolean =
+    supportsXHighOverride ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(modelId)

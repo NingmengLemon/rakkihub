@@ -46,6 +46,7 @@ import me.rerere.ai.provider.providers.google.vertex.ServiceAccountTokenProvider
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.registry.ModelRegistry
+import me.rerere.ai.registry.resolvedSupportsXHigh
 import me.rerere.ai.ui.GoogleThoughtMetadata
 import me.rerere.ai.ui.ServerToolMetadata
 import me.rerere.ai.ui.ServerToolProtocol
@@ -411,9 +412,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                     ReasoningLevel.HIGH -> put("thinkingLevel", "high")
                                     ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put(
                                         "thinkingLevel",
-                                        if (params.model.supportsXHighOverride
-                                            ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(params.model.modelId)
-                                        ) "xhigh" else "high"
+                                        if (params.model.resolvedSupportsXHigh()) "xhigh" else "high"
                                     )
                                     else -> put("thinkingLevel", "high")
                                 }

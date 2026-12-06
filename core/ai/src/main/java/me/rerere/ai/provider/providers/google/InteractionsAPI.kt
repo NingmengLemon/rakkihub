@@ -38,6 +38,7 @@ import me.rerere.ai.provider.providers.PartGroup
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 import me.rerere.ai.provider.stream.SseEvent
 import me.rerere.ai.registry.ModelRegistry
+import me.rerere.ai.registry.resolvedSupportsXHigh
 import me.rerere.ai.ui.GoogleInteractionsMetadata
 import me.rerere.ai.ui.ServerToolMetadata
 import me.rerere.ai.ui.ServerToolProtocol
@@ -305,9 +306,7 @@ internal class InteractionsAPI(
         ReasoningLevel.MEDIUM -> "medium"
         ReasoningLevel.HIGH -> "high"
         ReasoningLevel.XHIGH, ReasoningLevel.MAX ->
-            if (params.model.supportsXHighOverride
-                ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(params.model.modelId)
-            ) {
+            if (params.model.resolvedSupportsXHigh()) {
                 "xhigh"
             } else {
                 "high"

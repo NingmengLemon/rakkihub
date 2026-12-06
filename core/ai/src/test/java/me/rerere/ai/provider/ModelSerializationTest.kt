@@ -21,6 +21,11 @@ class ModelSerializationTest {
             """{"modelId":"gemini-4-pro","displayName":"Gemini 4 Pro","abilities":["REASONING"]}""",
         )
         assertNull(oldModel.supportsXHighOverride)
+        val oldExplicit = json.decodeFromString(
+            Model.serializer(),
+            """{"modelId":"gemini-4-neon","supportsXHigh":true,"abilities":["REASONING"]}""",
+        )
+        assertNull(oldExplicit.supportsXHighOverride)
 
         val enabled = Model(modelId = "gemini-4-neon", supportsXHighOverride = true)
         val encoded = json.encodeToString(Model.serializer(), enabled)

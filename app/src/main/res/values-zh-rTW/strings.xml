@@ -1588,4 +1588,6 @@
   <string name="setting_page_preferences_notification_battery_optimization">忽略電池最佳化</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">已允許。背景生成被系統中斷的可能性較低</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">未允許。系統可能會為了節省電量而停止背景生成</string>
+  <string name="setting_provider_page_xhigh_support">支援 XHIGH</string>
+  <string name="setting_provider_page_xhigh_support_desc">僅在官方支援 xhigh 的 Gemini 模型上啟用。</string>
 </resources>

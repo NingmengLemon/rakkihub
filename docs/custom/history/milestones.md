@@ -4,8 +4,8 @@
 
 ## 2026-12-06 Gemini XHIGH 默认跟随模型能力，可手动覆盖（C177）
 
-- `Model` 增加可空 `supportsXHighOverride`；null 时由 `ModelRegistry.MODEL_SUPPORTS_XHIGH` 按官方文档匹配 `gemini-4-neon`/`gemini-4-hydrogen`，两者默认开，carbon/argon 和 Gemini 3 默认关。Google 模型编辑页在推理能力开启时显示 XHIGH 开关，显示解析后的值并写回覆盖。
-- `GoogleProvider` 和 `InteractionsAPI` 先解析覆盖值或 modelId 默认，再决定 XHIGH/MAX 发 `xhigh` 还是 `high`；Gemini 2.5 的 legacy budget 不受影响。xhigh 仍可能耗尽输出上限，可在模型页手动关闭。
+- `Model` 增加可空 `supportsXHighOverride`；null 时由 `ModelRegistry.MODEL_SUPPORTS_XHIGH` 按官方文档命中 `gemini-4-neon`/`gemini-4-hydrogen`，两者默认开，carbon/argon 和 Gemini 3 默认关。`Model.resolvedSupportsXHigh()` 统一解析，Google 模型编辑页显示“支持 XHIGH”开关和说明，写回覆盖值。
+- `GoogleProvider` 和 `InteractionsAPI` 共用该解析结果，决定 XHIGH/MAX 发 `xhigh` 还是 `high`；Gemini 2.5 的 legacy budget 不受影响。xhigh 仍可能耗尽输出上限，可在模型页手动关闭。新增两条开关文案并生成各语言译文。
 - 测试：`ModelSerializationTest` 覆盖旧 JSON 空覆盖和 modelId 默认表；`GoogleThinkingConfigTest` 和 `InteractionsApiTest` 覆盖默认与手动覆盖；ai 460、app 894、compile/assemble/spotless/markdownlint 通过；设备上开关默认状态和实际请求体未验。
 
 ## 2026-12-05 工作区滚动恢复（C176）、Google 模型列表容错（C175）

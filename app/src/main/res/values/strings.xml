@@ -1588,4 +1588,6 @@
   <string name="setting_page_preferences_notification_battery_optimization">Ignore battery optimization</string>
   <string name="setting_page_preferences_notification_battery_optimization_on">Allowed. Background generation is less likely to be stopped by the system</string>
   <string name="setting_page_preferences_notification_battery_optimization_off">Not allowed. The system may stop background generation to save battery</string>
+  <string name="setting_provider_page_xhigh_support">Support XHIGH</string>
+  <string name="setting_provider_page_xhigh_support_desc">Only enable on Gemini models that officially support xhigh.</string>
 </resources>
