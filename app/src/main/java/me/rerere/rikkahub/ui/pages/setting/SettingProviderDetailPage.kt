@@ -77,8 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.rerere.ui.toast.ToastType
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import me.rerere.ai.provider.BuiltInTools
@@ -129,6 +127,7 @@ import me.rerere.rikkahub.ui.components.ui.TagType
 import me.rerere.rikkahub.ui.components.ui.cardGroupItemShape
 import me.rerere.rikkahub.ui.components.ui.longPressReorder
 import me.rerere.rikkahub.ui.components.ui.rememberShareSheetState
+import me.rerere.rikkahub.ui.components.ui.switchItem
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.hooks.useEditState
@@ -143,10 +142,12 @@ import me.rerere.rikkahub.utils.UiState
 import me.rerere.rikkahub.utils.formatNumber
 import me.rerere.rikkahub.utils.plus
 import me.rerere.ui.components.RikkaConfirmDialog
+import me.rerere.ui.toast.ToastType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.uuid.Uuid
 
 private enum class ProviderDetailTab(
     override val icon: ImageVector,
@@ -651,6 +652,19 @@ private fun ModelSettingsForm(
                                 }
                             )
 
+                            val effectiveProvider = model.providerOverwrite ?: parentProvider
+                            if (effectiveProvider is ProviderSetting.Google &&
+                                ModelAbility.REASONING in model.abilities
+                            ) {
+                                ModelXHighToggle(
+                                    supportsXHigh = model.supportsXHighOverride
+                                        ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(model.modelId),
+                                    onUpdate = {
+                                        onModelChange(model.copy(supportsXHighOverride = it))
+                                    }
+                                )
+                            }
+
                             ModelContextLengthSelector(
                                 contextLength = model.contextLength,
                                 onUpdateContextLength = {
@@ -1149,6 +1163,20 @@ fun ModalAbilitySelector(
             ),
             selected = selected,
             icon = HugeIcons.Tick01,
+        )
+    }
+}
+
+@Composable
+private fun ModelXHighToggle(
+    supportsXHigh: Boolean,
+    onUpdate: (Boolean) -> Unit,
+) {
+    CardGroup {
+        switchItem(
+            checked = supportsXHigh,
+            onCheckedChange = onUpdate,
+            headlineContent = { Text(stringResource(R.string.reasoning_xhigh)) },
         )
     }
 }

@@ -21,12 +21,20 @@ class GoogleThinkingConfigTest {
     private val provider = GoogleProvider(OkHttpClient())
 
     @Test
-    fun `thinking level models map all reasoning levels including xhigh and max`() {
-        fun thinkingConfig(modelId: String, level: ReasoningLevel): JsonObject {
+    fun `thinking level models resolve xhigh from model id and override`() {
+        fun thinkingConfig(
+            modelId: String,
+            level: ReasoningLevel,
+            supportsXHighOverride: Boolean? = null,
+        ): JsonObject {
             val body = invokeBuildRequestBody(
                 messages = listOf(UIMessage.user("hi")),
                 params = TextGenerationParams(
-                    model = Model(modelId = modelId, abilities = listOf(ModelAbility.REASONING)),
+                    model = Model(
+                        modelId = modelId,
+                        abilities = listOf(ModelAbility.REASONING),
+                        supportsXHighOverride = supportsXHighOverride,
+                    ),
                     reasoningLevel = level,
                 ),
             )
@@ -51,23 +59,51 @@ class GoogleThinkingConfigTest {
             thinkingConfig("gemini-4-pro", ReasoningLevel.HIGH)["thinkingLevel"]?.jsonPrimitive?.content
         )
         assertEquals(
-            "xhigh",
-            thinkingConfig("gemini-4-pro", ReasoningLevel.XHIGH)["thinkingLevel"]?.jsonPrimitive?.content
+            "high",
+            thinkingConfig("gemini-4-carbon", ReasoningLevel.XHIGH)["thinkingLevel"]?.jsonPrimitive?.content
+        )
+        assertEquals(
+            "high",
+            thinkingConfig("gemini-4-argon", ReasoningLevel.MAX)["thinkingLevel"]?.jsonPrimitive?.content
         )
         assertEquals(
             "xhigh",
-            thinkingConfig("gemini-4-pro", ReasoningLevel.MAX)["thinkingLevel"]?.jsonPrimitive?.content
+            thinkingConfig("gemini-4-neon", ReasoningLevel.XHIGH)["thinkingLevel"]?.jsonPrimitive?.content
         )
-        assertTrue(thinkingConfig("gemini-4-pro", ReasoningLevel.MAX)["includeThoughts"]!!.jsonPrimitive.boolean)
+        assertEquals(
+            "xhigh",
+            thinkingConfig("gemini-4-hydrogen", ReasoningLevel.MAX)["thinkingLevel"]?.jsonPrimitive?.content
+        )
+        assertEquals(
+            "high",
+            thinkingConfig("gemini-4-neon", ReasoningLevel.XHIGH, supportsXHighOverride = false)["thinkingLevel"]
+                ?.jsonPrimitive?.content
+        )
+        assertEquals(
+            "xhigh",
+            thinkingConfig("gemini-4-carbon", ReasoningLevel.XHIGH, supportsXHighOverride = true)["thinkingLevel"]
+                ?.jsonPrimitive?.content
+        )
+        assertTrue(
+            thinkingConfig("gemini-4-neon", ReasoningLevel.MAX)["includeThoughts"]!!.jsonPrimitive.boolean
+        )
     }
 
     @Test
     fun `legacy reasoning models continue using thinkingBudget`() {
-        fun thinkingConfig(modelId: String, level: ReasoningLevel): JsonObject {
+        fun thinkingConfig(
+            modelId: String,
+            level: ReasoningLevel,
+            supportsXHighOverride: Boolean? = null,
+        ): JsonObject {
             val body = invokeBuildRequestBody(
                 messages = listOf(UIMessage.user("hi")),
                 params = TextGenerationParams(
-                    model = Model(modelId = modelId, abilities = listOf(ModelAbility.REASONING)),
+                    model = Model(
+                        modelId = modelId,
+                        abilities = listOf(ModelAbility.REASONING),
+                        supportsXHighOverride = supportsXHighOverride,
+                    ),
                     reasoningLevel = level,
                 ),
             )
@@ -88,7 +124,17 @@ class GoogleThinkingConfigTest {
             16_000,
             thinkingConfig("gemini-2.5-pro", ReasoningLevel.XHIGH)["thinkingBudget"]?.jsonPrimitive?.int
         )
+        assertEquals(
+            16_000,
+            thinkingConfig("gemini-2.5-pro", ReasoningLevel.XHIGH, supportsXHighOverride = true)["thinkingBudget"]
+                ?.jsonPrimitive?.int
+        )
         assertEquals(32_000, thinkingConfig("gemini-2.5-pro", ReasoningLevel.MAX)["thinkingBudget"]?.jsonPrimitive?.int)
+        assertEquals(
+            32_000,
+            thinkingConfig("gemini-2.5-pro", ReasoningLevel.MAX, supportsXHighOverride = true)["thinkingBudget"]
+                ?.jsonPrimitive?.int
+        )
     }
 
     private fun invokeBuildRequestBody(

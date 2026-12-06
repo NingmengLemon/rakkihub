@@ -409,7 +409,12 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                                     ReasoningLevel.LOW -> put("thinkingLevel", "low")
                                     ReasoningLevel.MEDIUM -> put("thinkingLevel", "medium")
                                     ReasoningLevel.HIGH -> put("thinkingLevel", "high")
-                                    ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put("thinkingLevel", "xhigh")
+                                    ReasoningLevel.XHIGH, ReasoningLevel.MAX -> put(
+                                        "thinkingLevel",
+                                        if (params.model.supportsXHighOverride
+                                            ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(params.model.modelId)
+                                        ) "xhigh" else "high"
+                                    )
                                     else -> put("thinkingLevel", "high")
                                 }
                             } else {

@@ -173,6 +173,27 @@ object ModelRegistry {
         toolReasoningAbility()
     }
 
+    // 官方 thinking 文档只给 gemini-4-neon 和 gemini-4-hydrogen 支持 xhigh
+    private val GEMINI_4_NEON = defineModel {
+        tokens("gemini", "4", "neon")
+        visionInput()
+        toolReasoningAbility()
+    }
+
+    private val GEMINI_4_HYDROGEN = defineModel {
+        tokens("gemini", "4", "hydrogen")
+        visionInput()
+        toolReasoningAbility()
+    }
+
+    private val GEMINI_4_XHIGH = defineGroup {
+        add(GEMINI_4_NEON, GEMINI_4_HYDROGEN)
+    }
+
+    val MODEL_SUPPORTS_XHIGH = ModelData { modelId ->
+        GEMINI_4_XHIGH.match(modelId)
+    }
+
     val GEMINI_FLASH_LATEST = defineModel {
         exact("gemini-flash-latest")
         visionInput()

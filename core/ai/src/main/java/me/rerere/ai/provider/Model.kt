@@ -15,6 +15,8 @@ data class Model(
     val inputModalities: List<Modality> = listOf(Modality.TEXT),
     val outputModalities: List<Modality> = listOf(Modality.TEXT),
     val abilities: List<ModelAbility> = emptyList(),
+    // null 表示按 modelId 跟随官方 xhigh 能力，true/false 表示用户手动覆盖
+    val supportsXHighOverride: Boolean? = null,
     val tools: Set<BuiltInTools> = emptySet(),
     val providerOverwrite: ProviderSetting? = null,
     // 上下文窗口大小(token)

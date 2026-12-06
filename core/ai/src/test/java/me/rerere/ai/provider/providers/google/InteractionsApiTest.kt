@@ -162,10 +162,18 @@ class InteractionsApiTest {
 
     @Test
     fun `reasoning level maps to thinking level only`() {
-        fun thinkingLevel(modelId: String, level: ReasoningLevel) = api.buildRequestBody(
+        fun thinkingLevel(
+            modelId: String,
+            level: ReasoningLevel,
+            supportsXHighOverride: Boolean? = null,
+        ) = api.buildRequestBody(
             messages = listOf(UIMessage.user("hi")),
             params = TextGenerationParams(
-                model = Model(modelId = modelId, abilities = listOf(ModelAbility.REASONING)),
+                model = Model(
+                    modelId = modelId,
+                    abilities = listOf(ModelAbility.REASONING),
+                    supportsXHighOverride = supportsXHighOverride,
+                ),
                 reasoningLevel = level,
             ),
             stream = false,
@@ -177,8 +185,18 @@ class InteractionsApiTest {
         assertEquals("low", thinkingLevel("gemini-4-pro", ReasoningLevel.LOW))
         assertEquals("medium", thinkingLevel("gemini-4-pro", ReasoningLevel.MEDIUM))
         assertEquals("high", thinkingLevel("gemini-4-pro", ReasoningLevel.HIGH))
-        assertEquals("xhigh", thinkingLevel("gemini-4-pro", ReasoningLevel.XHIGH))
-        assertEquals("xhigh", thinkingLevel("gemini-4-pro", ReasoningLevel.MAX))
+        assertEquals("high", thinkingLevel("gemini-4-carbon", ReasoningLevel.XHIGH))
+        assertEquals("high", thinkingLevel("gemini-4-argon", ReasoningLevel.MAX))
+        assertEquals("xhigh", thinkingLevel("gemini-4-neon", ReasoningLevel.XHIGH))
+        assertEquals("xhigh", thinkingLevel("gemini-4-hydrogen", ReasoningLevel.MAX))
+        assertEquals(
+            "high",
+            thinkingLevel("gemini-4-neon", ReasoningLevel.XHIGH, supportsXHighOverride = false)
+        )
+        assertEquals(
+            "xhigh",
+            thinkingLevel("gemini-4-carbon", ReasoningLevel.XHIGH, supportsXHighOverride = true)
+        )
     }
 
     @Test

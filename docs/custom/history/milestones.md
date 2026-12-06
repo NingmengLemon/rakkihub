@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 Gemini XHIGH 默认跟随模型能力，可手动覆盖（C177）
+
+- `Model` 增加可空 `supportsXHighOverride`；null 时由 `ModelRegistry.MODEL_SUPPORTS_XHIGH` 按官方文档匹配 `gemini-4-neon`/`gemini-4-hydrogen`，两者默认开，carbon/argon 和 Gemini 3 默认关。Google 模型编辑页在推理能力开启时显示 XHIGH 开关，显示解析后的值并写回覆盖。
+- `GoogleProvider` 和 `InteractionsAPI` 先解析覆盖值或 modelId 默认，再决定 XHIGH/MAX 发 `xhigh` 还是 `high`；Gemini 2.5 的 legacy budget 不受影响。xhigh 仍可能耗尽输出上限，可在模型页手动关闭。
+- 测试：`ModelSerializationTest` 覆盖旧 JSON 空覆盖和 modelId 默认表；`GoogleThinkingConfigTest` 和 `InteractionsApiTest` 覆盖默认与手动覆盖；ai 460、app 894、compile/assemble/spotless/markdownlint 通过；设备上开关默认状态和实际请求体未验。
+
 ## 2026-12-05 工作区滚动恢复（C176）、Google 模型列表容错（C175）
 
 - C175 移植上游 `496c6311d`：`GoogleProvider.listModels` 对缺 `supportedGenerationMethods` 或空 `name` 的模型跳过，避免 `!!` 导致整次模型列表失败；provider mock 加两条畸形数据，`ProviderMockIntegrationTest` 新增用例。

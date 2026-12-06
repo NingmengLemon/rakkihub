@@ -628,7 +628,7 @@
 - 来源：上游 `6e709e04a`（2026-12-01）。
 - 落点：`GoogleProvider.kt` 的 `thinkingLevel` 映射补 `HIGH -> high`、`XHIGH`/`MAX -> xhigh`；`InteractionsAPI.kt` 的 `thinkingLevel()` 同步，`XHIGH`/`MAX` 不再落到 `high`。旧的 Gemini 2.5 仍走 `thinkingBudget`，XHIGH/MAX 的 budget 不变；C86 的 `NOTSET`/`AUTO` 省略和 `OFF` 分支保留。
 - 理由：Gemini 3/4 的 thinkingLevel 新增 xhigh 档；把所有非 LOW/MEDIUM 都映射成 high 会丢掉用户选择的最高档。
-- 合并注意：只改 thinkingLevel 的映射，不重排整个 `when`；保留 NOTSET/AUTO/OFF 的既有语义和 `includeThoughts` 行为。模型能力表/注册表没有变化。
+- 合并注意：只改 thinkingLevel 的映射，不重排整个 `when`；保留 NOTSET/AUTO/OFF 的既有语义和 `includeThoughts` 行为。模型能力表/注册表没有变化。C177 起 `XHIGH`/`MAX` 是否发送 `xhigh` 改由 modelId 官方默认或 `supportsXHighOverride` 决定。
 - 测试：新增 `GoogleThinkingConfigTest`（覆盖 NOTSET/AUTO/OFF/LOW/MEDIUM/HIGH/XHIGH/MAX 与 legacy thinkingBudget），`InteractionsApiTest` 补 gemini-4 的 LOW/MEDIUM/HIGH/XHIGH/MAX 断言（移除 2.5-pro 的 XHIGH 断言）；`:ai:testDebugUnitTest` 453、`:app:testGithubDebugUnitTest` 885 条（JBR 21）全过、`spotlessCheck`、markdownlint 通过；不需要设备点验。
 
 <a id="c171"></a>
@@ -680,3 +680,13 @@
 - 理由：部分兼容接口的模型条目不返回 `supportedGenerationMethods`，原先的 `!!` 会抛 NPE，导致整次模型列表获取失败；空 `name` 也会生成无有效 id 的模型。
 - 合并注意：上游路径 `ai/...` 对应本分支 `core/ai/...`；只跳过无法判断类型的模型，带 `supportedGenerationMethods` 的正常 chat/embedding 模型不受影响，缺字段一律跳过；`displayName` 缺省回退到 `modelId` 的既有行为保留；mock 的两条畸形数据只用于测试。
 - 测试：`ProviderMockIntegrationTest` 新增用例，`:tools:provider-mock:test`、`:ai:testDebugUnitTest` 458、`:app:testGithubDebugUnitTest` 894 全过；`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有用真实接口验证缺字段模型，测试由 mock 覆盖。
+
+<a id="c177"></a>
+
+## C177 Gemini XHIGH 默认跟随模型能力，可手动覆盖
+
+- 来源：本分支使用反馈，2026-12-06；官方能力表见 [Gemini thinking](https://ai.google.dev/gemini-api/docs/thinking)。不是上游提交。
+- 落点：`Model` 增加 `supportsXHighOverride: Boolean? = null`，null 表示按 modelId 跟随官方默认，true/false 表示手动覆盖。`ModelRegistry.MODEL_SUPPORTS_XHIGH` 按官方表只匹配 `gemini-4-neon` 和 `gemini-4-hydrogen`。Google 模型编辑页在推理能力打开时显示 XHIGH 开关，开关显示解析后的默认值并写回覆盖值，考虑 `providerOverwrite` 后的实际 provider。`GoogleProvider` 的 `thinkingLevel` 路径和 `InteractionsAPI` 的 `thinking_level` 路径先解析覆盖值或 modelId 默认，再决定 `XHIGH`/`MAX` 发 `xhigh` 还是 `high`。推理选择器仍显示 XHIGH/MAX。
+- 理由：Google 官方能力表列出 `gemini-4-carbon`/`gemini-4-argon` 只有 low/medium/high，`gemini-4-neon`/`gemini-4-hydrogen` 才支持 xhigh，Gemini 3 系列也不支持。按 modelId 默认可以避免对不支持模型无条件发送 xhigh，同时保留手动覆盖；xhigh 可能耗尽 `max_output_tokens` 导致思考截断，官方也建议不要在小输出上限下使用，用户可在模型页关闭。
+- 合并注意：`supportsXHighOverride` 是带默认值的新序列化字段，旧设置和旧备份缺少该字段时解码为 null，随后按 modelId 解析；C177 未推送前的测试构建写入的旧 `supportsXHigh` 布尔键会被忽略，不做迁移。官方兼容导出会带上新字段，官方读取端按现有未知字段忽略约定应能读取，未单独实测。开关只在有效 provider 为 Google 且模型有 REASONING 能力时显示；`XHIGH` 和 `MAX` 都受解析结果约束。选择器保留两个档位是本次产品选择，解析为 false 时选中它们只会得到 `high`，不会发出 `xhigh`。在 generateContent 路径上，Gemini 2.5 的 legacy `thinkingBudget` 以及 `gemini-flash-latest`/`gemini-pro-latest` 这类 latest 别名不走 thinkingLevel；InteractionsAPI 路径本身不按模型判断是否使用 `thinking_level`。没有新增 locale 字符串，复用 `reasoning_xhigh`；没有 Room schema 迁移或 DataStore key 变更。
+- 测试：`ModelSerializationTest` 覆盖旧 JSON 覆盖值为 null、true/false 回环、`MODEL_SUPPORTS_XHIGH` 对 neon/hydrogen/carbon/argon/3.8 的默认；`GoogleThinkingConfigTest` 覆盖 neon/hydrogen 默认 xhigh、carbon/argon 默认 high、手动覆盖两个方向，以及 legacy budget 在覆盖打开时仍走 `thinkingBudget`；`InteractionsApiTest` 同步覆盖。`:ai:testDebugUnitTest` 460、`:app:testGithubDebugUnitTest` 894 条（JBR 21）、`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上需要验证模型页开关默认状态（Neon/Hydrogen 开、Carbon/Argon 关）、手动覆盖保存和实际请求体。

@@ -304,7 +304,14 @@ internal class InteractionsAPI(
         ReasoningLevel.LOW -> "low"
         ReasoningLevel.MEDIUM -> "medium"
         ReasoningLevel.HIGH -> "high"
-        ReasoningLevel.XHIGH, ReasoningLevel.MAX -> "xhigh"
+        ReasoningLevel.XHIGH, ReasoningLevel.MAX ->
+            if (params.model.supportsXHighOverride
+                ?: ModelRegistry.MODEL_SUPPORTS_XHIGH.getData(params.model.modelId)
+            ) {
+                "xhigh"
+            } else {
+                "high"
+            }
     }
 
     internal fun buildInput(messages: List<UIMessage>): JsonArray = buildJsonArray {
