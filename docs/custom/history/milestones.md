@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 修复助手页文本选择手柄浮层（C182）
+
+- 移植上游 `c96450544`：四个助手详情页先处理 `innerPadding`/`imePadding` 再 `verticalScroll`，让滚动区域限制在顶栏和键盘之间，选择手柄不再画到浮层上。
+- 测试：app 900、ai 460、compile/assemble/spotless/markdownlint 通过；设备长按文本未验。
+
 ## 2026-12-06 修复音量键翻页失效（C181）
 
 - 移植上游 `460ab5a9e`：音量键监听器改用 `rememberUpdatedState` 实时读取显示设置和内边距，Activity 改用 `LocalActivity`，避免首次组合的 `Settings.dummy()` 固定住行为。

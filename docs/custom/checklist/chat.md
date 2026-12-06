@@ -720,3 +720,13 @@
 - 理由：`DisposableEffect(Unit)` 只捕获首次组合的 `settings` 和 `innerPadding`，而设置初始值为 dummy，导致整个会话里音量键都可能回落成调音量。
 - 合并注意：本分支 ChatList 另有底部浮层、滚动跟随等定制，只替换监听器读取方式，不动这些逻辑；`volumeKeyListeners` 的注册/注销仍按 Activity 走。`innerPadding` 是 Compose state，更新时 `rememberUpdatedState` 会同步；不需要重建监听器。
 - 测试：`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose UI 自动化，设备上需切换设置后按音量键验证翻页和调音量回退。
+
+<a id="c182"></a>
+
+## C182 修复助手页文本选择手柄浮层
+
+- 来源：上游 `c96450544`，修复 #2414。
+- 落点：`AssistantBasicPage`、`AssistantLocalToolPage`、`AssistantPromptPage`、`AssistantRequestPage` 的滚动 Column 改为先 `.padding(innerPadding).consumeWindowInsets(innerPadding).imePadding()`，再 `.verticalScroll(...)`，最后加水平/底部 padding；新增 `consumeWindowInsets` import。
+- 理由：滚动区域原先铺满整个屏幕，内容滚到顶栏下面或键盘后面时仍被当成可见，文本选择手柄会画在顶栏和键盘上；先消费 window insets 再滚动，让滚动区域只占顶栏和键盘之间。
+- 合并注意：四个页面都要改，否则同一个助手详情页切换 tab 时手柄行为不一致；只调整 modifier 顺序，不动页面内容和滚动 state。`consumeWindowInsets` 必须紧跟在 `padding(innerPadding)` 之后，否则键盘/系统栏还会重复占位。
+- 测试：`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose UI 自动化，设备上需在四个 tab 滚动并长按文本，确认手柄被顶栏/键盘裁掉。
