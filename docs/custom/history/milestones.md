@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 新增 Kimi 搜索服务（C184）
+
+- 移植上游 `8dd1d5824`：新增 Kimi search_pro/fetch 服务、`KimiOptions` 及搜索设置页表单，支持站点约束、时间范围和国内/国际 base URL。
+- 测试：`:search:test`、app 903、ai 460、compile/assemble/spotless/markdownlint 通过；设备上未调用真实 Kimi API。
+
 ## 2026-12-06 修复百灵误匹配并新增 Thinking Machines 图标（C183）
 
 - 移植上游 `1faa51c3d` 与 `7704b3549`：百灵规则改为整词匹配，新增 `thinkingmachines.svg` 和 Inkling/Thinking Machines 匹配，补正反例测试。

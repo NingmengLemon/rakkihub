@@ -740,3 +740,13 @@
 - 理由：Inkling、spring、scoring 等名字原先会命中百灵的 `ling`/`ring` 子串；Thinking Machines 和 Inkling 系列需要独立图标。
 - 合并注意：图标资源是单行 SVG，`fill="currentColor"` 必须在根节点，保持主题着色；匹配顺序不能放到 `PATTERN_LING` 后面，否则 Inkling 会先命中百灵。本地 `AIIconMatcherTest` 已有 RikkaHub 下线相关的断言，新增用例要与它们共存。没有数据或序列化变化。
 - 测试：`AIIconMatcherTest` 5 条，`:app:testGithubDebugUnitTest` 903、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose 图标渲染测试，设备上需确认 Inkling/Thinking Machines 图标和主题色。
+
+<a id="c184"></a>
+
+## C184 新增 Kimi 搜索服务
+
+- 来源：上游 `8dd1d5824`，Closes #2385。
+- 落点：`KimiSearchService` 接入 Kimi 开放平台 `/tools/search_pro` 和 `/tools/fetch`，支持 `sites`、`start_date`/`end_date`、自定义 `baseUrl`（默认 `api.moonshot.cn`，可切 `api.moonshot.ai`）；`SearchServiceOptions` 新增 `@SerialName("kimi")` 的 `KimiOptions`，注册到 service 映射、类型名和工厂；搜索设置页新增 Kimi API key/base URL 表单和获取 key 链接。补 `KimiSearchServiceTest`。
+- 理由：给搜索工具增加 Kimi 的联网搜索 Pro 与网页抓取能力；chunks 按相关性排序，无 snippet 时用最高分片段作为正文。
+- 合并注意：上游模块路径是 `search/`，本分支是 `integrations/search/`，按文件搬运；本地 `SearchServiceOptions` 比上游多 RikkaHub 等类型，三个注册表都要加 Kimi，不能只加 service 分支。`kimi` 是新序列化 subtype，旧构建读到带 Kimi 的搜索配置会不认识；这是上游新增功能的既有代价，未做降级兼容。配置字段都带默认值，没有 Room/DataStore key 变更。
+- 测试：`:search:test` 通过；`:app:testGithubDebugUnitTest` 903、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；设备上未实际调用 Kimi API。
