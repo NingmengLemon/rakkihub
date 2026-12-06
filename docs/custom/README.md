@@ -63,7 +63,7 @@ git log --oneline <上次查看点>..upstream/master
 
 ### 上次查看点
 
-上游 `upstream/master` 已到 `496c6311d`（2026-12-03，3.3.4 之后的 Google 模型列表修复），本地 `ref` 停在 `2435dbdf`（3.3.1）；下一次查看从 `496c6311d` 之后开始，已移植的 `496c6311d` 记为 C175。查看点、每轮提交与 issue 调研记录见 [`history/upstream.md`](history/upstream.md)。
+上游 `upstream/master` 已到 `8dd1d5824`（2026-12-05，3.3.4 之后的 9 个提交），本地 `ref` 也已快进到同一点；下一次查看从 `8dd1d5824` 之后开始。已移植的 `496c6311d` 记为 C175，本批 C178-C184 覆盖日志脱敏、落单代理字符、音量键、助手选择手柄、图标、Kimi 搜索和扩展后的占位符清理；`b5a2b6f2d`（媒体自定义请求头）因 C1 已移除媒体创作入口而跳过。查看点、每轮提交与 issue 调研记录见 [`history/upstream.md`](history/upstream.md)。
 
 ## 定制原则
 
