@@ -312,7 +312,7 @@ class GoogleProvider(private val client: OkHttpClient, context: Context? = null)
                 var exception = t
 
                 t?.printStackTrace()
-                println("[onFailure] 发生错误: ${t?.message}")
+                logResponseContent(TAG) { "onFailure: ${t?.message}" }
 
                 try {
                     if (t == null && response != null) {

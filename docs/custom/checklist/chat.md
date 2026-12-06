@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C177、C178、C179、C181、C182、C183、C184。
 
 <a id="c35"></a>
 
@@ -696,10 +696,10 @@
 ## C178 移除会频繁变化的占位符
 
 - 来源：上游 `6a903da37` 只移除 `battery_level`；本分支按同一原则扩大为移除 `cur_date`、`timezone`、`battery_level` 三个会随时间或设备状态变化的变量，2026-12-06。
-- 落点：`DefaultPlaceholderProvider` 删除三个 placeholder；删除 `PlaceholderCtx.context`、`toDateString`/`batteryLevel` 辅助和对应 import；从所有 locale 删除 `placeholder_current_date`、`placeholder_timezone`、`placeholder_battery_level`；新增 `PlaceholderProviderTest` 固定 key 集合。保留 `model_id`、`model_name`、`locale`、`system_version`、`device_info`、`nickname`、`char`、`user` 这些静态或配置型变量。
+- 落点：`DefaultPlaceholderProvider` 删除三个 placeholder；`DefaultSettings` 的默认助手提示词删除 Date/Timezone 两行；删除 `PlaceholderCtx.context`、`toDateString`/`batteryLevel` 辅助和对应 import；从所有 locale 删除 `placeholder_current_date`、`placeholder_timezone`、`placeholder_battery_level`；`PlaceholderProviderTest` 固定 key 集合，并检查默认提示词里的所有 `{{...}}` 都能在 provider 集合中找到。保留 `model_id`、`model_name`、`locale`、`system_version`、`device_info`、`nickname`、`char`、`user` 这些静态或配置型变量。
 - 理由：这些值每次请求都可能变化，写进系统提示词会让 prompt cache 失效，也会把过时的时间、时区或电量当成事实。时间/日期/时区交给 `LocalToolOption.TimeInfo` 的 `get_time_info` 工具，模型需要时自己调用；这也为后续上下文注入改进留出空间。
-- 合并注意：上游只删 `battery_level`，C178 额外删 `cur_date`/`timezone`，不要按上游 diff 把后两项补回。`TranslationHandler`/`CompressPrompt` 使用的 `applyPlaceholders` 是另一套模板替换，不受影响；`PlaceholderCtx.context` 删除后没有其他调用点。静态变量保留，后续若再讨论时间上下文注入，只改工具侧，不恢复占位符。没有持久化数据或序列化字段变化。
-- 测试：`PlaceholderProviderTest` 1 条，`:app:testGithubDebugUnitTest` 895、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上验证助手提示词页不再列出三个变量，且启用 TimeInfo 的助手能调用 `get_time_info`。
+- 合并注意：上游只删 `battery_level`，C178 额外删 `cur_date`/`timezone`，不要按上游 diff 把后两项补回。默认提示词已经删掉 Date/Timezone；已有用户落盘的旧提示词若含 `{{cur_date}}`/`{{timezone}}` 不会被迁移，会原样保留为字面量，需要用户自己删。`TranslationHandler`/`CompressPrompt` 使用的 `applyPlaceholders` 是另一套模板替换，不受影响；`PlaceholderCtx.context` 删除后没有其他调用点。静态变量保留，后续若再讨论时间上下文注入，只改工具侧，不恢复占位符。没有持久化数据或序列化字段变化。
+- 测试：`PlaceholderProviderTest` 2 条（key 集合、默认提示词占位符可解析），`:app:testGithubDebugUnitTest` 904、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上验证助手提示词页不再列出三个变量，且启用 TimeInfo 的助手能调用 `get_time_info`。
 
 <a id="c179"></a>
 
@@ -708,7 +708,7 @@
 - 来源：上游 `3f9d0d1a7`，修复 #2415；本分支按 `core/ai` 路径手工移植。
 - 落点：`RequestLog` 新增 `logResponseContent`，只在 `BuildConfig.DEBUG` 执行；Google、Interactions、Claude、OpenAI Chat/Responses 的流式事件、完整响应、错误响应体改用该函数，流解析失败不再附带原始 data；删除 `ResponseAPI.parseResponseOutput` 的 `println`；OCR 只记录结果字数。本分支已有的 `Response.logFailureBody` 也补上 `BuildConfig.DEBUG` 门禁，否则错误响应原文仍会在发布版输出。
 - 理由：这些日志包含模型回复、推理过程、工具参数和 OCR 文本，发布版写入 logcat 会泄露隐私，并逐帧刷屏挤掉其他日志。
-- 合并注意：上游只改直接 `Log`/`println`；本地 `logFailureBody` 是额外入口，必须保持 debug 门禁，不要为了排查方便解掉。`logRequestBody` 的语义不变，仍只记录请求体；不涉及 `logResponseContent` 之外的响应内容日志。provider 的 `onFailure` 摘要行只含异常类型/消息，不含响应正文，保留。
+- 合并注意：上游只改直接 `Log`/`println`；本地 `logFailureBody` 是额外入口，必须保持 debug 门禁，不要为了排查方便解掉。`logRequestBody` 的语义不变，仍只记录请求体；错误响应体解析失败的四条日志（Claude、Interactions、OpenAI Chat/Responses）也走 debug-only，发布版只保留失败事实。provider 的 `onFailure` 摘要行只含异常类型/消息，不含响应正文，保留。`Log.e("Failed to parse stream event", e)` 不再带原始 data。
 - 测试：`:ai:testDebugUnitTest` 460、`:app:testGithubDebugUnitTest` 895、`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。日志行为没有 JVM 自动化测试；需要在 release 构建人工确认 logcat 不再出现响应正文（可搜索 `onEvent`/`ProviderError body=`）。
 
 <a id="c181"></a>
@@ -748,5 +748,5 @@
 - 来源：上游 `8dd1d5824`，Closes #2385。
 - 落点：`KimiSearchService` 接入 Kimi 开放平台 `/tools/search_pro` 和 `/tools/fetch`，支持 `sites`、`start_date`/`end_date`、自定义 `baseUrl`（默认 `api.moonshot.cn`，可切 `api.moonshot.ai`）；`SearchServiceOptions` 新增 `@SerialName("kimi")` 的 `KimiOptions`，注册到 service 映射、类型名和工厂；搜索设置页新增 Kimi API key/base URL 表单和获取 key 链接。补 `KimiSearchServiceTest`。
 - 理由：给搜索工具增加 Kimi 的联网搜索 Pro 与网页抓取能力；chunks 按相关性排序，无 snippet 时用最高分片段作为正文。
-- 合并注意：上游模块路径是 `search/`，本分支是 `integrations/search/`，按文件搬运；本地 `SearchServiceOptions` 比上游多 RikkaHub 等类型，三个注册表都要加 Kimi，不能只加 service 分支。`kimi` 是新序列化 subtype，旧构建读到带 Kimi 的搜索配置会不认识；这是上游新增功能的既有代价，未做降级兼容。配置字段都带默认值，没有 Room/DataStore key 变更。
+- 合并注意：上游模块路径是 `search/`，本分支是 `integrations/search/`，按文件搬运；本地 `SearchServiceOptions` 比上游多 RikkaHub 等类型，三个注册表都要加 Kimi，不能只加 service 分支。`kimi` 是新序列化 subtype，旧构建读到带 Kimi 的搜索配置会不认识；`PreferencesStore` 在设置解码失败时会 `halt(1)`，不是忽略该 provider，因此旧构建可能启动即退出。这是上游新增功能的既有代价，未做降级兼容；新构建读旧数据不受影响。配置字段都带默认值，没有 Room/DataStore key 变更。
 - 测试：`:search:test` 通过；`:app:testGithubDebugUnitTest` 903、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；设备上未实际调用 Kimi API。

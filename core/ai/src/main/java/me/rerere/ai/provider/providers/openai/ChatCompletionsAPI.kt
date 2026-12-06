@@ -210,7 +210,7 @@ class ChatCompletionsAPI(
                 var exception = t
 
                 t?.printStackTrace()
-                println("[onFailure] 发生错误: ${t?.javaClass?.name} ${t?.message} / $response")
+                logResponseContent(TAG) { "onFailure: ${t?.javaClass?.name} ${t?.message}" }
 
                 val bodyRaw = response?.body?.stringSafe()
                 response?.logFailureBody(bodyRaw)
@@ -222,7 +222,7 @@ class ChatCompletionsAPI(
                         Log.i(TAG, "onFailure: $exception")
                     }
                 } catch (e: Throwable) {
-                    Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
+                    logResponseContent(TAG) { "onFailure: failed to parse from $bodyRaw" }
                     e.printStackTrace()
                     exception = response?.toHttpException(bodyRaw) ?: e
                 } finally {

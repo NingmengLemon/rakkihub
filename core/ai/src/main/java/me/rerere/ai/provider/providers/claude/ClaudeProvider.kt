@@ -415,7 +415,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
                         exception = bodyElement.parseErrorDetail().withResponse(response)
                     }
                 } catch (e: Throwable) {
-                    Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
+                    logResponseContent(TAG) { "onFailure: failed to parse from $bodyRaw" }
                     e.printStackTrace()
                 } finally {
                     close(exception ?: response?.toHttpException() ?: java.io.IOException("Claude stream failed"))

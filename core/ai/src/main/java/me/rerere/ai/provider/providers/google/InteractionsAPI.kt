@@ -184,7 +184,7 @@ internal class InteractionsAPI(
                         exception = response.toHttpException()
                     }
                 } catch (e: Throwable) {
-                    Log.w(TAG, "onFailure: failed to parse from $bodyRaw")
+                    logResponseContent(TAG) { "onFailure: failed to parse from $bodyRaw" }
                     exception = response?.toHttpException(bodyRaw) ?: t ?: e
                 } finally {
                     close(exception ?: response?.toHttpException() ?: java.io.IOException("Interactions stream failed"))

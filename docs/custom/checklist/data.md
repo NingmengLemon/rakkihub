@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180。
 
 <a id="c10"></a>
 
@@ -283,5 +283,5 @@
 - 来源：上游 `716288868`，修复 #2418。
 - 落点：新增 `utils/SurrogateUtils.kt` 的 `replaceLoneSurrogates()`/`splitSqliteMergedSurrogates()`；`ConversationRepository` 在写消息节点、对话建议、会话配置和收藏预览前替换落单代理字符，`loadMessageNodes` 改用 `decodeNodeMessages`，解析失败时先尝试还原被 SQLite 吞掉的引号/反斜杠，仍失败则跳过该节点；`MessageFtsManager` 的索引文本同样先替换；`NodeFavoriteAdapter` 的 `metaJson` 同步。新增 `SurrogateUtilsTest` 和适配本地构造参数的 `ConversationRepositoryLoneSurrogateTest`。
 - 理由：SQLite 把 UTF-16 转 UTF-8 时不校验代理对，落单代理字符会和下一个字符拼成补充平面字符，可能吞掉 JSON 的引号或反斜杠，存进去的节点无法解析，打开会话必崩。
-- 合并注意：本分支的 `ConversationRepository` 用 `AttachmentUrlStorage.toStoredJson`/`toMemoryJson` 包装附件地址，不能直接套上游 helper；`decodeNodeMessages` 先对原始 `entity.messages` 做 `splitSqliteMergedSurrogates()`，再走 `toMemoryJson`，写入侧在 `toStoredJson` 之前替换。instrumented test 的构造参数已改成 `messageFtsManager` + `attachmentFilesDirUri`，不是上游的 `filesManager`。FTS 文本替换是为了避免每次保存都重建索引；数据库 schema 不变。
+- 合并注意：本分支的 `ConversationRepository` 用 `AttachmentUrlStorage.toStoredJson`/`toMemoryJson` 包装附件地址，不能直接套上游 helper；`decodeNodeMessages` 先对原始 `entity.messages` 做 `splitSqliteMergedSurrogates()`，再走 `toMemoryJson`，写入侧在 `toStoredJson` 之前替换。instrumented test 的构造参数已改成 `messageFtsManager` + `attachmentFilesDirUri`，不是上游的 `filesManager`。FTS 文本替换是为了避免每次保存都重建索引；数据库 schema 不变。与上游一致，解析失败且无法修复的节点在本次加载中被跳过；后续 `updateConversation` 会先删再重插当前节点列表，因此该坏行会在下一次保存时永久丢失。这条路径只在旧数据已经损坏时触发，C180 不做额外保留，抢救需要在更新前另存数据库。
 - 测试：`SurrogateUtilsTest` 5 条、`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；`ConversationRepositoryLoneSurrogateTest` 已编译但本轮未连接设备执行。
