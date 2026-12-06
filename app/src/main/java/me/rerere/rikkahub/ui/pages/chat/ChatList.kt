@@ -75,9 +75,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.activity.compose.LocalActivity
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
@@ -276,17 +276,22 @@ private fun ChatListNormal(
     val density = LocalDensity.current
     // 底部错误/重试浮层会盖住内容，把它的实际高度加到列表底部留白，最后一条可以滚到浮层上方
     var bottomOverlayHeight by remember { mutableIntStateOf(0) }
-    val activity = LocalContext.current as? me.rerere.rikkahub.RouteActivity
+    val activity = LocalActivity.current as? me.rerere.rikkahub.RouteActivity
+    // 监听器只注册一次，设置和内边距要实时读：首次组合时设置可能还是 Settings.dummy()
+    val currentDisplaySetting by rememberUpdatedState(settings.displaySetting)
+    val currentInnerPadding by rememberUpdatedState(innerPadding)
 
     DisposableEffect(Unit) {
         val listener: (Boolean) -> Boolean = { isVolumeUp ->
-            if (settings.displaySetting.enableVolumeKeyScroll) {
+            val displaySetting = currentDisplaySetting
+            if (displaySetting.enableVolumeKeyScroll) {
                 // 列表视口包含标题栏和输入区遮住的部分，翻页时只按可见区域计算
+                val padding = currentInnerPadding
                 val coveredPx = with(density) {
-                    (innerPadding.calculateTopPadding() + 32.dp + innerPadding.calculateBottomPadding()).toPx()
+                    (padding.calculateTopPadding() + 32.dp + padding.calculateBottomPadding()).toPx()
                 }
                 val scrollAmount = (state.layoutInfo.viewportSize.height - coveredPx) *
-                    settings.displaySetting.volumeKeyScrollRatio
+                    displaySetting.volumeKeyScrollRatio
                 scope.launch { state.scrollBy(if (isVolumeUp) -scrollAmount else scrollAmount) }
                 true
             } else false

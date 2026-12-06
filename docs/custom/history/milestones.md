@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 修复音量键翻页失效（C181）
+
+- 移植上游 `460ab5a9e`：音量键监听器改用 `rememberUpdatedState` 实时读取显示设置和内边距，Activity 改用 `LocalActivity`，避免首次组合的 `Settings.dummy()` 固定住行为。
+- 测试：app 900、ai 460、compile/assemble/spotless/markdownlint 通过；设备音量键未验。
+
 ## 2026-12-06 修复落单代理字符导致会话打不开（C180）
 
 - 移植上游 `716288868`：写库前替换落单 UTF-16 代理字符，读取失败时尝试修复被 SQLite 吞掉的 JSON 引号/反斜杠，仍失败则跳过节点；FTS 索引和收藏预览同步处理。

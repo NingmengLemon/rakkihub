@@ -710,3 +710,13 @@
 - 理由：这些日志包含模型回复、推理过程、工具参数和 OCR 文本，发布版写入 logcat 会泄露隐私，并逐帧刷屏挤掉其他日志。
 - 合并注意：上游只改直接 `Log`/`println`；本地 `logFailureBody` 是额外入口，必须保持 debug 门禁，不要为了排查方便解掉。`logRequestBody` 的语义不变，仍只记录请求体；不涉及 `logResponseContent` 之外的响应内容日志。provider 的 `onFailure` 摘要行只含异常类型/消息，不含响应正文，保留。
 - 测试：`:ai:testDebugUnitTest` 460、`:app:testGithubDebugUnitTest` 895、`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。日志行为没有 JVM 自动化测试；需要在 release 构建人工确认 logcat 不再出现响应正文（可搜索 `onEvent`/`ProviderError body=`）。
+
+<a id="c181"></a>
+
+## C181 修复音量键翻页失效
+
+- 来源：上游 `460ab5a9e`，Refs #2422。
+- 落点：`ChatList` 用 `LocalActivity.current` 取代 `LocalContext.current as? RouteActivity`；音量键监听器仍只注册一次，但通过 `rememberUpdatedState` 实时读取 `settings.displaySetting` 和 `innerPadding`，翻页距离和开关不再使用首次组合时的 `Settings.dummy()`。
+- 理由：`DisposableEffect(Unit)` 只捕获首次组合的 `settings` 和 `innerPadding`，而设置初始值为 dummy，导致整个会话里音量键都可能回落成调音量。
+- 合并注意：本分支 ChatList 另有底部浮层、滚动跟随等定制，只替换监听器读取方式，不动这些逻辑；`volumeKeyListeners` 的注册/注销仍按 Activity 走。`innerPadding` 是 Compose state，更新时 `rememberUpdatedState` 会同步；不需要重建监听器。
+- 测试：`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；没有 Compose UI 自动化，设备上需切换设置后按音量键验证翻页和调音量回退。
