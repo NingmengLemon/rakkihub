@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.data.repository
 
 import android.database.sqlite.SQLiteBlobTooBigException
+import android.util.Log
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerializationException
 import me.rerere.ai.ui.MessageStatus
 import me.rerere.ai.ui.UIMessage
 import me.rerere.rikkahub.data.datastore.ConversationSortOrder
@@ -29,8 +31,12 @@ import me.rerere.rikkahub.data.model.Conversation
 import me.rerere.rikkahub.data.model.MessageNode
 import me.rerere.rikkahub.data.model.scratchMessageIds
 import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.rikkahub.utils.replaceLoneSurrogates
+import me.rerere.rikkahub.utils.splitSqliteMergedSurrogates
 import java.time.Instant
 import kotlin.uuid.Uuid
+
+private const val TAG = "ConversationRepository"
 
 class ConversationRepository(
     private val conversationDAO: ConversationDAO,
@@ -483,14 +489,14 @@ class ConversationRepository(
             createAt = conversation.createAt.toEpochMilli(),
             updateAt = conversation.updateAt.toEpochMilli(),
             assistantId = conversation.assistantId.toString(),
-            chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions),
+            chatSuggestions = JsonInstant.encodeToString(conversation.chatSuggestions).replaceLoneSurrogates(),
             isPinned = conversation.isPinned,
             customSystemPrompt = conversation.customSystemPrompt ?: "",
             modeInjectionIds = LEGACY_ID_SET_JSON,
             lorebookIds = LEGACY_ID_SET_JSON,
             workspaceCwd = conversation.workspaceCwd ?: "",
             folderId = conversation.folderId?.toString() ?: "",
-            config = conversation.config?.let { JsonInstant.encodeToString(it) } ?: "",
+            config = conversation.config?.let { JsonInstant.encodeToString(it).replaceLoneSurrogates() } ?: "",
         )
     }
 
@@ -543,7 +549,7 @@ class ConversationRepository(
     suspend fun updateConversationConfig(conversation: Conversation) {
         conversationDAO.updateConfig(
             id = conversation.id.toString(),
-            config = conversation.config?.let { JsonInstant.encodeToString(it) } ?: "",
+            config = conversation.config?.let { JsonInstant.encodeToString(it).replaceLoneSurrogates() } ?: "",
             modeInjectionIds = LEGACY_ID_SET_JSON,
             lorebookIds = LEGACY_ID_SET_JSON,
             workspaceCwd = conversation.workspaceCwd ?: "",
@@ -561,7 +567,7 @@ class ConversationRepository(
     suspend fun updateChatSuggestions(conversationId: Uuid, chatSuggestions: List<String>) {
         conversationDAO.updateChatSuggestions(
             id = conversationId.toString(),
-            chatSuggestions = JsonInstant.encodeToString(chatSuggestions),
+            chatSuggestions = JsonInstant.encodeToString(chatSuggestions).replaceLoneSurrogates(),
         )
     }
 
@@ -615,9 +621,7 @@ class ConversationRepository(
                 }
                 if (page.isEmpty()) break
                 page.forEach { entity ->
-                    val messages = JsonInstant.decodeFromString<List<UIMessage>>(
-                        AttachmentUrlStorage.toMemoryJson(entity.messages, attachmentFilesDirUri)
-                    )
+                    val messages = decodeNodeMessages(entity) ?: return@forEach
                     val nodeId = Uuid.parse(entity.id)
                     nodes.add(
                         MessageNode(
@@ -642,6 +646,28 @@ class ConversationRepository(
         }
     }
 
+    private fun decodeNodeMessages(entity: MessageNodeEntity): List<UIMessage>? {
+        fun decode(raw: String): List<UIMessage> = JsonInstant.decodeFromString(
+            AttachmentUrlStorage.toMemoryJson(raw, attachmentFilesDirUri)
+        )
+        try {
+            return decode(entity.messages)
+        } catch (e: SerializationException) {
+            // 旧版本写入的落单代理字符可能吞掉了 JSON 里的引号或反斜杠，先尝试还原
+            val repaired = entity.messages.splitSqliteMergedSurrogates()
+            if (repaired != entity.messages) {
+                try {
+                    return decode(repaired).also {
+                        Log.w(TAG, "decodeNodeMessages: repaired node ${entity.id}", e)
+                    }
+                } catch (_: SerializationException) {
+                }
+            }
+            Log.e(TAG, "decodeNodeMessages: skip broken node ${entity.id}", e)
+            return null
+        }
+    }
+
     private suspend fun saveMessageNodes(conversationId: String, nodes: List<MessageNode>) {
         messageNodeDAO.insertAll(
             nodes.mapIndexed { index, node -> node.toMessageNodeEntity(conversationId, index) }
@@ -661,7 +687,7 @@ class ConversationRepository(
             conversationId = conversationId,
             nodeIndex = index,
             messages = AttachmentUrlStorage.toStoredJson(
-                JsonInstant.encodeToString(messages),
+                JsonInstant.encodeToString(messages).replaceLoneSurrogates(),
                 attachmentFilesDirUri,
             ),
             selectIndex = selectIndex,

@@ -275,3 +275,13 @@
 - 理由：工作区可能很大，之前只有全局开关，导出前应该能只挑需要的；备份里没有文件的工作区恢复后仍然存在，本机已有文件不会被清掉。
 - 合并注意：数据库与设置始终全量导出，选择只影响导出；本地页的「Workspaces」总开关仍控制导入是否恢复工作区文件，具体工作区多选只作用于导出。显式选择覆盖全部现存工作区时归一成 null，之后新建的工作区默认包含；只选一部分时，新建工作区要重新勾选。归档里完全没有工作区条目、或本次导入没勾恢复工作区文件时都不提示缺文件。恢复是叠加语义，不会清掉本机已有文件。官方兼容出口仍不打包工作区。S3 备份已在 C9 移除，本项只覆盖本地与 WebDAV。`workspaceIds` 是带默认 null 的新 Settings 字段，旧设置与旧备份解码行为不变，验收记录见 [`backup/acceptance.md`](../backup/acceptance.md) 的「2026-11-22 C158 重跑」。
 - 测试：`BackupWorkspaceSelectionTest` 11 条（全选、显式选择、空选择、全选归一、过期 id、缺文件提示、WebDAV 配置默认与往返）；`BackupManagerTest` 新增 4 条（按选择打包、恢复提示、没勾恢复工作区不提示、归档没有条目不提示）；`:app:testGithubDebugUnitTest`（JBR 21）、`:ai:testDebugUnitTest`、`spotlessCheck`、markdownlint 通过；K60 上跑 `data.sync` 设备包，点验本地与 WebDAV 页的默认全选、一个都不选的警告和全选按钮，并按 `backup/acceptance.md` 补跑官方 RikkaHub 3.1.1 手动恢复。
+
+<a id="c180"></a>
+
+## C180 修复落单代理字符导致会话打不开
+
+- 来源：上游 `716288868`，修复 #2418。
+- 落点：新增 `utils/SurrogateUtils.kt` 的 `replaceLoneSurrogates()`/`splitSqliteMergedSurrogates()`；`ConversationRepository` 在写消息节点、对话建议、会话配置和收藏预览前替换落单代理字符，`loadMessageNodes` 改用 `decodeNodeMessages`，解析失败时先尝试还原被 SQLite 吞掉的引号/反斜杠，仍失败则跳过该节点；`MessageFtsManager` 的索引文本同样先替换；`NodeFavoriteAdapter` 的 `metaJson` 同步。新增 `SurrogateUtilsTest` 和适配本地构造参数的 `ConversationRepositoryLoneSurrogateTest`。
+- 理由：SQLite 把 UTF-16 转 UTF-8 时不校验代理对，落单代理字符会和下一个字符拼成补充平面字符，可能吞掉 JSON 的引号或反斜杠，存进去的节点无法解析，打开会话必崩。
+- 合并注意：本分支的 `ConversationRepository` 用 `AttachmentUrlStorage.toStoredJson`/`toMemoryJson` 包装附件地址，不能直接套上游 helper；`decodeNodeMessages` 先对原始 `entity.messages` 做 `splitSqliteMergedSurrogates()`，再走 `toMemoryJson`，写入侧在 `toStoredJson` 之前替换。instrumented test 的构造参数已改成 `messageFtsManager` + `attachmentFilesDirUri`，不是上游的 `filesManager`。FTS 文本替换是为了避免每次保存都重建索引；数据库 schema 不变。
+- 测试：`SurrogateUtilsTest` 5 条、`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；`ConversationRepositoryLoneSurrogateTest` 已编译但本轮未连接设备执行。

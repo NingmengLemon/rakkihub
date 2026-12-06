@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 修复落单代理字符导致会话打不开（C180）
+
+- 移植上游 `716288868`：写库前替换落单 UTF-16 代理字符，读取失败时尝试修复被 SQLite 吞掉的 JSON 引号/反斜杠，仍失败则跳过节点；FTS 索引和收藏预览同步处理。
+- 适配本分支的 `AttachmentUrlStorage` 包装和仓储构造函数；新增 5 条工具测试和已编译的 instrumented test。
+- 测试：app 900、ai 460、compile/androidTest compile/assemble/spotless/markdownlint 通过；设备上未执行 instrumented test。
+
 ## 2026-12-06 发布版不再输出对话内容日志（C179）
 
 - 移植上游 `3f9d0d1a7`：新增 debug-only `logResponseContent`，流式事件、完整响应、错误响应体和 OCR 文本不再无条件写 logcat；本地 `logFailureBody` 也补 debug 门禁。
