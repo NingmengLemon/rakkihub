@@ -227,7 +227,7 @@ object OcrTransformer : InputMessageTransformer, KoinComponent {
         if (content.isBlank()) {
             null
         } else {
-            Log.i(TAG, "ocrText: $content")
+            Log.i(TAG, "ocrText: ${content.length} chars")
             content
         }
     } catch (e: CancellationException) {

@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-06 发布版不再输出对话内容日志（C179）
+
+- 移植上游 `3f9d0d1a7`：新增 debug-only `logResponseContent`，流式事件、完整响应、错误响应体和 OCR 文本不再无条件写 logcat；本地 `logFailureBody` 也补 debug 门禁。
+- 测试：ai 460、app 895、compile/assemble/spotless/markdownlint 通过；release logcat 未人工验证。
+
 ## 2026-12-06 移除会频繁变化的占位符（C178）
 
 - 在上游 `6a903da37` 只移除 `battery_level` 的基础上，同时移除 `cur_date` 和 `timezone`；保留静态或配置型占位符。

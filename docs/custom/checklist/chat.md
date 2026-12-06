@@ -700,3 +700,13 @@
 - 理由：这些值每次请求都可能变化，写进系统提示词会让 prompt cache 失效，也会把过时的时间、时区或电量当成事实。时间/日期/时区交给 `LocalToolOption.TimeInfo` 的 `get_time_info` 工具，模型需要时自己调用；这也为后续上下文注入改进留出空间。
 - 合并注意：上游只删 `battery_level`，C178 额外删 `cur_date`/`timezone`，不要按上游 diff 把后两项补回。`TranslationHandler`/`CompressPrompt` 使用的 `applyPlaceholders` 是另一套模板替换，不受影响；`PlaceholderCtx.context` 删除后没有其他调用点。静态变量保留，后续若再讨论时间上下文注入，只改工具侧，不恢复占位符。没有持久化数据或序列化字段变化。
 - 测试：`PlaceholderProviderTest` 1 条，`:app:testGithubDebugUnitTest` 895、`:ai:testDebugUnitTest` 460；`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。没有 Compose UI 自动化；设备上验证助手提示词页不再列出三个变量，且启用 TimeInfo 的助手能调用 `get_time_info`。
+
+<a id="c179"></a>
+
+## C179 发布版不再输出对话内容日志
+
+- 来源：上游 `3f9d0d1a7`，修复 #2415；本分支按 `core/ai` 路径手工移植。
+- 落点：`RequestLog` 新增 `logResponseContent`，只在 `BuildConfig.DEBUG` 执行；Google、Interactions、Claude、OpenAI Chat/Responses 的流式事件、完整响应、错误响应体改用该函数，流解析失败不再附带原始 data；删除 `ResponseAPI.parseResponseOutput` 的 `println`；OCR 只记录结果字数。本分支已有的 `Response.logFailureBody` 也补上 `BuildConfig.DEBUG` 门禁，否则错误响应原文仍会在发布版输出。
+- 理由：这些日志包含模型回复、推理过程、工具参数和 OCR 文本，发布版写入 logcat 会泄露隐私，并逐帧刷屏挤掉其他日志。
+- 合并注意：上游只改直接 `Log`/`println`；本地 `logFailureBody` 是额外入口，必须保持 debug 门禁，不要为了排查方便解掉。`logRequestBody` 的语义不变，仍只记录请求体；不涉及 `logResponseContent` 之外的响应内容日志。provider 的 `onFailure` 摘要行只含异常类型/消息，不含响应正文，保留。
+- 测试：`:ai:testDebugUnitTest` 460、`:app:testGithubDebugUnitTest` 895、`:app:compileGithubDebugKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过。日志行为没有 JVM 自动化测试；需要在 release 构建人工确认 logcat 不再出现响应正文（可搜索 `onEvent`/`ProviderError body=`）。

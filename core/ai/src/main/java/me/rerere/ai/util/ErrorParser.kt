@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import me.rerere.ai.BuildConfig
 import okhttp3.Response
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -21,6 +22,7 @@ private const val FAILURE_LOG_CHUNK = 1000
  * 只记录方法、路径和状态码，不记录 query（里面可能有 key）。
  */
 fun Response.logFailureBody(body: String?) {
+    if (!BuildConfig.DEBUG) return
     val location = "${request.method} ${request.url.encodedPath} -> HTTP $code"
     if (body.isNullOrEmpty()) {
         Log.e(FAILURE_LOG_TAG, "$location body=<empty>")
