@@ -212,7 +212,7 @@ class ResponseAPI(
                         val bodyElement = Json.parseToJsonElement(bodyRaw)
                         logResponseContent(TAG) { "onFailure: $bodyElement" }
                         exception = bodyElement.parseErrorDetail().withResponse(response)
-                        Log.i(TAG, "onFailure: $exception")
+                        logResponseContent(TAG) { "onFailure: $exception" }
                     }
                 } catch (e: Throwable) {
                     logResponseContent(TAG) { "onFailure: failed to parse from $bodyRaw" }
