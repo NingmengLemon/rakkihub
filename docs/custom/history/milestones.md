@@ -2,6 +2,11 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-12 工作区文件元数据不被长路径挤掉（C185）
+
+- `WorkspaceFileItem` 第二行拆成路径和文件大小两个 Text，路径用 weight + Ellipsis，大小固定在右侧，不再被长路径挤成省略号。
+- 测试：app 904、compile/assemble/spotless/markdownlint 通过；设备长路径显示待复验。
+
 ## 2026-12-06 新增 Kimi 搜索服务（C184）
 
 - 移植上游 `8dd1d5824`：新增 Kimi search_pro/fetch 服务、`KimiOptions` 及搜索设置页表单，支持站点约束、时间范围和国内/国际 base URL。

@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185。
 
 <a id="c89"></a>
 
@@ -207,3 +207,13 @@
 - 理由：`LazyColumn` 没有 state，目录切换后列表会从顶部重新开始；返回上级或从文件编辑器回来时看不到之前的位置。把位置按目录放进 VM，可以在同一详情页的生命周期内恢复返回上级和从编辑器回到同一目录的位置；重新进入目录时主动清掉旧位置，从顶部开始，避免把“上次浏览进度”当成新目录的初始状态。
 - 合并注意：目录位置映射只在 VM 内存里，进程死亡或 VM 重建后丢失，不做持久化；当前列表位置另由 saveable UI 状态保存，进程恢复且路径未变时可能保留，但路径重置后不保证。同一详情页内，FILES/BASIC 切换、终端页往返、uiMode/字号/locale 等配置重建由 saveable 的 `restoredPath`/`lastPathKey` 与 `rememberLazyListState` 保持，首次进入或路径切换后才恢复。文件增删后旧索引可能偏移，`requestScrollToItem` 只保证请求到下一次 remeasure，不保证精确到同一项。只在 FILES tab 生效；系统返回在无选择且路径非空时返回上级，路径为空才退出页面，选择态仍优先退出选择。`open`/`goUp`/`selectArea` 的 `loading=true` 是防御性同步，避免路径已变但 loading 尚未置位的瞬间被恢复逻辑当成已加载；`refresh` 的 `viewModelScope` 是 Main.immediate，单独依赖它大多数时候也是同步的。没有新字符串、Room 或 DataStore 变更。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 894、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备复验待做：父目录滚动后进子目录再返回、返回时不应先闪顶部再定位、重新进入同一子目录从顶部开始、打开文件再返回恢复、系统返回、慢加载时在子目录返回父目录、切换存储区、FILES/BASIC tab 切换、从终端页返回、uiMode/字号/locale 配置重建、多选态系统返回先退出选择。
+
+<a id="c185"></a>
+
+## C185 工作区文件元数据不被长路径挤掉
+
+- 来源：本分支使用反馈，2026-12-12；不是上游提交。
+- 落点：`WorkspaceFileItem` 的第二行从单个 `Text("path · size")` 拆成 `Row`：路径 `Text` 用 `Modifier.weight(1f)` 和 `Ellipsis`，文件大小作为独立 `Text` 放在右侧，加 4dp 起始间距且 `softWrap = false`；目录仍只显示路径。
+- 理由：路径和文件大小共用一个 `maxLines = 1` 的 `Text` 时，长路径先把整行占满，末尾的 `· 12.3 MB` 会被省略号吞掉；拆开后路径先让位，大小始终可见。
+- 合并注意：只改文件行的第二行布局，不影响第一行文件名、选择态、菜单和复制路径；目录没有大小，保持单 Text。`fileSizeToString()` 的格式不变，没有新字符串或状态。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化，设备上用长路径文件确认大小仍在右侧完整显示。
