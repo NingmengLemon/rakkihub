@@ -216,4 +216,4 @@
 - 落点：`WorkspaceFileItem` 的第二行从单个 `Text("path · size")` 拆成 `Row`：路径 `Text` 用 `Modifier.weight(1f)` 和 `Ellipsis`，文件大小作为独立 `Text` 放在右侧，加 4dp 起始间距且 `softWrap = false`；目录仍只显示路径。
 - 理由：路径和文件大小共用一个 `maxLines = 1` 的 `Text` 时，长路径先把整行占满，末尾的 `· 12.3 MB` 会被省略号吞掉；拆开后路径先让位，大小始终可见。
 - 合并注意：只改文件行的第二行布局，不影响第一行文件名、选择态、菜单和复制路径；目录没有大小，保持单 Text。`fileSizeToString()` 的格式不变，没有新字符串或状态。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化，设备上用长路径文件确认大小仍在右侧完整显示。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；K60 上用长文件名确认路径按省略号收缩，右侧 `· 2.00 KB` 仍完整显示。

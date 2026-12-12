@@ -5,7 +5,7 @@
 ## 2026-12-12 工作区文件元数据不被长路径挤掉（C185）
 
 - `WorkspaceFileItem` 第二行拆成路径和文件大小两个 Text，路径用 weight + Ellipsis，大小固定在右侧，不再被长路径挤成省略号。
-- 测试：app 904、compile/assemble/spotless/markdownlint 通过；设备长路径显示待复验。
+- 测试：app 904、compile/assemble/spotless/markdownlint 通过；K60 上用长文件名确认路径省略后 `· 2.00 KB` 仍完整显示。
 
 ## 2026-12-06 新增 Kimi 搜索服务（C184）
 
