@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186。
 
 <a id="c10"></a>
 
@@ -291,7 +291,7 @@
 ## C186 数据库损坏不删库与 FTS 索引重建
 
 - 来源：上游 `a09e4dc54`（#2479）。
-- 落点：`SQLiteConfiguration.openHelperFactory` 包一层 `KeepFilesOnCorruptionFactory`/`KeepFilesOnCorruptionCallback`，`onCorruption` 只记日志并保留库文件。`MessageFtsManager.resetIfOnlyIndexCorrupt()` 先跑 `PRAGMA quick_check`，只有全部问题都在 `message_fts` 上时才删表重建索引，主库损坏返回 false 且不写入。`ConversationRepository` 注入 `AppScope`：保存、更新、删除与四个搜索入口的索引操作统一经 `withIndexRecovery`，捕获 `SQLiteDatabaseCorruptException` 时在 `NonCancellable` 中重置索引，并由后台调度全量重建；主库损坏原样抛出。`rebuildAllIndexes` 增加互斥锁，每个会话的读取与写索引放在同一个事务里，保留本地重建完成标记。`RepositoryModule` 与 instrumented tests 的构造参数同步，新增适配本地 `attachmentFilesDirUri` 的 `MessageIndexCorruptionTest`。
+- 落点：`SQLiteConfiguration.openHelperFactory` 包一层 `KeepFilesOnCorruptionFactory`/`KeepFilesOnCorruptionCallback`，`onCorruption` 只记日志并保留库文件。`MessageFtsManager.resetIfOnlyIndexCorrupt()` 先跑 `PRAGMA quick_check`，过滤 `ok` 后只有非空且全部问题都带 FTS5 与 `main.message_fts` 标记时才删表重建索引，干净的 `ok`、主库错误或其它表错误都返回 false 且不写入；判定抽成 `isOnlyMessageIndexCorrupt` 供 JVM 单测覆盖。`ConversationRepository` 注入 `AppScope`：保存、更新、删除与四个搜索入口的索引操作统一经 `withIndexRecovery`，捕获 `SQLiteDatabaseCorruptException` 时在 `NonCancellable` 中重置索引，并由后台调度全量重建；主库损坏原样抛出。`rebuildAllIndexes` 增加互斥锁，每个会话的读取与写索引放在同一个事务里，保留本地重建完成标记。`RepositoryModule` 与 instrumented tests 的构造参数同步，新增适配本地 `attachmentFilesDirUri` 的 `MessageIndexCorruptionTest`。
 - 理由：requery 默认的 `onCorruption` 会在任何 SQLITE_CORRUPT（包括仅 FTS5 倒排索引与内容不一致的 SQLITE_CORRUPT_VTAB）时删除 `rikka_hub` 与 `-wal`/`-shm`，下次打开就是空库，全部对话丢失；搜索索引是派生数据，坏了只该重建索引。主库本身损坏时保留原文件，让打开失败进入安全模式，用户仍可导出数据。
 - 合并注意：本分支的 `searchMessages`、`searchMessagesOfAssistants`、`searchMessagesForModel`、`searchMessagesOfAssistantsForModel` 都包在 `withIndexRecovery` 内，`filterSearch` 的 C68/C154 过滤和 C180 落单代理字符处理保持不变。`rebuildAllIndexes` 必须同时保留 `markRebuildStarted`/`markRebuildFinished` 才能在重建被杀后由启动自检重来；`withIndexRecovery` 触发的后台重建同样会写这两个标记。`appScope` 是构造参数新增项，两个 instrumented 测试构造点已同步。不新增表或列，不改 schema、`Settings` 或备份格式。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:testGithubDebugUnitTest` 通过；没有连接设备，`MessageIndexCorruptionTest` 的设备执行待连机补跑。
+- 测试：`MessageIndexCorruptionTest` 3 条 JVM 用例覆盖 `ok`、仅 FTS5 错误、混合主库错误与无关 FTS5 表；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:testGithubDebugUnitTest` 907 通过；没有连接设备，设备版 `MessageIndexCorruptionTest` 待连机补跑。

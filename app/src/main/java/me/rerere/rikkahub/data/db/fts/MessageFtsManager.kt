@@ -152,8 +152,7 @@ class MessageFtsManager(private val database: AppDatabase) {
         }.onFailure {
             Log.e(TAG, "resetIfOnlyIndexCorrupt: quick_check failed", it)
         }.getOrNull() ?: return@withContext false
-        val onlyIndexBroken = problems.isNotEmpty() &&
-            problems.all { it == "ok" || it.endsWith("FTS5 table main.message_fts") }
+        val onlyIndexBroken = isOnlyMessageIndexCorrupt(problems)
         if (!onlyIndexBroken) {
             Log.e(TAG, "resetIfOnlyIndexCorrupt: database itself is corrupt, quick_check = $problems")
             return@withContext false
@@ -265,6 +264,20 @@ class MessageFtsManager(private val database: AppDatabase) {
             "SELECT simple_query(?)",
             arrayOf(text)
         ).use { if (it.moveToFirst()) it.getString(0).orEmpty() else "" }
+}
+
+/**
+ * `PRAGMA quick_check` 没有报告主库问题、且所有问题都指向 message_fts 时才算仅索引损坏。
+ *
+ * 干净的库返回 ["ok"]，不能因为非空就当作索引坏了：主库索引或唯一约束损坏时 quick_check 也可能返回 ok，
+ * 这时误删索引会吞掉异常并让搜索静默为空。FTS5 的损坏文案由 SQLite 提供，按表名与 FTS5 标记判断，
+ * 对文案前半段的小版本变化留出余量。
+ */
+internal fun isOnlyMessageIndexCorrupt(problems: List<String>): Boolean {
+    val indexProblems = problems.filterNot { it == "ok" }
+    return indexProblems.isNotEmpty() && indexProblems.all {
+        it.contains("FTS5", ignoreCase = true) && it.contains("main.message_fts")
+    }
 }
 
 private val QUERY_RUN = Regex("[A-Za-z0-9]+|[^\\sA-Za-z0-9]+")
