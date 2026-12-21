@@ -790,3 +790,13 @@
 - 理由：Codex 后端按客户端版本过滤模型列表，版本过旧会拿不到新上线的模型。
 - 合并注意：保留本地 C160 在 `CODEX_CAPABILITIES` 上的 `mergeAdjacentUserMessages = false`；只改版本常量，不改登录、用量查询或请求体格式。历史会话与设置没有变化。
 - 测试：`:app:compileGithubDebugKotlin` 通过；没有真实 ChatGPT 账号的模型列表请求样本。
+
+<a id="c192"></a>
+
+## C192 月日日期按语言骨架显示
+
+- 来源：从上游 `3fd69c842`（IM 模式提交）抽取的 `TimeUtil` 单独修复，不移植 IM 模式其余部分。
+- 落点：`LocalDate.toLocalString(includeYear = false)` 从手写国家列表和 `DateTimeFormatterBuilder` 改为 `DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)`，删除 `isMonthFirstLocale` 与不再使用的 import；带年份分支保持 `FormatStyle.MEDIUM`。
+- 理由：原来的国家列表只包含 US、PH、CA、CN，列表外的中文环境会拼出「2 12月」这类错误顺序，分隔符与后缀也不符合当地习惯；交给系统按语言骨架生成月日格式。
+- 合并注意：只改不带年份的日期显示，影响的调用点包括会话列表日期分组、消息操作、会话导出、工具结果和搜索工具提示；都是显示层，不改时间戳存储、排序或 Room/Settings。`DateFormat.getBestDateTimePattern` 依赖 Android 运行时，没有纯 JVM 单测。
+- 测试：compile、spotless、markdownlint 通过；设备上的多语言月日格式未逐项验证。
