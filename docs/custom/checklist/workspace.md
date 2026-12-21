@@ -217,3 +217,13 @@
 - 理由：路径和文件大小共用一个 `maxLines = 1` 的 `Text` 时，长路径先把整行占满，末尾的 `· 12.3 MB` 会被省略号吞掉；拆开后路径先让位，大小始终可见。
 - 合并注意：只改文件行的第二行布局，不影响第一行文件名、选择态、菜单和复制路径；目录没有大小，保持单 Text。`fileSizeToString()` 的格式不变，没有新字符串或状态。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；K60 上用长文件名确认路径按省略号收缩，右侧 `· 2.00 KB` 仍完整显示。
+
+<a id="c191"></a>
+
+## C191 升级 proot 并修复 /tmp 粘滞位
+
+- 来源：上游 `7336c1857` 与 `5ba269024`（#2468，成对处理）。
+- 落点：`platform/workspace/src/main/jniLibs` 下替换上游新构建的 `arm64-v8a/libproot_exec.so`、`arm64-v8a/libproot_loader.so` 与 `x86_64/libproot_exec.so`；`RootfsPatcher.ensureTempDirs` 把 `/tmp` 与 `/var/tmp` 从 `setReadable/setWritable/setExecutable` 改为 `Files.setAttribute(dir.toPath(), "unix:mode", 0b001_111_111_111)`，对宿主机无法解析的软链接用 `runCatching` 跳过；`ExampleUnitTest` 补粘滞位与悬空软链接两条测试。
+- 理由：新 proot 修复 `/proc/self/uid_map` 读取为空、共享存储建硬链接失败丢失原文件与信号退出码误报，并支持跨实例 socket 身份；`/tmp` 重建后是 0777，缺少粘滞位会被 Claude Code 等工具拒绝建 socket，每次开终端或执行命令前由 `RootfsPatcher` 重设，已有工作区无需重装。
+- 合并注意：上游 `7336c1857` 对 `WorkspaceReminderTransformer` 的共享存储提示语改动不移植，本地没有共享存储挂载段；`RootfsPatcher` 保留本地 `RakkiHub` 品牌行。三个二进制以上游提交 blob 直接替换，x86_64 的 loader 无变化；新 proot 的跨实例修复与硬链接行为需真机运行验证，单元测试只覆盖 `/tmp` 权限。
+- 测试：`:workspace:testDebugUnitTest` 58 条、26 条失败，是在原有 25 条 Windows 固定失败上新增的粘滞位测试因 `unix:mode` 不可用失败，悬空软链接测试通过；Linux CI 与真机尚未复跑。
