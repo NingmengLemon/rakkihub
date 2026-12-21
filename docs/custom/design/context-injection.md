@@ -3,7 +3,7 @@
 - 状态：草稿，待评审，未登记编号，未排期
 - 日期：2026-12-21
 - 范围：请求装配阶段的只读上下文注入；不改会话存储和用户编辑、删除、分支语义，不恢复已移除的 C157 注入与世界书
-- 对齐参考：DSH `dsh-v0.2.2-rc.5`（本地 clone HEAD `9c2670d3bce5275e0d1610272958121af87787bb`，2026-11-18）的 `packages/context/time-context`、`packages/context/agent-instructions`、`packages/core/agent` 与 `packages/core/session`
+- 对齐参考：DSH `dsh-v0.3.0-rc.3`（tag 指向 commit `181d6850adc0aee018af2e4d66def7f42f23e3be`，2026-12-16）的 `packages/context/time-context`、`packages/context/agent-instructions`、`packages/context/latest-reminder`、`packages/context/working-directory-context`、`packages/core/agent` 与 `packages/core/session`
 - 前置：C157 已移除模式注入与世界书，C178 已移除时间、时区、电量占位符，精确时间由 `get_time_info` 工具提供；`roadmap.md` 已记录方向「系统触发的提示作为新轮次追加到消息列表末尾，而不是修改已有消息」
 
 ## 1. 现状
@@ -33,7 +33,7 @@
 
 - 注入内容只读，不修改已有消息、系统提示词或历史前缀。
 - 注入作为新的 `USER` 消息追加，来源和内容分开，模型看到的内容不受用户模板或占位符二次改写。
-- 包装与转义由框架统一负责：DSH 的 `agent-instructions` 用 `<system-reminder>...</system-reminder>` 包裹，并把内容中的闭合标签转义。时间上下文等每步读取的上下文也作为带来源的用户消息进入模型可见序列。
+- 包装与转义由框架统一负责：DSH 的 `agent-instructions` 用 `<system-reminder>...</system-reminder>` 包裹，并把内容中的闭合标签转义。`time-context` 与新增的 `latest-reminder` 也把带来源的用户消息包在 `<system-reminder>` 里，明确标为注入上下文而不是用户输入；`working-directory-context` 仍属于系统提示词装配，说明不同类型的内容要分开选承载位置。
 - 有预算、有上限、失败可降级；时间类取值要能解释清楚采样时点，避免每次请求用当前时钟生成不同文本。
 - 模型切换提示、重复工具提醒这类事件提示是单独的追加消息，不靠改写系统提示词或历史消息完成。
 
@@ -163,7 +163,7 @@ interface ContextInjectionSource {
 
 | 来源 | 作用域 | 内容与锚点 | 评估 |
 | --- | --- | --- | --- |
-| 时间上下文 | `TURN` | 取当前用户消息的 `createdAt`、用户时区与距上一条可见消息的间隔，生成与 DSH time-context 类似的三行提醒 | 与 C178 一致：不在系统提示词写易变值，精确当前时间仍用 `get_time_info`；可复用现有时间提醒设置，但迁移时要移除旧 `TimeReminderTransformer` 以免重复 |
+| 时间与基础信息上下文 | `TURN` | 取当前用户消息的 `createdAt`、用户时区与距上一条可见消息的间隔，生成与 DSH `time-context` 类似的提醒；日期、星期、平台、语言可对照 0.3.0-rc.3 的 `latest-reminder` 合并评估 | 与 C178 一致：不在系统提示词写易变值，精确当前时间仍用 `get_time_info`；可复用现有时间提醒设置，但迁移时要移除旧 `TimeReminderTransformer` 以免重复 |
 | 模型/提供方切换提示 | `TURN` | 与本轮之前的助手消息比较模型及提供方，变化时提示此前由谁生成 | 与 DSH 的 model-switch notice 对齐；锚定本轮用户消息，切换不频繁，缓存影响小 |
 | 单步工具重复提醒 | `STEP` | 同一工具完全相同的调用连续出现时，在本步末尾提示改变做法 | 只影响当前 step，天然适合 `STEP` 作用域；工具循环需要保留重复链状态，属于后续来源 |
 | 工作区说明与 `AGENTS.md` | 暂不迁移 | 现在放在系统提示词，环境读取有缓存 | 系统级说明对模型权重更高，迁移改变行为，且不是每轮变化；先保持现状 |
