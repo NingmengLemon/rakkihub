@@ -770,3 +770,13 @@
 - 理由：原 `VisualTransformation` 每次输入都在主线程重新高亮并生成大量 span，大段 Custom JS 或 JSON body 会卡死甚至 ANR；`CodeTextField` 改走状态输入与输出变换，超长文本直接显示纯文本。JSON 行按位置复用，上方删除一行时需更新实际值，但用户已输入且解析等于目标值时不重排。
 - 合并注意：本地 C184 的 Kimi 搜索配置位于 `SettingSearchDetailPage` 其它区块，本次只替换 Custom JS 两处输入；`PropertyEditor` 的请求头与正文表单保持本地行为。不新增依赖，沿用当前 bettertext、Compose 与 Material3 版本。与 C187 同理，`CodeTextField` 使用 `remember { TextFieldState(...) }`，旋转或进程重建后光标与撤销历史不保留；外部 value 替换使用 `setTextAndPlaceCursorAtEnd` 将光标移到末尾。没有存储字段或 schema 变化。
 - 测试：`:app:compileGithubDebugKotlin`、spotless、markdownlint 通过；没有 Compose UI 自动化，超长脚本、JSON 重排与切后台恢复待设备验证。
+
+<a id="c189"></a>
+
+## C189 翻译目标语言改用英文语言名
+
+- 来源：上游 `92a2ca626`（#2423）。
+- 落点：`TranslationHandler` 非 `qwen-mt` 分支把 `target_lang` 占位符的值从 `targetLanguage.toString()` 改成 `targetLanguage.getDisplayName(Locale.ENGLISH)`，与 `qwen-mt` 分支的写法一致。
+- 理由：语言代码如意大利语 `it` 被模型当作英文代词，译文可能不是目标语言或夹带多余说明；英文语言名如 `Italian` 更明确。
+- 合并注意：只改非 `qwen-mt` 的普通翻译提示词路径，`qwen-mt` 分支仍使用 `getDisplayLanguage(Locale.ENGLISH)`；本地用量记录包装与流式收集不变，不需要改 `Translation.kt` 默认提示词或设置结构。
+- 测试：compile、spotless 通过；没有对应 JVM 单测，未调用真实翻译模型。
