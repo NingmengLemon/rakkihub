@@ -36,6 +36,6 @@ rg -n 'RikkaHub' app/src/main/res integrations/oauth/src/main/res -g '**/values*
 
 本文件只列未结清项；已结清的批次见 [`history/milestones.md`](history/milestones.md)。
 
-- 仍硬编码的界面文案集中在上游文件：工作区文件管理页与它的 ViewModel 错误诊断、WebView 与日志页的 `contentDescription`、模型列表的 Clear、聊天气泡的 Prev/Next 等。按 C151 的口径属于上游文案，不在本分支文案打磨范围；改到这些页面时再逐条登记。调试页同样不在范围。
+- 仍硬编码的界面文案集中在上游文件：WebView 与日志页的 `contentDescription`、模型列表的 Clear、聊天气泡的 Prev/Next 等。按 C151 的口径属于上游文案，不在本分支文案打磨范围；改到这些页面时再逐条登记。工作区文件管理页的提示、进度、结果与错误文案已在 C193 收进四份 locale；调试页不在范围。
 - 工具卡片这类中文标签冒号仍是半角 `:` 加空格（「读取: %s」），没有随变量说明一起统一；改到这些页面时再逐条处理。
 - `McpOAuthCoordinator` 的异常信息是中文技术诊断（例如「授权服务器缺少 token_endpoint」），会显示在 MCP 错误卡片里；本地化要把 `Context` 传进协调器，尚未处理。

@@ -158,9 +158,9 @@
 
 ## C34 备份与工作区文件的拷贝挪出主线程
 
-- 落点：`ImportExportTab` 的导出复制（临时 zip 到用户选择的位置）与导入暂存（用户选择的位置到 cache 临时包，连同 `vm.restoreFromLocalFile`）包进 `withContext(Dispatchers.IO)`；`vm.exportToFile` 在主线程调用，打包主体在 `BackupManager` 里自带 IO 派发，只有复制在 IO。`ImportExportTab` 的开流失败（`openOutputStream`/`openInputStream` 返回 null）按失败处理，不会静默报成功或拿空包去恢复；失败分支会删掉目标文档，若用户选择覆盖已有文档，null 开流时那份文档也会被删，这是失败清理策略的残余风险。复制被取消时重抛 `CancellationException`、不弹失败；导出取消会静默删掉没写完的目标文档；导出与导入的占用由 `BackupVM` 的统一锁管理，`release` 在 `finally` 里调用（C41）；导出临时文件在 `finally` 里删。`WorkspaceDetailPage` 的文件选择器把名字查询、`openInputStream` 与交给 VM 都放进同一个 IO 块，避免交接前被取消留下没关闭的流。
+- 落点：`ImportExportTab` 的导出复制（临时 zip 到用户选择的位置）与导入暂存（用户选择的位置到 cache 临时包，连同 `vm.restoreFromLocalFile`）包进 `withContext(Dispatchers.IO)`；`vm.exportToFile` 在主线程调用，打包主体在 `BackupManager` 里自带 IO 派发，只有复制在 IO。`ImportExportTab` 的开流失败（`openOutputStream`/`openInputStream` 返回 null）按失败处理，不会静默报成功或拿空包去恢复；失败分支会删掉目标文档，若用户选择覆盖已有文档，null 开流时那份文档也会被删，这是失败清理策略的残余风险。复制被取消时重抛 `CancellationException`、不弹失败；导出取消会静默删掉没写完的目标文档；导出与导入的占用由 `BackupVM` 的统一锁管理，`release` 在 `finally` 里调用（C41）；导出临时文件在 `finally` 里删。工作区文件页的逐文件导入由 `WorkspaceDetailVM.importFiles` 处理（C193），每个文件的显示名查询、`openInputStream` 与 `repository.importFile` 都在同一个 `withContext(Dispatchers.IO)` 块里，打开的流用 `use` 关闭。
 - 理由：备份 zip 可能有几百 MB，整包复制放在主线程会卡界面甚至 ANR；SAF 的查询与打开是 binder 调用，也放到 IO 更稳。
-- 合并注意：改了上游的 `ImportExportTab` 与 `WorkspaceDetailPage`，合并时按本行复核。`restoreFromLocalFile` 从 IO 块里调用，其链路自带 IO 派发；`exportToFile` 仍在主线程调用，内部只碰 StateFlow、设置读写与 IO，不能假设自己必须在 Main。六个备份入口共用一把锁（C41），复制期间不能再启动另一条；锁的抢占与释放在 `BackupVM` 里，与这里的 IO 派发无关。取消时清理在 `finally` / `catch` 里，不要让 `CancellationException` 走进失败提示。恢复在 `stageRestore` 里发布 pending 之后才归档原始包；如果取消发生在发布之后，pending 仍会在下次启动生效，界面可能没弹成功提示。
+- 合并注意：改了上游的 `ImportExportTab` 与 `WorkspaceDetailVM`，合并时按本行复核。`restoreFromLocalFile` 从 IO 块里调用，其链路自带 IO 派发；`exportToFile` 仍在主线程调用，内部只碰 StateFlow、设置读写与 IO，不能假设自己必须在 Main。六个备份入口共用一把锁（C41），复制期间不能再启动另一条；锁的抢占与释放在 `BackupVM` 里，与这里的 IO 派发无关。取消时清理在 `finally` / `catch` 里，不要让 `CancellationException` 走进失败提示。恢复在 `stageRestore` 里发布 pending 之后才归档原始包；如果取消发生在发布之后，pending 仍会在下次启动生效，界面可能没弹成功提示。
 
 <a id="c36"></a>
 

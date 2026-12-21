@@ -1564,6 +1564,7 @@
   <string name="setting_display_page_terminal_two_row_keys_desc">使用 Termux 風格的雙列功能鍵列，按鍵等寬，而非水平捲動的單列。預設為開啟</string>
   <string name="chat_page_clear_selection">清除選取</string>
   <string name="chat_page_select_all">全選</string>
+  <string name="chat_page_deselect_all">取消全選</string>
   <string name="chat_page_confirm_selection">確認</string>
   <string name="setting_mcp_page_oauth_required">需要 OAuth 授權</string>
   <string name="setting_mcp_page_oauth_authorize">使用 OAuth 授權</string>
@@ -1587,4 +1588,21 @@
   <string name="setting_page_preferences_notification_battery_optimization_off">未允許。系統可能會為了節省電量而停止背景生成</string>
   <string name="setting_provider_page_xhigh_support">支援 XHIGH</string>
   <string name="setting_provider_page_xhigh_support_desc">僅在官方支援 xhigh 的 Gemini 模型上啟用。</string>
+  <string name="workspace_detail_import_result">匯入結果</string>
+  <string name="workspace_detail_export_result">匯出結果</string>
+  <string name="workspace_detail_importing">正在匯入 %1$d/%2$d</string>
+  <string name="workspace_detail_exporting">正在匯出 %1$d/%2$d</string>
+  <string name="workspace_detail_imported_count">已匯入檔案：%1$d/%2$d</string>
+  <string name="workspace_detail_exported_count">已匯出檔案：%1$d/%2$d</string>
+  <string name="workspace_detail_import_failed">匯入失敗</string>
+  <string name="workspace_detail_export_failed">匯出失敗</string>
+  <string name="workspace_detail_load_failed">載入檔案失敗</string>
+  <string name="workspace_detail_delete_failed">刪除失敗</string>
+  <string name="workspace_detail_create_folder_failed">無法建立資料夾</string>
+  <string name="workspace_detail_open_source_failed">無法開啟檔案</string>
+  <string name="workspace_detail_open_target_failed">無法開啟目標檔案</string>
+  <string name="workspace_detail_create_target_failed">無法建立目標檔案</string>
+  <string name="workspace_detail_select_file">選擇檔案</string>
+  <string name="workspace_detail_exit_selection">退出選取</string>
+  <string name="workspace_detail_name_exists">已有相同名稱的檔案或資料夾</string>
 </resources>

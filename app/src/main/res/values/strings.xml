@@ -1564,6 +1564,7 @@
   <string name="setting_display_page_terminal_two_row_keys_desc">Use a Termux-style two-row extra-keys bar with equal-width keys instead of a horizontally scrolling row. On by default.</string>
   <string name="chat_page_clear_selection">Clear selection</string>
   <string name="chat_page_select_all">Select all</string>
+  <string name="chat_page_deselect_all">Deselect all</string>
   <string name="chat_page_confirm_selection">Confirm</string>
   <string name="setting_mcp_page_oauth_required">OAuth authorization required</string>
   <string name="setting_mcp_page_oauth_authorize">Authorize with OAuth</string>
@@ -1587,4 +1588,21 @@
   <string name="setting_page_preferences_notification_battery_optimization_off">Not allowed. The system may stop background generation to save battery</string>
   <string name="setting_provider_page_xhigh_support">Support XHIGH</string>
   <string name="setting_provider_page_xhigh_support_desc">Only enable on Gemini models that officially support xhigh.</string>
+  <string name="workspace_detail_import_result">Import Result</string>
+  <string name="workspace_detail_export_result">Export Result</string>
+  <string name="workspace_detail_importing">Importing %1$d/%2$d</string>
+  <string name="workspace_detail_exporting">Exporting %1$d/%2$d</string>
+  <string name="workspace_detail_imported_count">Files imported: %1$d/%2$d</string>
+  <string name="workspace_detail_exported_count">Files exported: %1$d/%2$d</string>
+  <string name="workspace_detail_import_failed">Import failed</string>
+  <string name="workspace_detail_export_failed">Export failed</string>
+  <string name="workspace_detail_load_failed">Failed to load files</string>
+  <string name="workspace_detail_delete_failed">Failed to delete</string>
+  <string name="workspace_detail_create_folder_failed">Failed to create folder</string>
+  <string name="workspace_detail_open_source_failed">Cannot open the file</string>
+  <string name="workspace_detail_open_target_failed">Cannot open the target file</string>
+  <string name="workspace_detail_create_target_failed">Cannot create the target file</string>
+  <string name="workspace_detail_select_file">Select file</string>
+  <string name="workspace_detail_exit_selection">Exit selection</string>
+  <string name="workspace_detail_name_exists">A file or folder with this name already exists</string>
 </resources>

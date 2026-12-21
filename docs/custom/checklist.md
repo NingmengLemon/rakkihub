@@ -194,8 +194,9 @@
 | C190 | [Codex 客户端版本升到 0.177.4](checklist/chat.md#c190) | 上游移植 |
 | C191 | [升级 proot 并修复 /tmp 粘滞位](checklist/workspace.md#c191) | 上游移植 |
 | C192 | [月日日期按语言骨架显示](checklist/chat.md#c192) | 上游移植 |
+| C193 | [工作区文件页新建文件夹与多选导入](checklist/workspace.md#c193) | 上游移植 |
 
-C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C193 起。
+C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C194 起。
 
 ## 明细
 
@@ -207,4 +208,4 @@ C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下
 | [data.md](checklist/data.md) | 数据、备份与附件 | C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186 |
 | [chat.md](checklist/chat.md) | 聊天、上下文与模型 | C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187、C188、C189、C190、C192 |
 | [platform.md](checklist/platform.md) | 平台、构建与品牌 | C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C153、C155、C166 |
-| [workspace.md](checklist/workspace.md) | 工作区与 MCP | C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191 |
+| [workspace.md](checklist/workspace.md) | 工作区与 MCP | C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193 |
