@@ -140,8 +140,9 @@ android {
     }
     androidResources {
         generateLocaleConfig = true
-        // 只保留本分支自己维护的四份文案（英、简中、繁中、日），依赖库带的其他语言资源不打包
-        localeFilters += listOf("en", "ja", "zh", "zh-rTW")
+        // 只保留本分支自己维护的四份文案（英、简中、繁中、日），同时纳入依赖库的 values-zh-rCN，
+        // 否则简体中文系统上 Material3 / Compose 的 TalkBack 标签会回退成英文
+        localeFilters += listOf("en", "ja", "zh", "zh-rCN", "zh-rTW")
     }
     packaging {
         jniLibs {

@@ -1605,4 +1605,16 @@
   <string name="workspace_detail_select_file">ファイルを選択</string>
   <string name="workspace_detail_exit_selection">選択を終了</string>
   <string name="workspace_detail_name_exists">この名前のファイルまたはフォルダは既に存在します</string>
+  <string name="chat_page_open_conversation_list">会話一覧</string>
+  <string name="chat_page_new_conversation">新しい会話</string>
+  <string name="clear">クリア</string>
+  <string name="download">ダウンロード</string>
+  <string name="refresh">更新</string>
+  <string name="chat_message_previous_branch">前のブランチ</string>
+  <string name="chat_message_next_branch">次のブランチ</string>
+  <string name="conversation_list_pinned">ピン留め</string>
+  <string name="conversation_list_generating">生成中</string>
+  <string name="webview_page_forward">進む</string>
+  <string name="setting_provider_page_remove_provider_override">プロバイダーのオーバーライドを削除</string>
+  <string name="error_card_copy_message">エラーメッセージをコピー</string>
 </resources>

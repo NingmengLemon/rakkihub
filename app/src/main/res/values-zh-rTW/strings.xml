@@ -1605,4 +1605,16 @@
   <string name="workspace_detail_select_file">選擇檔案</string>
   <string name="workspace_detail_exit_selection">退出選取</string>
   <string name="workspace_detail_name_exists">已有相同名稱的檔案或資料夾</string>
+  <string name="chat_page_open_conversation_list">對話列表</string>
+  <string name="chat_page_new_conversation">新對話</string>
+  <string name="clear">清除</string>
+  <string name="download">下載</string>
+  <string name="refresh">重新整理</string>
+  <string name="chat_message_previous_branch">上一個分支</string>
+  <string name="chat_message_next_branch">下一個分支</string>
+  <string name="conversation_list_pinned">已置頂</string>
+  <string name="conversation_list_generating">生成中</string>
+  <string name="webview_page_forward">下一頁</string>
+  <string name="setting_provider_page_remove_provider_override">移除提供商覆寫</string>
+  <string name="error_card_copy_message">複製錯誤訊息</string>
 </resources>
