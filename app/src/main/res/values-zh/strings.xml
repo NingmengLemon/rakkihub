@@ -1617,4 +1617,5 @@
   <string name="webview_page_forward">前进</string>
   <string name="setting_provider_page_remove_provider_override">移除提供商重写</string>
   <string name="error_card_copy_message">复制错误消息</string>
+  <string name="chat_page_chat_options">对话选项</string>
 </resources>

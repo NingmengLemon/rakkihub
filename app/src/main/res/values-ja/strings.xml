@@ -1617,4 +1617,5 @@
   <string name="webview_page_forward">進む</string>
   <string name="setting_provider_page_remove_provider_override">プロバイダーのオーバーライドを削除</string>
   <string name="error_card_copy_message">エラーメッセージをコピー</string>
+  <string name="chat_page_chat_options">チャットオプション</string>
 </resources>

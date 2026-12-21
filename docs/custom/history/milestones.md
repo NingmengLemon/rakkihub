@@ -5,8 +5,8 @@
 ## 2026-12-21 次级上游项小批（C194-C195）
 
 - C194：内置 MIMO 提供商补默认余额查询 `{{baseUrl}}/platform/balance`，路径 `balance_infos[0].total_available`，`DefaultProvidersTest` 补断言。
-- C195：`localeFilters` 纳入依赖库 `zh-rCN` 资源；四份 app locale 补 12 条 TalkBack 文案，`core/ui` 补 `select_toggle_options`，替换 WebView、聊天页、消息分支、会话列表、模型列表、Markdown、Mermaid、Emoji、提供商设置与头像的硬编码英文标签；跳过已删的压缩对话框、生图页与 About logo 语义。
-- 测试：app 908（含 MIMO 新增用例）、`i18n list --missing` app 0/1617 与 ui 0/31、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未做设备 TalkBack 朗读与真实 MIMO API 验证。
+- C195：`localeFilters` 纳入依赖库 `zh-rCN` 资源；四份 app locale 补 13 条 TalkBack 文案，`core/ui` 补 `select_toggle_options`，替换 WebView、聊天页（含预览切换）、消息分支、会话列表、模型列表、Markdown、Mermaid、提供商设置与头像的硬编码英文标签，Emoji 搜索与抽屉统计等装饰图标改 `null`；跳过已删的压缩对话框、生图页与 About logo 语义。
+- 测试：app 908（含 MIMO 新增用例）、`i18n list --missing` app 0/1618 与 ui 0/31、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未做设备 TalkBack 朗读与真实 MIMO API 验证。
 
 ## 2026-12-21 上游优先移植批次（C186-C193）
 

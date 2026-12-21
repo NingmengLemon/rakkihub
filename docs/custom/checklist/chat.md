@@ -816,7 +816,7 @@
 ## C195 TalkBack 英文标签本地化
 
 - 来源：上游 `af8901eef`（#2447）。
-- 落点：`app/build.gradle.kts` 的 `localeFilters` 补入 `zh-rCN`，让依赖库的 `values-zh-rCN`（Material3/Compose 等）进入安装包；将 WebView 顶栏、聊天页顶栏、消息分支、会话列表、模型列表、Markdown 表格操作、Mermaid 预览、Emoji 搜索、设置提供商页/详情页与用户头像等硬编码 `contentDescription` 改为字符串资源，纯装饰图标改为 `null`。四份 app locale 新增 12 条文案，`core/ui` 的 `Select` 与四份 `core/ui` locale 新增 `select_toggle_options`。
+- 落点：`app/build.gradle.kts` 的 `localeFilters` 补入 `zh-rCN`，让依赖库的 `values-zh-rCN`（Material3/Compose 等）进入安装包；将 WebView 顶栏、聊天页顶栏与预览切换（`Chat options`）、消息分支、会话列表、模型列表、Markdown 表格操作、Mermaid 预览、设置提供商页/详情页与用户头像等硬编码 `contentDescription` 改为字符串资源，纯装饰图标（如 Emoji 搜索、`ChatDrawer` 统计图标）改为 `null`。四份 app locale 新增 13 条文案，`core/ui` 的 `Select` 与四份 `core/ui` locale 新增 `select_toggle_options`。
 - 理由：简体中文系统上依赖库资源因 `localeFilters` 被过滤而回退英文，读屏会读出 Close sheet、Drag handle、Not selected 等；写死的英文标签也不随语言变化。
 - 合并注意：上游同时改了本地已删除的 `CompressContextDialog`、`ImgGenPage` 与 `SettingAboutPage` logo 语义，移植时跳过对应代码和无引用文案；`ChatDrawer`/`ChatPage` 等按本地结构逐处替换。`app` 仍只有四份应用 locale，`zh-rCN` 仅用于依赖库；没有存储或行为变化。
-- 测试：`i18n list --missing` 的 app 0/1617、ui 0/31；`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 908、spotless、markdownlint 通过；未连设备做 TalkBack 实际朗读验证。
+- 测试：`i18n list --missing` 的 app 0/1618、ui 0/31；`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 908、spotless、markdownlint 通过；未连设备做 TalkBack 实际朗读验证。

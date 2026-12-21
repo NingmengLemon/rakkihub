@@ -1617,4 +1617,5 @@
   <string name="webview_page_forward">Forward</string>
   <string name="setting_provider_page_remove_provider_override">Remove provider override</string>
   <string name="error_card_copy_message">Copy error message</string>
+  <string name="chat_page_chat_options">Chat options</string>
 </resources>
