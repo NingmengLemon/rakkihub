@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193。
 
 <a id="c89"></a>
 
@@ -226,7 +226,7 @@
 - 落点：`platform/workspace/src/main/jniLibs` 下替换上游新构建的 `arm64-v8a/libproot_exec.so`、`arm64-v8a/libproot_loader.so` 与 `x86_64/libproot_exec.so`；`RootfsPatcher.ensureTempDirs` 把 `/tmp` 与 `/var/tmp` 从 `setReadable/setWritable/setExecutable` 改为 `Files.setAttribute(dir.toPath(), "unix:mode", 0b001_111_111_111)`，对宿主机无法解析的软链接用 `runCatching` 跳过；`ExampleUnitTest` 补粘滞位与悬空软链接两条测试。
 - 理由：新 proot 修复 `/proc/self/uid_map` 读取为空、共享存储建硬链接失败丢失原文件与信号退出码误报，并支持跨实例 socket 身份；`/tmp` 重建后是 0777，缺少粘滞位会被 Claude Code 等工具拒绝建 socket，每次开终端或执行命令前由 `RootfsPatcher` 重设，已有工作区无需重装。
 - 合并注意：上游 `7336c1857` 对 `WorkspaceReminderTransformer` 的共享存储提示语改动不移植，本地没有共享存储挂载段；`RootfsPatcher` 保留本地 `RakkiHub` 品牌行。三个二进制以上游提交 blob 直接替换，x86_64 的 loader 无变化；新 proot 的跨实例修复与硬链接行为需真机运行验证，单元测试只覆盖 `/tmp` 权限。
-- 测试：`:workspace:testDebugUnitTest` 58 条、26 条失败，是在原有 25 条 Windows 固定失败上新增的粘滞位测试因 `unix:mode` 不可用失败，悬空软链接测试通过；Linux CI 与真机尚未复跑。
+- 测试：本项新增后 `:workspace:testDebugUnitTest` 58 条、26 条失败（原有 25 条 Windows 固定失败加粘滞位测试因 `unix:mode` 不可用失败，悬空软链接测试通过）；C193 再补两条后当前为 60 条、27 条失败，见 `build.md`。Linux CI 与真机尚未复跑。
 
 <a id="c193"></a>
 
@@ -235,9 +235,9 @@
 - 来源：上游 `7a8a55164`（#2471）。
 - 落点：
   - `platform/workspace`：`WorkspaceBackend` 新增 `createDirectory`，`WorkspaceFileSystem.createDirectory` 经 `resolvePath` 校验后拒绝已存在路径并抛 `WorkspacePathExistsException`；`WorkspaceManager` 暴露 `createDirectory` 并定义该异常；`LocalWorkspaceBackend` 与 `SshWorkspaceBackend` 都实现，SSH 侧用原始路径 `sftp.mkdir` 并先 `statOrNull` 判重。`WorkspaceRepository` 增加对应入口。
-  - `WorkspaceDetailVM`：新增 `createDirectory`、`dismissImportResult`、`importFiles` 与 `ContentResolver.queryDisplayName`；选文件时固定目标存储区和目录，逐文件在 IO 块内查询显示名、打开流并用 `use` 导入，单文件失败汇总进 `WorkspaceTransferResult`，最后刷新列表。错误状态从 `String?` 换成结构化 `WorkspaceError`（`messageRes` + `detail`），批量导出和导入结果换成 `WorkspaceTransferResult`，所有硬编码错误文案改为资源引用；`toWorkspaceError` 把 `WorkspacePathExistsException` 映射为同名提示。保留 C176 的按目录滚动位置 map 与全部 `loading` 同步逻辑。
+  - `WorkspaceDetailVM`：新增 `createDirectory`、`dismissImportResult`、`importFiles` 与 `ContentResolver.queryDisplayName`；选文件时固定目标存储区和目录，逐文件在 IO 块内查询显示名、打开流并用 `use` 导入，单文件失败汇总进 `WorkspaceTransferResult`，最后刷新列表。错误状态从 `String?` 换成结构化 `WorkspaceError`（`messageRes` + `detail`），批量导出和导入结果换成 `WorkspaceTransferResult`，文件浏览、导入导出与安装错误路径的硬编码文案改为资源引用（终端命令的 `命令执行失败` 兜底仍是原字符串）；`toWorkspaceError` 把 `WorkspacePathExistsException` 映射为同名提示。保留 C176 的按目录滚动位置 map 与全部 `loading` 同步逻辑。
   - `WorkspaceDetailPage`：文件选择器改为 `OpenMultipleDocuments` 并调用 `vm.importFiles`；路径栏右侧新增新建文件夹按钮与 `CreateFolderDialog`（拒绝 `.`、`..`、`/`、`\` 与空名）；新增导入/导出进度卡、结果弹窗与页面顶部错误卡；多选工具栏、选择提示与长按标签改用资源。删除旧的 `rememberCoroutineScope` 包装，IO 统一归 VM 的 `importFiles`。保留 C176 列表滚动恢复、`BackHandler` 和 C185 的路径/大小两列布局。
   - 四份 locale 新增 17 条 `workspace_detail_*` 文案，并补上游更早提交已有而本地缺失的 `chat_page_deselect_all`。`LocalWorkspaceBackendTest` 与 `SshWorkspaceBackendTest` 各补新建目录用例，重名断言具体异常类型。
 - 理由：用户需要在文件页直接建目录、多选导入并知道进度与失败原因，不能只依赖系统文件管理器或逐文件导入；写死的中文提示也导致非中文界面混入中文。
 - 合并注意：本地没有上游的共享存储挂载/`extraMounts`，`WorkspaceFileSystem` 与 `WorkspaceManager` 只加所需接口，不恢复 `WorkspaceMountUnavailableException` 等旧结构。`WorkspaceError.detail` 优先于本地化 fallback，SSH/系统异常仍可能显示英文 detail；重名提示依赖后端抛 `WorkspacePathExistsException`，不能改成普通 `IllegalArgumentException`。导入目标以选文件那一刻的存储区与目录为准，导入期间切换目录不会改变目标，导入结束的 `refresh()` 刷新的是当前所在目录；导入时仅禁用顶栏导入按钮，新建文件夹与导出仍可操作。重建 `CreateFolderDialog` 以外的列表滚动由 C176 处理，进度卡改变头部高度后首次恢复仍依赖 `requestScrollToItem`。无 Room、`Settings`、DataStore 或备份变化。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、JVM 单测、`spotlessCheck`、markdownlint 通过；`:workspace:testDebugUnitTest` 的新增本地用例通过，Windows 固定失败与新增 SSH 环境失败记录见 `build.md`。设备上的新建文件夹、多选导入、进度/失败结果与 C176/C185 回归尚未做。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 907、`:ai:testDebugUnitTest` 460、`spotlessCheck`、markdownlint 通过；`:workspace:testDebugUnitTest` 60 条中 27 条 Windows 环境失败（含新增 SSH `createDirectory` 用例），`LocalWorkspaceBackendTest` 6/6 通过，记录见 `build.md`。设备上的新建文件夹、多选导入、进度/失败结果与 C176/C185 回归尚未做。

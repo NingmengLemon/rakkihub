@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192。
 
 <a id="c35"></a>
 
@@ -757,8 +757,8 @@
 
 - 来源：上游 `836d04014`（#2426）。
 - 落点：`AssistantPromptPage` 的系统提示词输入从 `rememberTextFieldState` 改为 `remember { TextFieldState(initialText = assistant.systemPrompt) }`；`ConversationSystemPromptCard` 的 `editText` 从 `rememberSaveable(customSystemPrompt)` 改为 `remember(customSystemPrompt)`。两处同步补注释说明原因。
-- 理由：`rememberTextFieldState` 与 `rememberSaveable` 会把整段提示词及撤销历史写进 saved state，提示词很大时切后台触发 `TransactionTooLargeException`；文本已通过 `onUpdate` 实时持久化，无需再进 saved state。
-- 合并注意：系统提示词页面仍保留本地 C178 等定制，只更换状态载体；会话临时系统提示词同样由回调实时写回会话，但屏幕旋转或进程重建后编辑中的临时文本与光标不保留，这是上游既定取舍。导入、清空、变量标签和预览逻辑不变，没有存储字段变化。
+- 理由：`rememberTextFieldState` 与 `rememberSaveable` 会把整段提示词及撤销历史写进 saved state，提示词很大时切后台触发 `TransactionTooLargeException`；助手提示词已通过 `onUpdate` 实时持久化，会话临时提示词也只需要在保存/清空时通过 `onSystemPromptChange` 写回，不应让编辑文本进入 saved state。
+- 合并注意：系统提示词页面仍保留本地 C178 等定制，只更换状态载体；助手提示词由 `onUpdate` 实时持久化，会话临时提示词只在点保存或清空时写回，未保存的编辑草稿不落盘；屏幕旋转或进程重建后两处编辑中的文本与光标都不保留，这是上游既定取舍。导入、清空、变量标签和预览逻辑不变，没有存储字段变化。
 - 测试：compile、spotless、markdownlint 通过；没有 Compose UI 自动化，未做真机切后台验证。
 
 <a id="c188"></a>
@@ -776,7 +776,7 @@
 ## C189 翻译目标语言改用英文语言名
 
 - 来源：上游 `92a2ca626`（#2423）。
-- 落点：`TranslationHandler` 非 `qwen-mt` 分支把 `target_lang` 占位符的值从 `targetLanguage.toString()` 改成 `targetLanguage.getDisplayName(Locale.ENGLISH)`，与 `qwen-mt` 分支的写法一致。
+- 落点：`TranslationHandler` 非 `qwen-mt` 分支把 `target_lang` 占位符的值从 `targetLanguage.toString()` 改成 `targetLanguage.getDisplayName(Locale.ENGLISH)`。`qwen-mt` 分支走自定义 `translation_options` 的 `getDisplayLanguage(Locale.ENGLISH)`，两者都取英文语言名，但 API 不同。
 - 理由：语言代码如意大利语 `it` 被模型当作英文代词，译文可能不是目标语言或夹带多余说明；英文语言名如 `Italian` 更明确。
 - 合并注意：只改非 `qwen-mt` 的普通翻译提示词路径，`qwen-mt` 分支仍使用 `getDisplayLanguage(Locale.ENGLISH)`；本地用量记录包装与流式收集不变，不需要改 `Translation.kt` 默认提示词或设置结构。
 - 测试：compile、spotless 通过；没有对应 JVM 单测，未调用真实翻译模型。
@@ -798,5 +798,5 @@
 - 来源：从上游 `3fd69c842`（IM 模式提交）抽取的 `TimeUtil` 单独修复，不移植 IM 模式其余部分。
 - 落点：`LocalDate.toLocalString(includeYear = false)` 从手写国家列表和 `DateTimeFormatterBuilder` 改为 `DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)`，删除 `isMonthFirstLocale` 与不再使用的 import；带年份分支保持 `FormatStyle.MEDIUM`。
 - 理由：原来的国家列表只包含 US、PH、CA、CN，列表外的中文环境会拼出「2 12月」这类错误顺序，分隔符与后缀也不符合当地习惯；交给系统按语言骨架生成月日格式。
-- 合并注意：只改不带年份的日期显示，影响的调用点包括会话列表日期分组、消息操作、会话导出、工具结果和搜索工具提示；都是显示层，不改时间戳存储、排序或 Room/Settings。`DateFormat.getBestDateTimePattern` 依赖 Android 运行时，没有纯 JVM 单测。
+- 合并注意：只改不带年份的日期显示，当前唯一走到无年份分支的是 `ChatDrawerVM.getDateLabel` 的会话列表日期分组（当年日期）；带年份的搜索提示与工具结果、以及走 `LocalDateTime.toLocalString()` 的消息操作和会话导出不经过该分支。都是显示层，不改时间戳存储、排序或 Room/Settings。`DateFormat.getBestDateTimePattern` 依赖 Android 运行时，没有纯 JVM 单测。
 - 测试：compile、spotless、markdownlint 通过；设备上的多语言月日格式未逐项验证。

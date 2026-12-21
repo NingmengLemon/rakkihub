@@ -22,7 +22,7 @@
   2. 系统提示词：助手提示词（或会话固定提示词）、记忆、各工具的系统提示词，合成一条 `SYSTEM` 消息。
   3. 输入转换器依次执行：`TimeReminderTransformer`、`PlaceholderTransformer`、`DocumentAsPromptTransformer`、`OcrTransformer`、`TemplateTransformer`、`WorkspaceReminderTransformer`。
 - 已有两类请求期合成内容：
-  - `TimeReminderTransformer` 在助手显式开启 `enableTimeReminder`（默认关）时，按用户消息间距在用户消息前插入合成 `USER` 消息，如 `<time_reminder>...</time_reminder>`。它只依赖每个消息自己的 `createdAt`，同一份历史重复装配的结果一致。
+  - `TimeReminderTransformer` 在助手显式开启 `enableTimeReminder`（默认关）时，按用户消息间距在用户消息前插入合成 `USER` 消息，如 `<time_reminder>...</time_reminder>`。它按消息自己的 `createdAt` 计算间距，首条用户消息总会注入；展示用的时区、星期语言取当前系统设置，因此同一份历史换时区或语言时结果会改变，不是与环境完全无关的确定性派生。
   - `WorkspaceReminderTransformer` 把工作区环境与 `AGENTS.md` 说明追加到第一条 `SYSTEM` 消息；远程工作区环境读取有缓存，读不到时降级为一段不可达说明。
 - `TemplateTransformer.skipsInputTemplate` 只跳过合成消息和空截断标记；`PlaceholderTransformer` 不跳过合成消息；`WorkspaceReminderTransformer` 在管线最后追加系统提示。
 - 协议层会按需合并相邻同角色消息：OpenAI Chat/Responses、Claude、Google 与 Google Interactions 有各自的合并函数，ChatGPT 账号的 Codex 端点显式关闭相邻 user 合并。

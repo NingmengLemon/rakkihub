@@ -12,7 +12,7 @@
 - C191：proot 二进制升到 5.1.107.105；`/tmp` 与 `/var/tmp` 设 `1777` 并忽略悬空软链；workspace 单测新增两条，LocalWorkspaceBackendTest 6/6 通过。
 - C192：月日格式改用 `DateFormat.getBestDateTimePattern(locale, "MMMd")`，删除手写国家列表。
 - C193：工作区文件页新增新建文件夹与多选导入，后端 `createDirectory`、VM 批量导入与结构化错误、页面进度与结果弹窗、四份 locale 17 条文案与缺失的 `chat_page_deselect_all`；保留 C176 滚动恢复与 C185 布局。
-- 测试：app 904、ai 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:assembleGithubDebug`、`:workspace:testDebugUnitTest` 的 `LocalWorkspaceBackendTest` 6/6、`i18n list --missing` 0、spotless、markdownlint 通过；workspace 在 Windows 上 60 条中 27 条环境失败，见 [build.md](../build.md)。没有连接设备，C186 的 `MessageIndexCorruptionTest`、C187/C188/C193 的设备交互均未执行。
+- 测试：app 907、ai 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:assembleGithubDebug`、`:workspace:testDebugUnitTest` 的 `LocalWorkspaceBackendTest` 6/6、`i18n list --missing` 0、spotless、markdownlint 通过；workspace 在 Windows 上 60 条中 27 条环境失败，见 [build.md](../build.md)。没有连接设备，C186 的设备版 `MessageIndexCorruptionTest`、C187/C188/C193 的设备交互均未执行。
 - 文档：上下文注入设计稿的 DSH 参考更新到 `dsh-v0.3.0-rc.3`（`181d6850adc0aee018af2e4d66def7f42f23e3be`）；本轮 `docs/custom/upstream/2026-12-21.md` 作业单已删除。
 
 ## 2026-12-12 工作区文件元数据不被长路径挤掉（C185）
