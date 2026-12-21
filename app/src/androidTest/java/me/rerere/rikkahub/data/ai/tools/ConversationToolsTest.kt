@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.fts.MessageFtsManager
@@ -50,6 +51,7 @@ class ConversationToolsTest {
             favoriteDAO = database.favoriteDao(),
             database = database,
             messageFtsManager = fts,
+            appScope = AppScope(),
             attachmentFilesDirUri = context.filesDir.toUri().toString().trimEnd('/'),
         )
     }

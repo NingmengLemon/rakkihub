@@ -285,3 +285,13 @@
 - 理由：SQLite 把 UTF-16 转 UTF-8 时不校验代理对，落单代理字符会和下一个字符拼成补充平面字符，可能吞掉 JSON 的引号或反斜杠，存进去的节点无法解析，打开会话必崩。
 - 合并注意：本分支的 `ConversationRepository` 用 `AttachmentUrlStorage.toStoredJson`/`toMemoryJson` 包装附件地址，不能直接套上游 helper；`decodeNodeMessages` 先对原始 `entity.messages` 做 `splitSqliteMergedSurrogates()`，再走 `toMemoryJson`，写入侧在 `toStoredJson` 之前替换。instrumented test 的构造参数已改成 `messageFtsManager` + `attachmentFilesDirUri`，不是上游的 `filesManager`。FTS 文本替换是为了避免每次保存都重建索引；数据库 schema 不变。与上游一致，解析失败且无法修复的节点在本次加载中被跳过；后续 `updateConversation` 会先删再重插当前节点列表，因此该坏行会在下一次保存时永久丢失。这条路径只在旧数据已经损坏时触发，C180 不做额外保留，抢救需要在更新前另存数据库。
 - 测试：`SurrogateUtilsTest` 5 条、`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；K60 上执行 `ConversationRepositoryLoneSurrogateTest`，5/5 通过，覆盖坏节点修复/跳过、保存后读回、建议词和 FTS 不重建。
+
+<a id="c186"></a>
+
+## C186 数据库损坏不删库与 FTS 索引重建
+
+- 来源：上游 `a09e4dc54`（#2479）。
+- 落点：`SQLiteConfiguration.openHelperFactory` 包一层 `KeepFilesOnCorruptionFactory`/`KeepFilesOnCorruptionCallback`，`onCorruption` 只记日志并保留库文件。`MessageFtsManager.resetIfOnlyIndexCorrupt()` 先跑 `PRAGMA quick_check`，只有全部问题都在 `message_fts` 上时才删表重建索引，主库损坏返回 false 且不写入。`ConversationRepository` 注入 `AppScope`：保存、更新、删除与四个搜索入口的索引操作统一经 `withIndexRecovery`，捕获 `SQLiteDatabaseCorruptException` 时在 `NonCancellable` 中重置索引，并由后台调度全量重建；主库损坏原样抛出。`rebuildAllIndexes` 增加互斥锁，每个会话的读取与写索引放在同一个事务里，保留本地重建完成标记。`RepositoryModule` 与 instrumented tests 的构造参数同步，新增适配本地 `attachmentFilesDirUri` 的 `MessageIndexCorruptionTest`。
+- 理由：requery 默认的 `onCorruption` 会在任何 SQLITE_CORRUPT（包括仅 FTS5 倒排索引与内容不一致的 SQLITE_CORRUPT_VTAB）时删除 `rikka_hub` 与 `-wal`/`-shm`，下次打开就是空库，全部对话丢失；搜索索引是派生数据，坏了只该重建索引。主库本身损坏时保留原文件，让打开失败进入安全模式，用户仍可导出数据。
+- 合并注意：本分支的 `searchMessages`、`searchMessagesOfAssistants`、`searchMessagesForModel`、`searchMessagesOfAssistantsForModel` 都包在 `withIndexRecovery` 内，`filterSearch` 的 C68/C154 过滤和 C180 落单代理字符处理保持不变。`rebuildAllIndexes` 必须同时保留 `markRebuildStarted`/`markRebuildFinished` 才能在重建被杀后由启动自检重来；`withIndexRecovery` 触发的后台重建同样会写这两个标记。`appScope` 是构造参数新增项，两个 instrumented 测试构造点已同步。不新增表或列，不改 schema、`Settings` 或备份格式。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:testGithubDebugUnitTest` 通过；没有连接设备，`MessageIndexCorruptionTest` 的设备执行待连机补跑。

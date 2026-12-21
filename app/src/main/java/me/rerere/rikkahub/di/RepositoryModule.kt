@@ -38,6 +38,7 @@ val repositoryModule = module {
             get(),
             get(),
             get(),
+            get(),
             attachmentFilesDirUri = context.filesDir.toUri().toString().trimEnd('/'),
         )
     }

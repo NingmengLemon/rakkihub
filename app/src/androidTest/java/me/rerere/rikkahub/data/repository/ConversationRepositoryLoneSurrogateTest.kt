@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.db.AppDatabase
 import me.rerere.rikkahub.data.db.AppDatabaseFactory
 import me.rerere.rikkahub.data.db.entity.MessageNodeEntity
@@ -40,6 +41,7 @@ class ConversationRepositoryLoneSurrogateTest {
             favoriteDAO = database.favoriteDao(),
             database = database,
             messageFtsManager = MessageFtsManager(database),
+            appScope = AppScope(),
             attachmentFilesDirUri = context.filesDir.toUri().toString(),
         )
     }

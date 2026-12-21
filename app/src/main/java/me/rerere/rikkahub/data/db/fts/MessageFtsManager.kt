@@ -138,6 +138,36 @@ class MessageFtsManager(private val database: AppDatabase) {
     }
 
     /**
+     * 索引操作抛出 SQLITE_CORRUPT 后调用。FTS5 的倒排索引和内容对不上时也会报这个错（SQLITE_CORRUPT_VTAB），
+     * 此时主库本身是好的，丢掉索引表重建即可。先跑 quick_check：只有它报的问题全都出在 message_fts 上
+     * （FTS5 会在 quick_check 里报 "malformed inverted index for FTS5 table main.message_fts"）才动手删表，返回 true。
+     * 报了别的问题或检查本身出错，说明是真正的库文件损坏，返回 false，不做任何写入，交给调用方抛出。
+     * 删表后索引是空的，调用方需要重新索引全部会话。
+     */
+    suspend fun resetIfOnlyIndexCorrupt(): Boolean = withContext(Dispatchers.IO) {
+        val problems = runCatching {
+            db.query("PRAGMA quick_check").use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+            }
+        }.onFailure {
+            Log.e(TAG, "resetIfOnlyIndexCorrupt: quick_check failed", it)
+        }.getOrNull() ?: return@withContext false
+        val onlyIndexBroken = problems.isNotEmpty() &&
+            problems.all { it == "ok" || it.endsWith("FTS5 table main.message_fts") }
+        if (!onlyIndexBroken) {
+            Log.e(TAG, "resetIfOnlyIndexCorrupt: database itself is corrupt, quick_check = $problems")
+            return@withContext false
+        }
+        database.withTransaction {
+            db.execSQL("DROP TABLE IF EXISTS message_fts")
+            db.execSQL("DROP TABLE IF EXISTS message_fts_rowid")
+            createMessageFtsTables(db)
+        }
+        Log.w(TAG, "resetIfOnlyIndexCorrupt: message index dropped and recreated")
+        true
+    }
+
+    /**
      * 索引里有没有内容。
      *
      * 用来在启动时发现「有会话但索引是空的」：备份恢复会换掉整个库，索引是派生数据、搬不过来；
