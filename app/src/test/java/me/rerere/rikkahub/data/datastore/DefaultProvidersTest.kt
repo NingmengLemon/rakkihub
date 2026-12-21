@@ -27,6 +27,23 @@ class DefaultProvidersTest {
     }
 
     @Test
+    fun `MIMO default provider includes expected balance config`() {
+        val providers = DEFAULT_PROVIDERS
+            .filterIsInstance<ProviderSetting.OpenAI>()
+            .filter { it.name == "MIMO" }
+
+        assertEquals(1, providers.size)
+
+        val provider = providers.single()
+        assertEquals("https://api.xiaomimimo.com/v1", provider.baseUrl)
+        assertFalse(provider.enabled)
+        assertTrue(provider.builtIn)
+        assertTrue(provider.quotaQuery.enabled)
+        assertEquals("{{baseUrl}}/platform/balance", provider.quotaQuery.url)
+        assertEquals("balance_infos[0].total_available", provider.quotaQuery.resultPath)
+    }
+
+    @Test
     fun `sponsor providers are no longer preset`() {
         val preset = DEFAULT_PROVIDERS.map { it.id }.toSet()
 
