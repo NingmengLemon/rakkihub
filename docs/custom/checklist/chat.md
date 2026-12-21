@@ -760,3 +760,13 @@
 - 理由：`rememberTextFieldState` 与 `rememberSaveable` 会把整段提示词及撤销历史写进 saved state，提示词很大时切后台触发 `TransactionTooLargeException`；文本已通过 `onUpdate` 实时持久化，无需再进 saved state。
 - 合并注意：系统提示词页面仍保留本地 C178 等定制，只更换状态载体；会话临时系统提示词同样由回调实时写回会话，但屏幕旋转或进程重建后编辑中的临时文本与光标不保留，这是上游既定取舍。导入、清空、变量标签和预览逻辑不变，没有存储字段变化。
 - 测试：compile、spotless、markdownlint 通过；没有 Compose UI 自动化，未做真机切后台验证。
+
+<a id="c188"></a>
+
+## C188 大段 Custom JS 与 JSON body 编辑修复
+
+- 来源：上游 `1af0dbdb4`（#2436）。
+- 落点：新增 `ui/components/richtext/CodeTextField.kt`，以 `TextFieldState` 与 `OutputTransformation` 实现高亮，文本超过 `MAX_HIGHLIGHTED_LENGTH` 时跳过；删除 `HighlightCodeVisualTransformation`。`PropertyEditor.CustomBodies` 的 JSON 输入与 `SettingSearchDetailPage.CustomJsOptions` 的两个脚本输入改用 `CodeTextField`；JSON 文本改为只在外部 `body.value` 变化且与本地解析结果不同时替换，避免每次输入合法 JSON 都重新格式化并移动光标。
+- 理由：原 `VisualTransformation` 每次输入都在主线程重新高亮并生成大量 span，大段 Custom JS 或 JSON body 会卡死甚至 ANR；`CodeTextField` 改走状态输入与输出变换，超长文本直接显示纯文本。JSON 行按位置复用，上方删除一行时需更新实际值，但用户已输入且解析等于目标值时不重排。
+- 合并注意：本地 C184 的 Kimi 搜索配置位于 `SettingSearchDetailPage` 其它区块，本次只替换 Custom JS 两处输入；`PropertyEditor` 的请求头与正文表单保持本地行为。不新增依赖，沿用当前 bettertext、Compose 与 Material3 版本。与 C187 同理，`CodeTextField` 使用 `remember { TextFieldState(...) }`，旋转或进程重建后光标与撤销历史不保留；外部 value 替换使用 `setTextAndPlaceCursorAtEnd` 将光标移到末尾。没有存储字段或 schema 变化。
+- 测试：`:app:compileGithubDebugKotlin`、spotless、markdownlint 通过；没有 Compose UI 自动化，超长脚本、JSON 重排与切后台恢复待设备验证。
