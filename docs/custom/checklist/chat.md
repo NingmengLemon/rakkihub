@@ -780,3 +780,13 @@
 - 理由：语言代码如意大利语 `it` 被模型当作英文代词，译文可能不是目标语言或夹带多余说明；英文语言名如 `Italian` 更明确。
 - 合并注意：只改非 `qwen-mt` 的普通翻译提示词路径，`qwen-mt` 分支仍使用 `getDisplayLanguage(Locale.ENGLISH)`；本地用量记录包装与流式收集不变，不需要改 `Translation.kt` 默认提示词或设置结构。
 - 测试：compile、spotless 通过；没有对应 JVM 单测，未调用真实翻译模型。
+
+<a id="c190"></a>
+
+## C190 Codex 客户端版本升到 0.177.4
+
+- 来源：上游 `526cc33d9`（#2452），覆盖了 `360b8ea7e` 的 0.174.0 升级。
+- 落点：`ChatGPTProvider` 的 `CODEX_CLIENT_VERSION` 从本地 0.163.0 直接升到 0.177.4，模型列表请求的 `client_version` 查询参数随之上送。
+- 理由：Codex 后端按客户端版本过滤模型列表，版本过旧会拿不到新上线的模型。
+- 合并注意：保留本地 C160 在 `CODEX_CAPABILITIES` 上的 `mergeAdjacentUserMessages = false`；只改版本常量，不改登录、用量查询或请求体格式。历史会话与设置没有变化。
+- 测试：`:app:compileGithubDebugKotlin` 通过；没有真实 ChatGPT 账号的模型列表请求样本。
