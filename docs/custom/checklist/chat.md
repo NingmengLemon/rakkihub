@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195。
 
 <a id="c35"></a>
 
@@ -800,3 +800,23 @@
 - 理由：原来的国家列表只包含 US、PH、CA、CN，列表外的中文环境会拼出「2 12月」这类错误顺序，分隔符与后缀也不符合当地习惯；交给系统按语言骨架生成月日格式。
 - 合并注意：只改不带年份的日期显示，当前唯一走到无年份分支的是 `ChatDrawerVM.getDateLabel` 的会话列表日期分组（当年日期）；带年份的搜索提示与工具结果、以及走 `LocalDateTime.toLocalString()` 的消息操作和会话导出不经过该分支。都是显示层，不改时间戳存储、排序或 Room/Settings。`DateFormat.getBestDateTimePattern` 依赖 Android 运行时，没有纯 JVM 单测。
 - 测试：compile、spotless、markdownlint 通过；设备上的多语言月日格式未逐项验证。
+
+<a id="c194"></a>
+
+## C194 MIMO 默认余额查询
+
+- 来源：上游 `82855e960`（Closes #2430）。
+- 落点：`DefaultProviders` 的 MIMO `ProviderSetting.OpenAI` 增加 `quotaQuery`：`url = "{{baseUrl}}/platform/balance"`、`resultPath = "balance_infos[0].total_available"`、`enabled = true`。`DefaultProvidersTest` 新增一条断言。
+- 理由：内置 MIMO 提供商可默认展示余额查询入口，不必手工填写接口路径；`QuotaQuery` 沿现有余额查询 runner。
+- 合并注意：只补默认预设，不影响已保存提供商；MIMO 仍 `enabled = false`、`builtIn = true`。其他已删/预置提供商维持 C3/C159 现状，不新增依赖或存储字段。
+- 测试：`:app:testGithubDebugUnitTest` 908（含新增用例）、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未连真实 MIMO API。
+
+<a id="c195"></a>
+
+## C195 TalkBack 英文标签本地化
+
+- 来源：上游 `af8901eef`（#2447）。
+- 落点：`app/build.gradle.kts` 的 `localeFilters` 补入 `zh-rCN`，让依赖库的 `values-zh-rCN`（Material3/Compose 等）进入安装包；将 WebView 顶栏、聊天页顶栏、消息分支、会话列表、模型列表、Markdown 表格操作、Mermaid 预览、Emoji 搜索、设置提供商页/详情页与用户头像等硬编码 `contentDescription` 改为字符串资源，纯装饰图标改为 `null`。四份 app locale 新增 12 条文案，`core/ui` 的 `Select` 与四份 `core/ui` locale 新增 `select_toggle_options`。
+- 理由：简体中文系统上依赖库资源因 `localeFilters` 被过滤而回退英文，读屏会读出 Close sheet、Drag handle、Not selected 等；写死的英文标签也不随语言变化。
+- 合并注意：上游同时改了本地已删除的 `CompressContextDialog`、`ImgGenPage` 与 `SettingAboutPage` logo 语义，移植时跳过对应代码和无引用文案；`ChatDrawer`/`ChatPage` 等按本地结构逐处替换。`app` 仍只有四份应用 locale，`zh-rCN` 仅用于依赖库；没有存储或行为变化。
+- 测试：`i18n list --missing` 的 app 0/1617、ui 0/31；`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 908、spotless、markdownlint 通过；未连设备做 TalkBack 实际朗读验证。

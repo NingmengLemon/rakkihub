@@ -63,7 +63,7 @@ git log --oneline <上次查看点>..upstream/master
 
 ### 上次查看点
 
-上游 `upstream/master` 已到 `411cda2ca`（2026-12-21，3.4.0 之后的 41 个提交），本地 `ref` 也已快进到同一点；下一次查看从 `411cda2ca` 之后开始。本批 C186-C193 移植了数据库损坏保留与 FTS 重建、大段提示词与 Custom JS 编辑修复、翻译目标语言、Codex 客户端版本、proot 与 `/tmp` 粘滞位、月日格式和工作区文件页新建文件夹与多选导入；评估项与不适用项见 [`history/upstream.md`](history/upstream.md)，`origin/ref` 待下次推送更新。
+上游 `upstream/master` 已到 `411cda2ca`（2026-12-21，3.4.0 之后的 41 个提交），本地 `ref` 也已快进到同一点并同步到 `origin/ref`；下一次查看从 `411cda2ca` 之后开始。本批 C186-C193 移植了数据库损坏保留与 FTS 重建、大段提示词与 Custom JS 编辑修复、翻译目标语言、Codex 客户端版本、proot 与 `/tmp` 粘滞位、月日格式和工作区文件页新建文件夹与多选导入，随后补移植 C194 MIMO 默认余额查询与 C195 TalkBack 英文标签本地化；余下评估项与不适用项见 [`history/upstream.md`](history/upstream.md)。
 
 ## 定制原则
 

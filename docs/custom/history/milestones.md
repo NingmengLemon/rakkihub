@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-21 次级上游项小批（C194-C195）
+
+- C194：内置 MIMO 提供商补默认余额查询 `{{baseUrl}}/platform/balance`，路径 `balance_infos[0].total_available`，`DefaultProvidersTest` 补断言。
+- C195：`localeFilters` 纳入依赖库 `zh-rCN` 资源；四份 app locale 补 12 条 TalkBack 文案，`core/ui` 补 `select_toggle_options`，替换 WebView、聊天页、消息分支、会话列表、模型列表、Markdown、Mermaid、Emoji、提供商设置与头像的硬编码英文标签；跳过已删的压缩对话框、生图页与 About logo 语义。
+- 测试：app 908（含 MIMO 新增用例）、`i18n list --missing` app 0/1617 与 ui 0/31、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未做设备 TalkBack 朗读与真实 MIMO API 验证。
+
 ## 2026-12-21 上游优先移植批次（C186-C193）
 
 - C186：数据库损坏时保留库文件，仅 FTS 索引损坏时 `quick_check` 后重建索引；索引写/删/搜索统一带恢复，后台重建互斥并按会话事务写入，保留本地重建标记与 C68/C154/C180 过滤。

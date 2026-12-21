@@ -1,6 +1,6 @@
 # 文案与 locale
 
-共 4 份资源目录：`values`（英）、`values-zh`（简中）、`values-zh-rTW`（繁中）、`values-ja`（日）。`app/build.gradle.kts` 的 `localeFilters` 与之一致（`en`、`ja`、`zh`、`zh-rTW`），加语言时两处一起改；`tools/i18n/config.yml` 的 `languages` 也要同步。这个范围是 C45 砍定的，之前条目里写的份数按当时的仓库为准。
+共 4 份应用资源目录：`values`（英）、`values-zh`（简中）、`values-zh-rTW`（繁中）、`values-ja`（日）。`app/build.gradle.kts` 的 `localeFilters` 除这四份外还保留依赖库的 `zh-rCN` 资源（C195，供简体中文系统上的 Material3/Compose TalkBack 标签），app 自身没有 `values-zh-rCN`；加语言时仍需同时改目录、`localeFilters` 与 `tools/i18n/config.yml` 的 `languages`。这个范围是 C45 砍定的，之前条目里写的份数按当时的仓库为准。
 
 没有目录的语言回退到英文（德、俄、韩、阿等）；繁中设备命中 `values-zh-rTW`。
 
@@ -36,6 +36,6 @@ rg -n 'RikkaHub' app/src/main/res integrations/oauth/src/main/res -g '**/values*
 
 本文件只列未结清项；已结清的批次见 [`history/milestones.md`](history/milestones.md)。
 
-- 仍硬编码的界面文案集中在上游文件：WebView 与日志页的 `contentDescription`、模型列表的 Clear、聊天气泡的 Prev/Next 等。按 C151 的口径属于上游文案，不在本分支文案打磨范围；改到这些页面时再逐条登记。工作区文件管理页的提示、进度、结果与错误文案已在 C193 收进四份 locale；调试页不在范围。
+- 仍有零散上游硬编码英文标签，例如 `HighlightCodeBlock` 的 `Code`、`ConversationExport` 的 `Logo`/`Image`；按 C151 的口径属于上游文案，不在本分支常规打磨范围。C195 已把 WebView、聊天页顶栏、消息分支、会话列表、模型列表、设置提供商页和 `core/ui` 下拉等 TalkBack 英文标签收进四份 locale；调试页不在范围。
 - 工具卡片这类中文标签冒号仍是半角 `:` 加空格（「读取: %s」），没有随变量说明一起统一；改到这些页面时再逐条处理。
 - `McpOAuthCoordinator` 的异常信息是中文技术诊断（例如「授权服务器缺少 token_endpoint」），会显示在 MCP 错误卡片里；本地化要把 `Context` 传进协调器，尚未处理。
