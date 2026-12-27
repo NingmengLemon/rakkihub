@@ -802,6 +802,7 @@
   <string name="setting_page_agent_shell_max_desc">The maximum time the model can request for a workspace command. The shell tool timeout is never shorter than this value.</string>
   <string name="setting_page_agent_seconds">%1$d s</string>
   <string name="chat_retry_attempts_title">Retry attempts</string>
+  <string name="chat_retry_attempts_hide">Hide retry attempts</string>
   <string name="chat_retry_attempt_row">Attempt %1$d of %2$d</string>
   <string name="chat_retry_attempt_waited">Waited %1$ds</string>
   <string name="chat_retry_attempt_countdown">Retrying in %1$ds</string>

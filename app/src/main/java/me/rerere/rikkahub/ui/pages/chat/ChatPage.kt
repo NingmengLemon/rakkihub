@@ -114,6 +114,7 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
     val errors by vm.errors.collectAsStateWithLifecycle()
     val saveWarning by vm.saveWarning.collectAsStateWithLifecycle()
     val retryAttempts by vm.retryAttempts.collectAsStateWithLifecycle()
+    val retryAttemptsCardDismissed by vm.retryAttemptsCardDismissed.collectAsStateWithLifecycle()
     val retrying by vm.retrying.collectAsStateWithLifecycle()
 
     // 新会话发出第一条消息前，跟随抽屉当前选中的文件夹（#2133）
@@ -205,10 +206,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     errors = errors,
                     retryAttempts = retryAttempts,
                     retryInProgress = retrying,
+                    retryAttemptsCardDismissed = retryAttemptsCardDismissed,
                     saveWarning = saveWarning,
                     onDismissError = { vm.dismissError(it) },
                     onClearAllErrors = { vm.clearErrors() },
                     onDismissSaveWarning = { vm.dismissSaveWarning() },
+                    onDismissRetryAttemptsCard = { vm.dismissRetryAttemptsCard() },
                 )
             }
         }
@@ -242,10 +245,12 @@ fun ChatPage(id: Uuid, text: String?, files: List<Uri>, nodeId: Uuid? = null) {
                     errors = errors,
                     retryAttempts = retryAttempts,
                     retryInProgress = retrying,
+                    retryAttemptsCardDismissed = retryAttemptsCardDismissed,
                     saveWarning = saveWarning,
                     onDismissError = { vm.dismissError(it) },
                     onClearAllErrors = { vm.clearErrors() },
                     onDismissSaveWarning = { vm.dismissSaveWarning() },
+                    onDismissRetryAttemptsCard = { vm.dismissRetryAttemptsCard() },
                 )
             }
             BackHandler(drawerState.isOpen) {
@@ -272,10 +277,12 @@ private fun ChatPageContent(
     errors: List<ChatError>,
     retryAttempts: List<RecordedRetryAttempt> = emptyList(),
     retryInProgress: Boolean = false,
+    retryAttemptsCardDismissed: Boolean = false,
     saveWarning: MessageSaveWarning? = null,
     onDismissError: (Uuid) -> Unit,
     onClearAllErrors: () -> Unit,
     onDismissSaveWarning: () -> Unit = {},
+    onDismissRetryAttemptsCard: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
@@ -457,10 +464,12 @@ private fun ChatPageContent(
                 errors = errors,
                 retryAttempts = retryAttempts,
                 retryInProgress = retryInProgress,
+                retryAttemptsCardDismissed = retryAttemptsCardDismissed,
                 saveWarning = saveWarning,
                 onDismissError = onDismissError,
                 onClearAllErrors = onClearAllErrors,
                 onDismissSaveWarning = onDismissSaveWarning,
+                onDismissRetryAttemptsCard = onDismissRetryAttemptsCard,
                 onRegenerate = {
                     vm.regenerateAtMessage(it)
                 },

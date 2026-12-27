@@ -1186,6 +1186,7 @@
   <string name="setting_files_page_clean_range_keep">仍在使用的檔案會保留</string>
   <string name="setting_files_page_clean_range_description">選擇要永久刪除的檔案。此操作無法復原</string>
   <string name="chat_retry_attempts_title">重試記錄</string>
+  <string name="chat_retry_attempts_hide">關閉重試記錄</string>
   <string name="chat_retry_attempt_row">第 %1$d 次嘗試，共 %2$d 次</string>
   <string name="chat_retry_attempt_waited">等待 %1$d 秒</string>
   <string name="chat_retry_attempt_countdown">%1$d 秒後重試</string>

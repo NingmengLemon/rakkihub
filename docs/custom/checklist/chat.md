@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196。
 
 <a id="c35"></a>
 
@@ -258,7 +258,7 @@
 
 - 现状：历史 step 的 attempt 摘要已持久化（2026-11-16）。`MessageStep.attempts` 保存 attempt、maxRetries、code、message、delayMs、durationMs、recordedAt，最多 20 条；AgentLoop 在每次重试和 step 收尾时写入，ChatService 随消息落库。实时倒计时继续用 `session.retryAttempts`，重启后从最后一个 assistant 的 steps 重建历史卡片。
 - 理由：用户需要看到自动重试正在进行、失败原因和剩余等待时间；默认关闭时没有事件，卡片自然不出现。
-- 合并注意：`ConversationSession.retryAttempts` 仍只服务本轮倒计时，随新一轮/`replace` 清空；`MessageStep.attempts` 只存摘要，不存流内容，旧 JSON 默认空列表。历史卡片从最后一个 assistant 的 steps 读取，实时卡片存在时不叠加历史，避免同一次重试显示两遍；用户在重试等待中停止时 step 收尾为 CANCELLED，等待中的 attempt 不落盘，设计只要求 FAILED step 保留摘要。
+- 合并注意：`ConversationSession.retryAttempts` 仍只服务本轮倒计时，随新一轮/`replace` 清空；`MessageStep.attempts` 只存摘要，不存流内容，旧 JSON 默认空列表。历史卡片从最后一个 assistant 的 steps 读取，实时卡片存在时不叠加历史，避免同一次重试显示两遍；用户在重试等待中停止时 step 收尾为 CANCELLED，等待中的 attempt 不落盘，设计只要求 FAILED step 保留摘要。关闭入口与隐藏状态由 C196 补充。
 - 测试：`RetryAttemptsTest` 覆盖实时记录与清空；`AgentLoopTest` 断言流式重试后 step 的 attempts 摘要；`UIMessageSerializationTest` 覆盖 attempts 的 JSON 往返与旧消息空列表。
 - 设备验证：2026-11-16 开发机 429 重试成功后，数据库 `message_node.messages[0].steps[-1].attempts` 含 `attempt=1`、`code=RATE_LIMIT`、`delayMs=2000`；force-stop 重启并重新打开会话后，历史卡片仍显示 `Attempt 1/3`、`rate limited`、`Waited 2s`。
 
@@ -820,3 +820,13 @@
 - 理由：简体中文系统上依赖库资源因 `localeFilters` 被过滤而回退英文，读屏会读出 Close sheet、Drag handle、Not selected 等；写死的英文标签也不随语言变化。
 - 合并注意：上游同时改了本地已删除的 `CompressContextDialog`、`ImgGenPage` 与 `SettingAboutPage` logo 语义，移植时跳过对应代码和无引用文案；`ChatDrawer`/`ChatPage` 等按本地结构逐处替换。`app` 仍只有四份应用 locale，`zh-rCN` 仅用于依赖库；没有存储或行为变化。
 - 测试：`i18n list --missing` 的 app 0/1618、ui 0/31；`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 908、spotless、markdownlint 通过；未连设备做 TalkBack 实际朗读验证。
+
+<a id="c196"></a>
+
+## C196 重试记录可关闭
+
+- 来源：用户反馈；自动重试若干次后即使 agent loop 最终成功，C76 的重试记录卡片仍会保留到下一次发送消息，期间没有关闭入口。
+- 落点：`ConversationSessionManager` 按会话保存进程内 `MutableStateFlow<Boolean>`，`dismissRetryAttemptsCard()` 只置隐藏标记，不清 `MessageStep.attempts`。`ConversationSession` 在 `recordRetryAttempt` 与 `replace` 时经回调复位，`clearRetryAttempts` 不复位，避免新一轮开始时上一轮已关闭的持久化历史又闪回来。经 `ChatService`、`ChatVM` 和 `ChatPage` 传到 `ChatList`，展示条件增加 `!retryAttemptsCardDismissed`。`RetryAttemptsCard` 标题行移到滚动列表外并新增默认触控尺寸的关闭按钮，四份 locale 新增 `chat_retry_attempts_hide`。
+- 理由：C76 的持久化逐步历史仍有查看价值，不应因成功而自动删除；但用户需要在不发送下一条消息时手动收起。新重试记录触发、会话替换或进程重启后重新允许显示。
+- 合并注意：隐藏状态存在管理器进程内存，不随会话空闲回收丢失，也不写入 `MessageStep.attempts` 或设置；进程重建后仍可按 C76 恢复历史卡片。关闭只隐藏卡片，不取消重试，也不改 `retrying`/`processingStatus`；重试仍在进行时关闭，下一次自动重试事件会重新显示卡片。C76 数据格式不变。
+- 测试：`RetryAttemptsTest` 新增关闭状态跨会话空闲回收保持且新重试复位、新一轮保留且会话替换复位共 2 条；`:app:testGithubDebugUnitTest` 910、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint、`i18n list --missing` app 0/1619 通过；无设备 UI 点击未验。

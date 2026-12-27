@@ -71,6 +71,7 @@ class ConversationSession(
     private val onIdle: (Uuid) -> Unit,
     private val onGenerationFinished: (Uuid, Throwable?) -> Unit = { _, _ -> },
     private val messageQueueStore: MessageQueueStore? = null,
+    private val onRetryAttemptsCardReset: () -> Unit = {},
 ) {
     // 会话状态
     private val _state = MutableStateFlow(initial)
@@ -442,6 +443,7 @@ class ConversationSession(
         processingStatus.value = null
         retryAttempts.value = emptyList()
         retrying.value = false
+        onRetryAttemptsCardReset()
         replyMessageId.value = null
         pendingApprovalTurn = null
         generationStartedAt.value = null
@@ -495,6 +497,7 @@ class ConversationSession(
 
     fun recordRetryAttempt(attempt: RetryAttempt) {
         retrying.value = true
+        onRetryAttemptsCardReset()
         retryAttempts.update { (it + RecordedRetryAttempt(attempt)).takeLast(MAX_RECORDED_ATTEMPTS) }
     }
 

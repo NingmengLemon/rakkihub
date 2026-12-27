@@ -406,6 +406,13 @@ class ChatService(
     fun getRetryAttemptsFlow(conversationId: Uuid): StateFlow<List<RecordedRetryAttempt>> =
         sessionManager.getRetryAttemptsFlow(conversationId)
 
+    fun getRetryAttemptsCardDismissedFlow(conversationId: Uuid): StateFlow<Boolean> =
+        sessionManager.getRetryAttemptsCardDismissedFlow(conversationId)
+
+    fun dismissRetryAttemptsCard(conversationId: Uuid) {
+        sessionManager.dismissRetryAttemptsCard(conversationId)
+    }
+
     fun getRetryingFlow(conversationId: Uuid): StateFlow<Boolean> =
         sessionManager.getRetryingFlow(conversationId)
 

@@ -143,10 +143,12 @@ fun ChatList(
     errors: List<ChatError> = emptyList(),
     retryAttempts: List<RecordedRetryAttempt> = emptyList(),
     retryInProgress: Boolean = false,
+    retryAttemptsCardDismissed: Boolean = false,
     saveWarning: MessageSaveWarning? = null,
     onDismissError: (Uuid) -> Unit = {},
     onClearAllErrors: () -> Unit = {},
     onDismissSaveWarning: () -> Unit = {},
+    onDismissRetryAttemptsCard: () -> Unit = {},
     onRegenerate: (UIMessage) -> Unit = {},
     onRetryStep: (UIMessage) -> Unit = {},
     onEdit: (UIMessage) -> Unit = {},
@@ -192,10 +194,12 @@ fun ChatList(
                 errors = errors,
                 retryAttempts = retryAttempts,
                 retryInProgress = retryInProgress,
+                retryAttemptsCardDismissed = retryAttemptsCardDismissed,
                 saveWarning = saveWarning,
                 onDismissError = onDismissError,
                 onClearAllErrors = onClearAllErrors,
                 onDismissSaveWarning = onDismissSaveWarning,
+                onDismissRetryAttemptsCard = onDismissRetryAttemptsCard,
                 onRegenerate = onRegenerate,
                 onRetryStep = onRetryStep,
                 onEdit = onEdit,
@@ -248,10 +252,12 @@ private fun ChatListNormal(
     errors: List<ChatError>,
     retryAttempts: List<RecordedRetryAttempt> = emptyList(),
     retryInProgress: Boolean = false,
+    retryAttemptsCardDismissed: Boolean = false,
     saveWarning: MessageSaveWarning? = null,
     onDismissError: (Uuid) -> Unit,
     onClearAllErrors: () -> Unit,
     onDismissSaveWarning: () -> Unit,
+    onDismissRetryAttemptsCard: () -> Unit = {},
     onRegenerate: (UIMessage) -> Unit,
     onRetryStep: (UIMessage) -> Unit,
     onEdit: (UIMessage) -> Unit,
@@ -547,11 +553,16 @@ private fun ChatListNormal(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val historicalAttempts = if (retryAttempts.isEmpty()) persistedRetryAttempts else emptyList()
-                if (!selecting && (retryAttempts.isNotEmpty() || historicalAttempts.isNotEmpty())) {
+                if (
+                    !selecting &&
+                    !retryAttemptsCardDismissed &&
+                    (retryAttempts.isNotEmpty() || historicalAttempts.isNotEmpty())
+                ) {
                     RetryAttemptsCard(
                         attempts = retryAttempts,
                         historicalAttempts = historicalAttempts,
                         isRetrying = retryInProgress,
+                        onDismiss = onDismissRetryAttemptsCard,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }

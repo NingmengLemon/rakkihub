@@ -26,6 +26,16 @@ class ConversationSessionManager(
 ) {
     private val lock = Any()
     private val sessions = MutableStateFlow<Map<Uuid, ConversationSession>>(emptyMap())
+    private val retryAttemptsCardDismissed = mutableMapOf<Uuid, MutableStateFlow<Boolean>>()
+
+    private fun retryAttemptsCardDismissedFlow(conversationId: Uuid): MutableStateFlow<Boolean> =
+        synchronized(lock) {
+            retryAttemptsCardDismissed.getOrPut(conversationId) { MutableStateFlow(false) }
+        }
+
+    private fun resetRetryAttemptsCardDismissed(conversationId: Uuid) {
+        retryAttemptsCardDismissedFlow(conversationId).value = false
+    }
 
     fun get(conversationId: Uuid): ConversationSession? = sessions.value[conversationId]
 
@@ -44,6 +54,7 @@ class ConversationSessionManager(
                 if (get(id) === session) onGenerationFinished(session, cause)
             },
             messageQueueStore = messageQueueStore,
+            onRetryAttemptsCardReset = { resetRetryAttemptsCardDismissed(conversationId) },
         )
         // Publish the actual registry, so collectors never observe a version before insertion.
         sessions.value = sessions.value + (conversationId to session)
@@ -88,6 +99,7 @@ class ConversationSessionManager(
 
     fun cleanup() {
         val removed = synchronized(lock) {
+            retryAttemptsCardDismissed.clear()
             snapshot().also { sessions.value = emptyMap() }
         }
         removed.forEach { it.cleanup() }
@@ -101,6 +113,13 @@ class ConversationSessionManager(
 
     fun getRetryAttemptsFlow(conversationId: Uuid): StateFlow<List<RecordedRetryAttempt>> =
         getOrCreate(conversationId).retryAttempts
+
+    fun getRetryAttemptsCardDismissedFlow(conversationId: Uuid): StateFlow<Boolean> =
+        retryAttemptsCardDismissedFlow(conversationId)
+
+    fun dismissRetryAttemptsCard(conversationId: Uuid) {
+        retryAttemptsCardDismissedFlow(conversationId).value = true
+    }
 
     fun getRetryingFlow(conversationId: Uuid): StateFlow<Boolean> =
         getOrCreate(conversationId).retrying

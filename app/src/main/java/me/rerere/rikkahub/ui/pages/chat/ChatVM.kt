@@ -115,6 +115,9 @@ class ChatVM(
     val retryAttempts: StateFlow<List<RecordedRetryAttempt>> =
         chatService.getRetryAttemptsFlow(_conversationId)
 
+    val retryAttemptsCardDismissed: StateFlow<Boolean> =
+        chatService.getRetryAttemptsCardDismissedFlow(_conversationId)
+
     val retrying: StateFlow<Boolean> =
         chatService.getRetryingFlow(_conversationId)
 
@@ -375,6 +378,8 @@ class ChatVM(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun dismissSaveWarning() = chatService.dismissSaveWarning(_conversationId)
+
+    fun dismissRetryAttemptsCard() = chatService.dismissRetryAttemptsCard(_conversationId)
 
     /** 清掉指定会话历史消息里所选协议的思考签名。 */
     fun stripThoughtSignatures(

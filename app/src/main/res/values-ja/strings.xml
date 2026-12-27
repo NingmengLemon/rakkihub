@@ -1186,6 +1186,7 @@
   <string name="setting_files_page_clean_range_keep">使用中のファイルは残します。</string>
   <string name="setting_files_page_clean_range_description">完全に削除するファイルを選択してください。この操作は元に戻せません。</string>
   <string name="chat_retry_attempts_title">再試行の記録</string>
+  <string name="chat_retry_attempts_hide">再試行の記録を閉じる</string>
   <string name="chat_retry_attempt_row">%2$d 回中 %1$d 回目の試行</string>
   <string name="chat_retry_attempt_waited">%1$d 秒待機</string>
   <string name="chat_retry_attempt_countdown">%1$d 秒後に再試行</string>

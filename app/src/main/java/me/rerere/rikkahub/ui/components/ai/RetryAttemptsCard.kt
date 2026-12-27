@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import me.rerere.ai.ui.MessageAttempt
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Cancel01
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.service.RecordedRetryAttempt
 import me.rerere.rikkahub.service.retryRemainingSeconds
@@ -38,6 +43,7 @@ internal fun RetryAttemptsCard(
     attempts: List<RecordedRetryAttempt>,
     historicalAttempts: List<MessageAttempt> = emptyList(),
     isRetrying: Boolean,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -56,22 +62,40 @@ internal fun RetryAttemptsCard(
         Column(
             modifier = Modifier
                 .heightIn(max = 240.dp)
-                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(R.string.chat_retry_attempts_title),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            historicalAttempts.forEach { record ->
-                HistoryRetryAttemptRow(record)
-            }
-            attempts.forEachIndexed { index, record ->
-                RetryAttemptRow(
-                    record = record,
-                    isCurrent = index == attempts.lastIndex && isRetrying,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_retry_attempts_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = HugeIcons.Cancel01,
+                        contentDescription = stringResource(R.string.chat_retry_attempts_hide),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                historicalAttempts.forEach { record ->
+                    HistoryRetryAttemptRow(record)
+                }
+                attempts.forEachIndexed { index, record ->
+                    RetryAttemptRow(
+                        record = record,
+                        isCurrent = index == attempts.lastIndex && isRetrying,
+                    )
+                }
             }
         }
     }

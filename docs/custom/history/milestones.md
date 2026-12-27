@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-28 重试记录可关闭（C196）
+
+- 自动重试后成功完成 agent loop 时，重试记录卡片原先保留到下一轮发送；`RetryAttemptsCard` 新增标题行关闭按钮（不随记录列表滚动），通过管理器进程内按会话的 `retryAttemptsCardDismissed` 隐藏实时与持久化历史。
+- 会话空闲回收后隐藏状态仍保留；新重试与会话替换复位，新一轮清空实时记录时保留，避免已关闭的上一轮持久化历史闪回。只隐藏卡片，不删除 `MessageStep.attempts`、不取消正在进行的重试。
+- 测试：app 910（`RetryAttemptsTest` 新增 2 条）、`i18n list --missing` app 0/1619、compile、assemble、spotless、markdownlint 通过；未做设备按钮点击验证。
+
 ## 2026-12-21 次级上游项小批（C194-C195）
 
 - C194：内置 MIMO 提供商补默认余额查询 `{{baseUrl}}/platform/balance`，路径 `balance_infos[0].total_available`，`DefaultProvidersTest` 补断言。
