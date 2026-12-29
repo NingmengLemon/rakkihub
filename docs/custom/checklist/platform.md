@@ -1,6 +1,6 @@
 # 明细：平台、构建与品牌
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197。
 
 <a id="c7"></a>
 
@@ -83,7 +83,7 @@
 
 - 落点：`app/src/main/res/mipmap-*/` 的 `ic_launcher.png`、`ic_launcher_foreground.png`、`ic_launcher_background.png` 全部换成关于页那张插画（`drawable-nodpi/about_logo.webp`）生成的图；`mipmap-anydpi-v26/ic_launcher.xml` 去掉 `<monochrome>`，删除五个 `ic_launcher_monochrome.png`；`docs/icon.png` 与 README 用的 `docs/readme-icon.png` 同步；可见文案：`SettingAboutPage.kt` 标题改用 `stringResource(R.string.app_name)`，`NsdServiceRegistrar.kt` 的 `DEFAULT_SERVICE_NAME` 改成 `rakkihub`（mDNS 地址变成 `rakkihub.local`）与 NSD 描述，`SettingPreferencesNetworkPage.kt` 的默认 User-Agent，`ContextUtil.kt` 的导出文件名，`McpOAuthCoordinator.kt` 的 OAuth clientName，`oauth` 模块 `OAuthLoopbackCallbackServer.kt` 的回调页标题、品牌与四条提示，`DataSourceModule.kt`、`core/ai/util/Request.kt`、`mediagen` 的 `X-Title`（`X-Title` 与 `HTTP-Referer` 已由 C96 删除），`RootfsPatcher.kt` 的生成标记
 - 理由：应用改名为 RakkiHub，图标换成和关于页一致的插画。插画是满幅人物，monochrome 层用它的 alpha 会变成一块黑色剪影，主题图标反而更差，所以去掉 monochrome 层，本应用不参与系统主题着色
-- 合并注意：图标由 `about_logo.webp` 生成，前景缩放到 108dp 画布的 70% 居中，主体落在圆形遮罩内，但四角和边缘的头发、耳朵尖会被圆形遮罩裁掉一点，满幅人像没有更小的构图可退；legacy 圆角 20.8%，背景取插画主色 `#F4EEEF`；插画底部是裁切的人像，方形图标底部会留一条浅色带。浮动窗口气泡、导出分享图、workspace 文档图标复用 `R.mipmap.ic_launcher` 或 `ic_launcher_foreground`，会跟着变，不需要单独改。通知栏小图标 `ic_stat_rikkahub` 仍是旧的兔子。mDNS 主机名改成 `rakkihub.local`，旧书签需要重填。`search-picker.tsx` 的 `rikkahub: "RikkaHub"`、备份导入导出的官方 RikkaHub 文案都指官方服务，保留；官方 provider 描述已由 C95 删除。`web-ui/public/favicon.ico` 与整个 `docs/img/` 已由 C94 处理，通知栏小图标 `ic_stat_rikkahub` 有意保留
+- 合并注意：图标由 `about_logo.webp` 生成，前景缩放到 108dp 画布的 70% 居中，主体落在圆形遮罩内，但四角和边缘的头发、耳朵尖会被圆形遮罩裁掉一点，满幅人像没有更小的构图可退；legacy 圆角 20.8%，背景取插画主色 `#F4EEEF`；插画底部是裁切的人像，方形图标底部会留一条浅色带。浮动窗口气泡、导出分享图、workspace 文档图标复用 `R.mipmap.ic_launcher` 或 `ic_launcher_foreground`，会跟着变，不需要单独改。通知栏小图标 `ic_stat_rikkahub` 由 C197 水平镜像旧兔子剪影。mDNS 主机名改成 `rakkihub.local`，旧书签需要重填。`search-picker.tsx` 的 `rikkahub: "RikkaHub"`、备份导入导出的官方 RikkaHub 文案都指官方服务，保留；官方 provider 描述已由 C95 删除。`web-ui/public/favicon.ico` 与整个 `docs/img/` 已由 C94 处理，通知栏小图标 `ic_stat_rikkahub` 的后续改动见 C197
 - 测试：`:app:assembleGithubDebug` 通过，设备上安装启动正常；图标用圆形、圆角方形和 96px 预览核对；app JVM 803 条（7 条既有 Windows 失败）、ai 345 条、search 18 条、mediagen 43 条、oauth 9 条全过，改动过的 workspace `ExampleUnitTest` 1 条通过；spotless、markdownlint 通过。没有在真实桌面上截图验证图标，也没有验证主题图标；`web-ui/public/favicon.ico` 与整个 `docs/img/` 已由 C94 处理
 
 <a id="c91"></a>
@@ -119,7 +119,7 @@
 
 - 落点：`web-ui/public/favicon.ico` 用 16/32/48/64/128/256 六帧，全部取 launcher 的 72/108 安全区裁切；`web-ui/public/icon.png`（256）用同一裁切套 20.8% 圆角，另有不透明方图 `web-ui/public/apple-touch-icon.png`（180）；`web-ui/app/root.tsx` 同时声明 favicon.ico、256 PNG 与 apple-touch-icon；`web-ui/app/components/logo.tsx` 从内联的旧兔子线稿 SVG 改成渲染 `/icon.png`（`alt` 用品牌名，宽高属性是 256，显示尺寸由调用方的 `className` 决定），`web-ui/app/routes/conversations.tsx` 的新会话空状态去掉 `[&>svg]:size-16` 包裹与 `text-primary`；删除整个 `docs/img/`（海报 `poster.png` 与五张没有引用的界面截图，共约 4.2 MB）；生成脚本移到 `tools/gen-icons.py`，一次覆盖 launcher 图标、`docs/icon.png`、`docs/readme-icon.png`、`web-ui/public/icon.png`、`web-ui/public/favicon.ico` 与 `web-ui/public/apple-touch-icon.png`（在仓库根目录运行 `uv run --with pillow python -P tools/gen-icons.py`，Pillow 由 uv 临时安装；`build/` 被 gitignore，脚本放那里不可复现）
 - 理由：C90 只换了 launcher 与 README 图标，浏览器标签页、Web UI 新会话空状态、海报三处还是旧兔子；本分支对 `docs/img/` 没有任何引用（根 README 是 fork 说明，见 C39），五张截图连上游 README 都没用，留着只是几 MB 的旧素材
-- 合并注意：favicon 统一用插画，16/32 帧也从同一构图生成，不再为 16px 单独准备兔子头剪影；`web-ui/public/icon.png` 与 favicon 先按 adaptive 72/108 裁切，避免比 launcher 多一圈留白；圆角沿用 legacy PNG 的 20.8%，adaptive 图标的遮罩由 OEM 决定，两者轮廓不完全相同；透明背景没有采用：插画本身带不透明品牌底色，去掉圆角裁切得不到透明底，要抠图，且 16px 下浅色头发与浅色主题对比不足，所以保留 `#F4EEEF` 底色，`apple-touch-icon.png` 不透明、圆角交给 iOS 自己裁；`web-ui/public/` 由 `web` 模块 preBuild 的 `pnpm run build` 拷进 `platform/web/src/main/resources/static`（该目录 gitignored），只改 `web-ui/public` 而不重新构建 APK 不会生效；`docs/icon.png` 保持 512（通用），`docs/readme-icon.png` 也取 512 但按 adaptive 72/108 安全区裁切，README 用它显示 launcher 的真实裁切效果；`web-ui/public/icon.png` 取 256，够 64px 显示的四倍屏；通知栏小图标 `ic_stat_rikkahub` 是有意保留的兔子头剪影（见 C90）
+- 合并注意：favicon 统一用插画，16/32 帧也从同一构图生成，不再为 16px 单独准备兔子头剪影；`web-ui/public/icon.png` 与 favicon 先按 adaptive 72/108 裁切，避免比 launcher 多一圈留白；圆角沿用 legacy PNG 的 20.8%，adaptive 图标的遮罩由 OEM 决定，两者轮廓不完全相同；透明背景没有采用：插画本身带不透明品牌底色，去掉圆角裁切得不到透明底，要抠图，且 16px 下浅色头发与浅色主题对比不足，所以保留 `#F4EEEF` 底色，`apple-touch-icon.png` 不透明、圆角交给 iOS 自己裁；`web-ui/public/` 由 `web` 模块 preBuild 的 `pnpm run build` 拷进 `platform/web/src/main/resources/static`（该目录 gitignored），只改 `web-ui/public` 而不重新构建 APK 不会生效；`docs/icon.png` 保持 512（通用），`docs/readme-icon.png` 也取 512 但按 adaptive 72/108 安全区裁切，README 用它显示 launcher 的真实裁切效果；`web-ui/public/icon.png` 取 256，够 64px 显示的四倍屏；通知栏小图标 `ic_stat_rikkahub` 的现状见 C197
 - 测试：六个尺寸逐帧导出核对，`web-ui/public/icon.png` 为 256 RGBA 透明圆角，`apple-touch-icon.png` 为 180 全不透明；`pnpm run typecheck`、`pnpm run build` 通过，oxfmt 对 `root.tsx` 的改动行无新增差异（整棵 `web-ui/app` 另有既有格式差异，CI 不跑这项）；Pillow 13.0.0（uv 临时安装，脚本未钉版本）；`:app:assembleGithubRelease` 通过，解包 APK 后 `static/favicon.ico`（95232 字节）、`static/icon.png`（54238 字节）、`static/apple-touch-icon.png`（33120 字节）与 `web-ui/public` 下的文件哈希一致；K60 上启动 Web Server 后三个文件都返回 200 且内容一致，页面运行时生成 favicon、256 PNG 与 apple-touch-icon 三条链接，新会话空状态 logo 在深色主题下显示正常。没有在桌面浏览器标签栏里做像素级核对
 
 <a id="c101"></a>
@@ -267,3 +267,13 @@
 - 理由：后台生成被系统省电策略中断时用户没有入口自己加白名单；GitHub 版可以直接弹系统对话框，Play 政策不允许该权限，所以 Play 只能打开系统的电池优化列表。
 - 合并注意：权限只在 `github` flavor manifest 声明，Play 版不能为了同一入口把权限放进 main；`BuildConfig.IS_PLAY_STORE` 现在被这条逻辑读取。返回页面后用 `LifecycleResumeEffect` 重新读取白名单状态；系统没有对应 Activity 时逐级回退，不能直接崩。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；合并后的 GitHub manifest 已确认含权限、Play 不含（aapt 检查）；设备上验了设置页条目与状态显示，未点进系统对话框/列表。
+
+<a id="c197"></a>
+
+## C197 通知栏小图标水平镜像
+
+- 来源：用户决定不再为通知栏单独设计低尺寸单色图标，暂用官方兔子剪影的水平镜像作为临时标识。
+- 落点：`app/src/main/res/drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_stat_rikkahub.png` 五个密度逐像素水平镜像，尺寸、RGBA 模式与 alpha 分布保持；Live Update、`NotificationUtil` 默认小图标与 WebServer、媒体生成、记忆整理前台服务自动跟随，不改任何引用。
+- 理由：新插画的配色、轮廓、描边等 24dp 单色方案辨识度不足，正式小图标需要专门设计；先用低成本的镜像与官方版区分，避免继续占用当前批次。
+- 合并注意：只改通知栏小图标；launcher、关于页插画、Web 与文档图标保持 C90/C92/C94 的结果。上游以后更新 `ic_stat_rikkahub` 时与本项冲突，保留本地镜像；将来如果制作正式小图标，再整体替换并同步 C90/C94 与本项。通知栏只读取 alpha，镜像保留透明眼睛，不影响单色渲染。
+- 测试：五个密度的尺寸、RGBA 与 alpha 左右镜像逐文件核对；`:app:assembleGithubDebug`、markdownlint 通过；未连设备核对 Live Update 实际显示。

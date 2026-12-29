@@ -2,6 +2,12 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-29 通知栏小图标水平镜像（C197）
+
+- 为通知栏小图标 `ic_stat_rikkahub` 的五个密度做逐像素水平镜像；Live Update、普通通知与前台服务自动跟随，launcher、关于页插画、Web 与文档图标不动。
+- 这是正式低尺寸单色图标落地前的临时标识；等专门设计后再整体替换。
+- 测试：`:app:assembleGithubDebug`、markdownlint 通过；未连设备核对实际通知栏显示。
+
 ## 2026-12-28 重试记录可关闭（C196）
 
 - 自动重试后成功完成 agent loop 时，重试记录卡片原先保留到下一轮发送；`RetryAttemptsCard` 新增标题行关闭按钮（不随记录列表滚动），通过管理器进程内按会话的 `retryAttemptsCardDismissed` 隐藏实时与持久化历史。
