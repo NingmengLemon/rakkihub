@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198。
 
 <a id="c35"></a>
 
@@ -830,3 +830,13 @@
 - 理由：C76 的持久化逐步历史仍有查看价值，不应因成功而自动删除；但用户需要在不发送下一条消息时手动收起。新重试记录触发、会话替换或进程重启后重新允许显示。
 - 合并注意：隐藏状态存在管理器进程内存，不随会话空闲回收丢失，也不写入 `MessageStep.attempts` 或设置；进程重建后仍可按 C76 恢复历史卡片。关闭只隐藏卡片，不取消重试，也不改 `retrying`/`processingStatus`；重试仍在进行时关闭，下一次自动重试事件会重新显示卡片。C76 数据格式不变。
 - 测试：`RetryAttemptsTest` 新增关闭状态跨会话空闲回收保持且新重试复位、新一轮保留且会话替换复位共 2 条；`:app:testGithubDebugUnitTest` 910、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint、`i18n list --missing` app 0/1619 通过；无设备 UI 点击未验。
+
+<a id="c198"></a>
+
+## C198 WebView 渲染进程崩溃不闪退
+
+- 来源：上游 `a676fe05c` 的 WebView 崩溃修复部分；默认开启 HTML/SVG 预览不随本项启用，单独评估。
+- 落点：`core/ui/src/main/java/me/rerere/ui/webview/WebView.kt` 增加 `ManagedWebView`、`onRenderProcessGone` 返回 true、`rendererGone` 状态、`RendererGonePlaceholder`、按 generation 重建实例与复用实例处理，客户端随 state 更新；`core/ui/src/main/res/values{,-zh,-zh-rTW,-ja}/strings.xml` 新增 `webview_renderer_gone`。
+- 理由：WebView 未处理渲染进程回收或崩溃时系统会结束整个 App；本地聊天内联 SVG 回退、工作区预览、mark.html 与 Mermaid 都使用该组件。默认开启 HTML/SVG 预览不采用：代码块预览会把模型输出的原始 HTML/SVG 直接加载到开启 JavaScript 的 WebView，本地 C82/C121 的安全边界要求手动触发预览。
+- 合并注意：保持 C121 的 SVG 安全限制与回退、C132 工作区 SVG 预览与 C134 mark.html 不变；`HighlightCodeBlock.previewMode` 仍默认 false；四份 locale 只加 `webview_renderer_gone`，不引入上游其他语言。没有持久化或协议变化。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未连设备制造渲染进程崩溃验证重建。
