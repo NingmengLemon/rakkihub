@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199。
 
 <a id="c35"></a>
 
@@ -840,3 +840,13 @@
 - 理由：WebView 未处理渲染进程回收或崩溃时系统会结束整个 App；本地聊天内联 SVG 回退、工作区预览、mark.html 与 Mermaid 都使用该组件。默认开启 HTML/SVG 预览不采用：代码块预览会把模型输出的原始 HTML/SVG 直接加载到开启 JavaScript 的 WebView，本地 C82/C121 的安全边界要求手动触发预览。
 - 合并注意：保持 C121 的 SVG 安全限制与回退、C132 工作区 SVG 预览与 C134 mark.html 不变；`HighlightCodeBlock.previewMode` 仍默认 false；四份 locale 只加 `webview_renderer_gone`，不引入上游其他语言。没有持久化或协议变化。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未连设备制造渲染进程崩溃验证重建。
+
+<a id="c199"></a>
+
+## C199 切换界面时键盘残留
+
+- 来源：上游 `ec23f9c38`（#2439）。
+- 落点：`RouteActivity` 在 `Navigator` 构造时提供 `onBeforePop`，出栈前清焦点并收键盘，`NavDisplay` 的系统返回改走 `navigator.popBackStack()`；`NavContext` 的 `Navigator` 增加默认空的 `onBeforePop` 并在 `popBackStack()` 调用；`ChatPage` 的抽屉监听从 `drawerState.isOpen` 改为 `drawerState.targetValue`。
+- 理由：返回动画期间旧页面仍留在组合里，输入框不会自行失焦；抽屉的 `isOpen` 要等展开动画结束才变化，期间键盘和光标手柄会盖在抽屉上。
+- 合并注意：保留本地 `NavContext` 的 `clearAndNavigate`、`Navigator` 构造调用与 `ChatPage` 的大屏抽屉逻辑；只在 `popBackStack` 前触发收键盘，不影响导航栈内容。没有持久化或数据变化。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未连设备验证动画期间的键盘表现。
