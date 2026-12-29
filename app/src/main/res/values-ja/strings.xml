@@ -1627,4 +1627,9 @@
   <string name="chat_page_export_failed">エクスポートに失敗しました: %1$s</string>
   <string name="assistant_page_memory_export_success">記憶をエクスポートしました</string>
   <string name="assistant_page_memory_import_result">追加: %1$d、更新: %2$d、変更なし: %3$d、スキップ: %4$d</string>
+  <string name="setting_provider_page_category_all">すべて</string>
+  <string name="setting_provider_page_category_official">公式</string>
+  <string name="setting_provider_page_category_aggregator">アグリゲーター</string>
+  <string name="setting_provider_page_category_third_party">サードパーティ</string>
+  <string name="setting_provider_page_category_custom">カスタム</string>
 </resources>

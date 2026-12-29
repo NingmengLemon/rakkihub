@@ -1627,4 +1627,9 @@
   <string name="chat_page_export_failed">Export failed: %1$s</string>
   <string name="assistant_page_memory_export_success">Memories exported</string>
   <string name="assistant_page_memory_import_result">Added: %1$d, updated: %2$d, unchanged: %3$d, skipped: %4$d</string>
+  <string name="setting_provider_page_category_all">All</string>
+  <string name="setting_provider_page_category_official">Official</string>
+  <string name="setting_provider_page_category_aggregator">Aggregator</string>
+  <string name="setting_provider_page_category_third_party">Third-party</string>
+  <string name="setting_provider_page_category_custom">Custom</string>
 </resources>

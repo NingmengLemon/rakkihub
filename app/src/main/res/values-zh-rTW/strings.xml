@@ -1627,4 +1627,9 @@
   <string name="chat_page_export_failed">匯出失敗：%1$s</string>
   <string name="assistant_page_memory_export_success">記憶已匯出</string>
   <string name="assistant_page_memory_import_result">已新增：%1$d，已更新：%2$d，未變更：%3$d，已略過：%4$d</string>
+  <string name="setting_provider_page_category_all">全部</string>
+  <string name="setting_provider_page_category_official">官方</string>
+  <string name="setting_provider_page_category_aggregator">聚合</string>
+  <string name="setting_provider_page_category_third_party">第三方</string>
+  <string name="setting_provider_page_category_custom">自訂</string>
 </resources>

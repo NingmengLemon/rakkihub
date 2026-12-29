@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209。
 
 <a id="c35"></a>
 
@@ -920,3 +920,13 @@
 - 理由：添加搜索服务弹窗默认选中列表第一项，DeepSeek 置顶后成为默认选项；C95 决定保留 RikkaHub 搜索，本次不改变该决定，已有配置和添加入口继续保留。
 - 合并注意：`TYPES` 的顺序就是添加列表顺序，`FACTORIES` 保持对应；不要顺手删 `RikkaHubOptions` 或套用上游移除项，否则旧设置无法解码。不改变持久化结构和网络请求。
 - 测试：`SearchServiceOptionsTest` 1 条；`:search:testDebugUnitTest` 28 条、全量 app/ai/ui 测试及构建同批次通过；未连真实搜索服务。
+
+<a id="c209"></a>
+
+## C209 提供商列表按类别筛选
+
+- 来源：上游 `db68fa6d4`，按本地 C3 的现状裁剪分类表。
+- 落点：新增 `ProviderCategory` 枚举（`OFFICIAL`、`AGGREGATOR`、`THIRD_PARTY`、`CUSTOM`）与 `ProviderSetting.category` 扩展属性，按 id 登记本地 16 个 `DEFAULT_PROVIDERS`（10 个官方、6 个聚合），不引用已删除的赞助商或推荐提供商常量；`SettingProviderPage` 增加可横向滚动的 `FilterChip` 筛选行，类别列表按当前提供商实际存在的类别生成，筛选和搜索同时生效，列表被筛选时禁用拖动排序，添加提供商时清空搜索词和类别筛选；四份 locale 增加全部、官方、聚合、第三方、自定义五条文案。
+- 理由：本地内置提供商从官方厂商到聚合网关混排，用户难以区分；类别由 id 派生，不写入设置，调整分类不需要迁移，已删除的赞助商不会因为分类表重新出现。
+- 合并注意：本地没有内置第三方提供商，`THIRD_PARTY` 的筛选 chip 通常不会出现，但保留枚举和文案；用户手动添加的提供商始终是 `CUSTOM`，即使名字与内置相同。保留 C3 的“可删除全部提供商、无推荐入口”；不带回 `RECOMMENDED_PROVIDERS` 或任何赞助商条目。不改变 `Settings`、Room、备份或提供商排序载荷。
+- 测试：`ProviderCategoryTest` 2 条（所有内置提供商都有类别、用户添加的同类名称仍是自定义）；`:app:testGithubDebugUnitTest` 924、assemble、spotless、markdownlint、i18n 检查通过；未在设备上点验筛选与拖动手势。
