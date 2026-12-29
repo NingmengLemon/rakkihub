@@ -296,7 +296,7 @@ fun McpPicker(
                         McpStatus.Authorizing -> CircularProgressIndicator(modifier = Modifier.size(24.dp))
 
                         is McpStatus.Error,
-                        McpStatus.NeedsAuthorization -> Icon(
+                        is McpStatus.NeedsAuthorization -> Icon(
                             imageVector = HugeIcons.Alert01,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
@@ -313,7 +313,8 @@ fun McpPicker(
                             is McpStatus.Connected -> "Connected"
                             is McpStatus.Reconnecting -> "Reconnecting (${s.attempt}/${s.maxAttempts})"
                             is McpStatus.Error -> "Error: ${s.message}"
-                            is McpStatus.NeedsAuthorization -> "Needs authorization"
+                            is McpStatus.NeedsAuthorization -> s.error?.let { "Needs authorization: ${it.message}" }
+                                ?: "Needs authorization"
                             is McpStatus.Authorizing -> "Authorizing"
                         },
                         maxLines = 5,

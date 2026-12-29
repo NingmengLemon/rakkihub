@@ -90,6 +90,7 @@ import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.ai.mcp.McpServerConfig
 import me.rerere.rikkahub.data.ai.mcp.McpStatus
 import me.rerere.rikkahub.data.ai.mcp.McpTool
+import me.rerere.rikkahub.data.ai.mcp.withBasicSettings
 import me.rerere.rikkahub.data.datastore.allMcpServers
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.nav.BackButton
@@ -169,13 +170,7 @@ fun SettingMcpDetailPage(id: Uuid, vm: SettingVM = koinViewModel()) {
                 latest.copy(
                     mcpServers = latest.mcpServers.map { server ->
                         if (server.id == id) {
-                            draft.clone(
-                                commonOptions = server.commonOptions.copy(
-                                    enable = draft.commonOptions.enable,
-                                    name = draft.commonOptions.name,
-                                    headers = draft.commonOptions.headers,
-                                )
-                            )
+                            server.withBasicSettings(draft)
                         } else {
                             server
                         }
@@ -762,7 +757,7 @@ private fun statusText(status: McpStatus): String = when (status) {
         status.maxAttempts,
     )
     is McpStatus.Error -> stringResource(R.string.setting_mcp_page_stdio_status_error, status.message)
-    McpStatus.NeedsAuthorization -> stringResource(R.string.setting_mcp_page_stdio_status_needs_authorization)
+    is McpStatus.NeedsAuthorization -> stringResource(R.string.setting_mcp_page_stdio_status_needs_authorization)
     McpStatus.Authorizing -> stringResource(R.string.setting_mcp_page_stdio_status_authorizing)
 }
 

@@ -149,6 +149,21 @@ sealed class McpServerConfig {
     }
 }
 
+/**
+ * 把基础设置表单里的修改合并到已保存的配置，工具列表、OAuth 等由后台同步写回的字段以已保存的为准。
+ *
+ * 地址变了就丢弃 OAuth 状态，否则旧服务器的令牌会被发给新地址。
+ */
+internal fun McpServerConfig.withBasicSettings(draft: McpServerConfig): McpServerConfig = draft.clone(
+    id = id,
+    commonOptions = commonOptions.copy(
+        enable = draft.commonOptions.enable,
+        name = draft.commonOptions.name,
+        headers = draft.commonOptions.headers,
+        oauth = commonOptions.oauth.takeIf { draft.serverUrl == serverUrl },
+    )
+)
+
 fun StdioMcpServer.toRuntimeConfig(): McpServerConfig.StdioServer = McpServerConfig.StdioServer(
     id = id,
     commonOptions = commonOptions,

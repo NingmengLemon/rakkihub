@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -57,7 +58,9 @@ internal class McpOAuthCoordinator(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "OAuth authorization failed for ${config.commonOptions.name}", e)
-                updateStatus(config.id, McpStatus.Error.from(e, fallbackMessage = "OAuth authorization failed"))
+                // 保持在需要授权的状态，用户能看到原因并直接重试
+                val error = McpStatus.Error.from(e, fallbackMessage = "OAuth authorization failed")
+                updateStatus(config.id, McpStatus.NeedsAuthorization(error))
             }
         }
         authorizationJobs[config.id] = job
@@ -65,8 +68,13 @@ internal class McpOAuthCoordinator(
     }
 
     fun cancelAuthorization(configId: Uuid) {
+        abortAuthorization(configId)
+        updateStatus(configId, McpStatus.NeedsAuthorization())
+    }
+
+    /** 中止授权流程但不改状态，由调用方负责后续状态。 */
+    fun abortAuthorization(configId: Uuid) {
         authorizationJobs.remove(configId)?.cancel()
-        updateStatus(configId, McpStatus.NeedsAuthorization)
     }
 
     fun forget(configId: Uuid) {
@@ -75,7 +83,11 @@ internal class McpOAuthCoordinator(
     }
 
     suspend fun clearAuthorization(config: McpServerConfig): McpServerConfig {
-        persistOAuthState(config.id, null)
+        authorizationJobs.remove(config.id)?.cancelAndJoin()
+        // 和刷新用同一把锁，避免正在进行的刷新把令牌又写回来
+        refreshLocks.computeIfAbsent(config.id) { Mutex() }.withLock {
+            persistOAuthState(config, null)
+        }
         return settingsStore.settingsFlow.value.mcpServers.find { it.id == config.id }
             ?: config.clone(commonOptions = config.commonOptions.copy(oauth = null))
     }
@@ -114,7 +126,7 @@ internal class McpOAuthCoordinator(
                     expiresAt = computeExpiry(token.expiresIn),
                     scope = token.scope ?: oauth.scope,
                 )
-                persistOAuthState(config.id, updated)
+                persistOAuthState(config, updated)
                 config.clone(commonOptions = config.commonOptions.copy(oauth = updated))
             }.getOrElse {
                 Log.w(TAG, "Token refresh failed for ${config.commonOptions.name}: ${it.message}")
@@ -191,7 +203,7 @@ internal class McpOAuthCoordinator(
             }
 
             persistOAuthState(
-                config.id,
+                config,
                 (existing ?: McpOAuthState()).copy(
                     enabled = true,
                     clientId = clientId,
@@ -236,7 +248,7 @@ internal class McpOAuthCoordinator(
                 )
             )
             persistOAuthState(
-                config.id,
+                config,
                 McpOAuthState(
                     enabled = true,
                     clientId = clientId,
@@ -261,11 +273,12 @@ internal class McpOAuthCoordinator(
     private fun buildAuthorizationError(error: String, description: String?): String =
         if (description.isNullOrBlank()) "授权失败: $error" else "授权失败: $error ($description)"
 
-    private suspend fun persistOAuthState(configId: Uuid, oauth: McpOAuthState?) {
+    /** 授权或刷新期间地址可能被改掉，只在地址没变时写入，避免把旧服务器的令牌存到新地址下。 */
+    private suspend fun persistOAuthState(config: McpServerConfig, oauth: McpOAuthState?) {
         settingsStore.update { old ->
             old.copy(
                 mcpServers = old.mcpServers.map { server ->
-                    if (server.id != configId) {
+                    if (server.id != config.id || server.serverUrl != config.serverUrl) {
                         server
                     } else {
                         server.clone(commonOptions = server.commonOptions.copy(oauth = oauth))

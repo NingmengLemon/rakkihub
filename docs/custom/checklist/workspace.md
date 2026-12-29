@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205。
 
 <a id="c89"></a>
 
@@ -241,3 +241,13 @@
 - 理由：用户需要在文件页直接建目录、多选导入并知道进度与失败原因，不能只依赖系统文件管理器或逐文件导入；写死的中文提示也导致非中文界面混入中文。
 - 合并注意：本地没有上游的共享存储挂载/`extraMounts`，`WorkspaceFileSystem` 与 `WorkspaceManager` 只加所需接口，不恢复 `WorkspaceMountUnavailableException` 等旧结构。`WorkspaceError.detail` 优先于本地化 fallback，SSH/系统异常仍可能显示英文 detail；重名提示依赖后端抛 `WorkspacePathExistsException`，不能改成普通 `IllegalArgumentException`。导入目标以选文件那一刻的存储区与目录为准，导入期间切换目录不会改变目标，导入结束的 `refresh()` 刷新的是当前所在目录；导入时仅禁用顶栏导入按钮，新建文件夹与导出仍可操作。重建 `CreateFolderDialog` 以外的列表滚动由 C176 处理，进度卡改变头部高度后首次恢复仍依赖 `requestScrollToItem`。无 Room、`Settings`、DataStore 或备份变化。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 907、`:ai:testDebugUnitTest` 460、`spotlessCheck`、markdownlint 通过；`:workspace:testDebugUnitTest` 60 条中 27 条 Windows 环境失败（含新增 SSH `createDirectory` 用例），`LocalWorkspaceBackendTest` 6/6 通过，记录见 `build.md`。设备上的新建文件夹、多选导入、进度/失败结果与 C176/C185 回归尚未做。
+
+<a id="c205"></a>
+
+## C205 MCP OAuth 地址变化清理与授权中止
+
+- 来源：上游 `0fd273067` 的安全修复子集，不移植 mcp4k 迁移、服务器信息/头像和 OAuth 详情页 UI。
+- 落点：`McpStatus.NeedsAuthorization` 由 data object 改成带 `Error?` 的 data class；`McpOAuthCoordinator` 授权失败时保留 `NeedsAuthorization(error)`，新增 `abortAuthorization`，`cancelAuthorization` 改走中止并置无错误状态，`clearAuthorization` 先取消并等待授权任务、再在刷新互斥锁内清除令牌，`persistOAuthState` 只在 `serverUrl` 未变时写入；`McpSessionRegistry.reconcile` 在地址变化时中止授权，所有状态更新改为 `NeedsAuthorization()`；新增 `McpServerConfig.withBasicSettings`，`SettingMcpDetailPage` 保存 HTTP 基础设置时用它合并并在地址变化时丢弃 OAuth；`SettingMcpPage`、`McpPicker` 与 `SettingMcpDetailPage` 适配新状态并显示授权错误原因；新增 `McpBasicSettingsTest`。
+- 理由：修改 MCP 地址时旧 OAuth 令牌会被发给新地址，授权/刷新期间地址变化还可能把旧令牌写回新配置；原有失败改为 `Error` 后列表不再出现重新授权入口。
+- 合并注意：保留本地 C111 stdio 配置、所有 `allMcpServers()` 路径、C120 的 `retryable`/`reentrant` 字段、C123 手动停止、C126 stdio 日志、C150/C153 文案；`SettingMcpDetailPage` 的 stdio 分支不改，仅 HTTP 分支使用 `withBasicSettings`。不改变 `McpOAuthState`/Settings 持久化形状，不新增文案；`McpManager.clearAuthorization` 仍是 suspend，等以后接入注销入口时再决定是否改用 appScope。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.mcp.*"`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未验证真实 OAuth 失败与地址变化后的连接行为。

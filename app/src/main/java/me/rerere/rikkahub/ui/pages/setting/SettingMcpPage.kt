@@ -315,7 +315,7 @@ private fun McpServerItem(
                     modifier = Modifier.size(24.dp)
                 )
                 is McpStatus.Error -> Icon(HugeIcons.AlertCircle, null)
-                McpStatus.NeedsAuthorization -> Icon(HugeIcons.AlertCircle, null)
+                is McpStatus.NeedsAuthorization -> Icon(HugeIcons.AlertCircle, null)
                 McpStatus.Authorizing -> CircularProgressIndicator(
                     modifier = Modifier.size(24.dp)
                 )
@@ -368,10 +368,12 @@ private fun McpServerItem(
                         modifier = Modifier.clickable { errorDetail = error },
                     )
                 }
-                if (status == McpStatus.NeedsAuthorization) {
+                val needsAuthorization = status as? McpStatus.NeedsAuthorization
+                if (needsAuthorization != null) {
                     val context = LocalContext.current
                     Text(
-                        text = stringResource(R.string.setting_mcp_page_oauth_required),
+                        text = needsAuthorization.error?.message
+                            ?: stringResource(R.string.setting_mcp_page_oauth_required),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                     )

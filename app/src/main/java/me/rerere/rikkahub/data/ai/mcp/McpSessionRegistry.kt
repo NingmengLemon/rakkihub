@@ -167,6 +167,10 @@ internal class McpSessionRegistry(
                 return@forEach
             }
 
+            // 地址变了，针对旧地址的授权流程不再有意义
+            if (existing.config.serverUrl != newConfig.serverUrl) {
+                oauthCoordinator.abortAuthorization(newConfig.id)
+            }
             val mustReconnect = !hasSameConnectionParameters(existing.config, newConfig)
             existing.config = newConfig
             if (mustReconnect) {
@@ -199,7 +203,7 @@ internal class McpSessionRegistry(
             throw e
         } catch (e: Exception) {
             if (oauthCoordinator.needsAuthorization(config, e)) {
-                statusStore.update(config.id, McpStatus.NeedsAuthorization)
+                statusStore.update(config.id, McpStatus.NeedsAuthorization())
             }
             throw e
         }
@@ -358,7 +362,7 @@ internal class McpSessionRegistry(
                 stdioProcess?.close(5_000)
                 Log.e(TAG, "Failed to connect MCP server ${config.id}", e)
                 if (oauthCoordinator.needsAuthorization(config, e)) {
-                    statusStore.update(config.id, McpStatus.NeedsAuthorization)
+                    statusStore.update(config.id, McpStatus.NeedsAuthorization())
                     ConnectResult.NeedsAuthorization
                 } else {
                     statusStore.update(config.id, McpStatus.Error.from(e))
@@ -463,7 +467,7 @@ internal class McpSessionRegistry(
                     throw e
                 } catch (e: Exception) {
                     if (oauthCoordinator.needsAuthorization(config, e)) {
-                        statusStore.update(config.id, McpStatus.NeedsAuthorization)
+                        statusStore.update(config.id, McpStatus.NeedsAuthorization())
                     } else {
                         statusStore.update(config.id, McpStatus.Error.from(e))
                     }
