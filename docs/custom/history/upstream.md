@@ -6,6 +6,12 @@
 
 上游 `upstream/master` 到 `fa19282c3`（2026-12-29，3.4.1 之后的 39 个提交，本轮区间共 40 个提交）。2026-12-29 查看 `411cda2ca..fa19282c3`，同日随后移植优先项 C198-C205；本地 `ref` 镜像已快进到 `fa19282c3`，`origin/ref` 已同步。
 
+### 2026-12-30 延后项复评与第一批次
+
+- 用户决定第一批只选五项：`1792d746f` 记忆导出导入、`87a191901` 的 DeepSeek 置顶部分、`db68fa6d4` 提供商类别筛选、`dc85b8eeb` 与 `20de8ce43` MCP 标题改名、`9c2afcaa0` AnySearch；已分别落地为 C207 至 C211。
+- 其余全部暂缓搁置：ChatGPT 与 Grok 登录精简、长附件按需读取、多工作区绑定以及后台 shell 与共享存储挂载、MCP 后续更新（mcp4k、服务器信息与头像、工具列表、工具图标标题、MCP 技能）、`244cbe0ab` 依赖升级与其他未选中的可选功能；快速模型自动审批继续不做。`87a191901` 中移除 RikkaHub 搜索添加入口的部分也暂缓。
+- 复评修正：多工作区裁剪版不以本地后台 shell 或共享存储为功能前置，云沙箱也不是 `ad431bc5b` 的前置；完整评估与裁剪版边界见 [`design/multi-workspace.md`](../design/multi-workspace.md)。后台 shell 与共享存储若要恢复，应各自独立立项。
+
 ### 2026-12-29 3.4.1 之后
 
 本轮 40 个提交（2026-12-21 至 2026-12-29，含 3.4.1 版本号）。
@@ -16,7 +22,7 @@
 - 后续注意：本批可能改变持久化形状的是 ChatGPT SIWC 的 `chatGPTRegistrations` 新 Settings 字段和 DataStore key，多工作区 `extraWorkspaceIds`，云沙箱 Room 36，快速模型自动审批新增 `enable_tool_auto_approval` DataStore key 与 `Settings.enableToolAutoApproval` 并改动 `ToolApprovalState` 序列化（`Pending` 带 `reason`、新增 `AutoApproved`），MCP 组 `0fd273067` 给 `McpCommonOptions` 加 `serverInfo`、给 `McpTool` 加 `title`，`abf370ac8` 给 `McpCommonOptions` 加 `skills`，这些随 `Settings.mcpServers` 持久化；决定前不改结构。`ref` 不承载本地提交。
 - 处理结果：优先候选落地为 C198-C205。C198 只取 WebView 渲染进程崩溃修复，默认开启 HTML/SVG 预览不采用，代码块预览仍手动切换；C203 保留 C36/C50/C180/C96/C139/C59/C61 的本地结构并新增分批保存；C204 为窄移植，保留 C61 码表与 C75 默认关闭，只补 `limit_source` 识别、admission 退避和状态文案；C205 只取 OAuth 地址变化清理、授权中止与清除锁安全子集，未引入 mcp4k、服务器信息/头像或 OAuth 详情页 UI。
 - 用户决定（2026-12-29）：ChatGPT SIWC 登录迁移不做，之后考虑把现有 ChatGPT 与 Grok 登录一起精简；长附件预计要做，放后续批次单独评估；快速模型自动审批确定不做；多工作区绑定先整理尚未移植的基础设施，之后重新评估；MCP 除 C205 外的全量迁移与后续增强放后续批次重新评估；其余可选功能留到之后重新展开评估。
-- 评估产物：多工作区前置清单见 [`design/multi-workspace-prerequisites.md`](../design/multi-workspace-prerequisites.md)；DiffView 行号与自动换行已按 [`design/diff-wrap.md`](../design/diff-wrap.md) 落地为 C206。
+- 评估产物：多工作区评估见 [`design/multi-workspace.md`](../design/multi-workspace.md)；DiffView 行号与自动换行已按 [`design/diff-wrap.md`](../design/diff-wrap.md) 落地为 C206。
 
 ### 2026-12-21 3.4.0 之后
 
