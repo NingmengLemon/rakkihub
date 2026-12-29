@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208。
 
 <a id="c35"></a>
 
@@ -910,3 +910,13 @@
 - 理由：VS Code inline 风格便于看清增删行对应的旧、新行号；手机窄屏不适合左右并排或词级差异，当前采用单列行号版本。换行开关与横向滚动模式并存；审批前 diff 由 `old_text`/`new_text` 片段生成，行号只是片段相对行号，因此隐藏行号避免误导。
 - 合并注意：行号、标记、hunk 分隔线、无换行提示和截断尾注都不能进入选择文本。`SelectionContainer` 会把多个可选 `Text` 用换行拼接，所以每行仅保留代码正文一个 `Text`，行号和标记用 Canvas 绘制，尾注放在容器外；不要把 `+`/`-` 拼回代码正文。解析依赖 hunk 头计数，支持多 hunk、零计数和 `\ No newline`，非 hunk 输入退回逐行文本；C83 截断同时保护横向宽度与换行视觉行数。横向滚动模式由各行共享 `ScrollState`，代码内容宽度统一按最长可见行测量；换行模式仍用 `fillMaxWidth()`。文件头 `---`/`+++` 和 hunk 头不显示；保留 `SelectionContainer`（C168.3）。`showLineNumbers = false` 时只隐藏旧、新行号列。
 - 测试：`UnifiedDiffTest` 5 条（行号推进、多 hunk、无换行提示、截断、非 hunk 回退），`DiffViewTest` 3 条，`DisplaySettingTest` 的默认关闭与序列化往返；`:ui:testDebugUnitTest` 13 条、`:app:testGithubDebugUnitTest` 915 条、`:ai:testDebugUnitTest` 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 检查通过；`DiffViewWrapTest` 在 K60 开发机 debug 包运行 3 条：开启换行多行、关闭换行单行、行号与 `+`/`-` 不出现在可选文本节点中（测试通过 UiAutomation 以 shell 身份启动 `ComponentActivity`，绕过 MIUI 对后台启动测试 Activity 的拦截）。未在设备上自动化长按选区复制，也未测 2000 字符长行的换行性能；选择与复制按单代码 `Text` 结构实现。
+
+<a id="c208"></a>
+
+## C208 DeepSeek 置顶
+
+- 来源：上游 `87a191901` 的排序部分，不移植同提交中移除 RikkaHub 搜索添加项的部分。
+- 落点：`integrations/search/src/main/java/me/rerere/search/SearchService.kt` 的 `SearchServiceOptions.TYPES` 与 `FACTORIES` 把 `DeepSeekOptions` 移到首位；新增 `SearchServiceOptionsTest` 锁定两个表的首项都是 DeepSeek；`RikkaHubOptions`、`RikkaHubSearchService` 与对应分支保持原样。
+- 理由：添加搜索服务弹窗默认选中列表第一项，DeepSeek 置顶后成为默认选项；C95 决定保留 RikkaHub 搜索，本次不改变该决定，已有配置和添加入口继续保留。
+- 合并注意：`TYPES` 的顺序就是添加列表顺序，`FACTORIES` 保持对应；不要顺手删 `RikkaHubOptions` 或套用上游移除项，否则旧设置无法解码。不改变持久化结构和网络请求。
+- 测试：`SearchServiceOptionsTest` 1 条；`:search:testDebugUnitTest` 28 条、全量 app/ai/ui 测试及构建同批次通过；未连真实搜索服务。

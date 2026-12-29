@@ -159,6 +159,7 @@ sealed class SearchServiceOptions {
         val DEFAULT = BingLocalOptions()
 
         val TYPES = mapOf(
+            DeepSeekOptions::class to "DeepSeek",
             BingLocalOptions::class to "Bing",
             RikkaHubOptions::class to "RikkaHub",
             ZhipuOptions::class to "智谱",
@@ -177,13 +178,13 @@ sealed class SearchServiceOptions {
             GrokOptions::class to "Grok",
             TinyfishOptions::class to "Tinyfish",
             SerperOptions::class to "Serper",
-            DeepSeekOptions::class to "DeepSeek",
             KimiOptions::class to "Kimi",
             CustomJsOptions::class to "Custom JS",
         )
 
         /** 新建各类型的默认配置，避免依赖 kotlin-reflect 调用构造函数 */
         val FACTORIES: Map<KClass<out SearchServiceOptions>, () -> SearchServiceOptions> = mapOf(
+            DeepSeekOptions::class to { DeepSeekOptions() },
             BingLocalOptions::class to { BingLocalOptions() },
             RikkaHubOptions::class to { RikkaHubOptions() },
             ZhipuOptions::class to { ZhipuOptions() },
@@ -202,7 +203,6 @@ sealed class SearchServiceOptions {
             GrokOptions::class to { GrokOptions() },
             TinyfishOptions::class to { TinyfishOptions() },
             SerperOptions::class to { SerperOptions() },
-            DeepSeekOptions::class to { DeepSeekOptions() },
             KimiOptions::class to { KimiOptions() },
             CustomJsOptions::class to { CustomJsOptions() },
         )
