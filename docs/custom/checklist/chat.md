@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211。
 
 <a id="c35"></a>
 
@@ -930,3 +930,13 @@
 - 理由：本地内置提供商从官方厂商到聚合网关混排，用户难以区分；类别由 id 派生，不写入设置，调整分类不需要迁移，已删除的赞助商不会因为分类表重新出现。
 - 合并注意：本地没有内置第三方提供商，`THIRD_PARTY` 的筛选 chip 通常不会出现，但保留枚举和文案；用户手动添加的提供商始终是 `CUSTOM`，即使名字与内置相同。保留 C3 的“可删除全部提供商、无推荐入口”；不带回 `RECOMMENDED_PROVIDERS` 或任何赞助商条目。不改变 `Settings`、Room、备份或提供商排序载荷。
 - 测试：`ProviderCategoryTest` 2 条（所有内置提供商都有类别、用户添加的同类名称仍是自定义）；`:app:testGithubDebugUnitTest` 924、assemble、spotless、markdownlint、i18n 检查通过；未在设备上点验筛选与拖动手势。
+
+<a id="c211"></a>
+
+## C211 新增 AnySearch 搜索服务
+
+- 来源：上游 `9c2afcaa0`，补充本地官方兼容导出的裁剪。
+- 落点：`integrations/search/src/main/java/me/rerere/search/AnySearchService.kt` 实现 `/v1/search` 与 `/v1/extract`，API Key 可留空，留空时不带 `Authorization` 并使用匿名额度，搜索 `max_results` 限制在 1 到 10，错误信息优先取 API 的 `message`；`AnySearchOptions`（序列名 `anysearch`）注册到 `SearchService.getService`、`SearchServiceOptions.TYPES` 与 `FACTORIES`；`SettingSearchDetailPage` 增加 AnySearch 配置项与四份 locale 的 `search_detail_anysearch_api_key_hint`；新增 `anysearch-color.svg`，`AIIconMatcher` 匹配该图标；`OfficialSettings.kt` 中的 `Settings.forOfficialExport()` 过滤 `AnySearchOptions` 并重映射 `searchServiceSelected`，过滤后为空时回退 `SearchServiceOptions.DEFAULT`。
+- 理由：AnySearch 提供通用搜索与网页抓取，可作为现有搜索服务的补充；官方 3.1.1 / v32 兼容基线不认识新的多态子类（本地 `ref` 已包含 AnySearch），`ignoreUnknownKeys` 无法容忍未知类型，因此官方兼容导出必须移除它并同步选择下标。
+- 合并注意：保留 C208 中 DeepSeek 置顶的顺序，AnySearch 只追加在 Kimi 之后；官方出口中如果当前选中的是 AnySearch，会改用过滤后的第一项，全部都是 AnySearch 时回退默认 BingLocal；本地旧构建无法解码新构建写出的含 `anysearch` 的设置或备份，旧备份本身不含该类型，这是新增多态子类的预期降级边界。图标映射只加 `anysearch`，不改变 C95 的 RikkaHub 搜索保留；官方兼容测试覆盖裁剪、下标重映射与全部过滤三种情况。
+- 测试：`AnySearchServiceTest` 5 条（匿名地址与结果数上限、Bearer 头、缺省字段、错误信息、抓取映射），`AIIconMatcherTest` 新增 1 条，`OfficialSettingsCompatibilityTest` 新增 2 条；`:search:testDebugUnitTest` 28、`:app:testGithubDebugUnitTest` 924、assemble、spotless、markdownlint、i18n 检查通过；设备上在 K60 运行 `data.sync` 的 10 个测试类共 60 条全部通过，包含 v32/v31 官方样本、整份归档恢复、applied outcome 与 schema 裁剪，记录见 [backup/acceptance.md](../backup/acceptance.md)。未调用真实 AnySearch API，也未在设备上逐项点验新增设置界面；官方 3.1.1 客户端手动导入本轮新导出的归档没有重跑，当前设备官方客户端设置入口无法通过自动化进入。

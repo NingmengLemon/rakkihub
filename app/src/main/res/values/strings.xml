@@ -1632,4 +1632,5 @@
   <string name="setting_provider_page_category_aggregator">Aggregator</string>
   <string name="setting_provider_page_category_third_party">Third-party</string>
   <string name="setting_provider_page_category_custom">Custom</string>
+  <string name="search_detail_anysearch_api_key_hint">Optional. Leave empty to use the limited anonymous quota.</string>
 </resources>

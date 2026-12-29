@@ -228,3 +228,11 @@ C158 给 `WebDavConfig` 增加 `workspaceIds`（默认 null，旧设置解码为
 - 设备点验：本地导出页勾选 Workspaces 后默认全选，取消到零出现「工作区文件不会导出」的警告，重新勾选或点全选恢复；WebDAV 页勾选 Workspaces 后同样默认全选。
 - 官方 RikkaHub 3.1.1 手动恢复已在 K60 上补跑：从本应用导出官方兼容归档（22 会话、59 节点、3 个 managed file、10 条 `usage_record`、3 个 `upload/` 文件），官方从文件导入并重启后正常打开，会话里的测试图片正常显示；计数从官方客户端再导出的归档读取，没有按验收脚本拉官方库（官方库在私有目录，当前 SELinux 策略拒绝 root 读取），C142 已用拉库方式验过同一基线；官方再导出的归档计数一致（22 会话、59 节点、3 个 managed file、10 条 `usage_record`、3 个 upload 文件）。验收后把官方客户端恢复到导入前的备份（22 会话、59 节点、1 个 managed file、1 个 upload 文件，`usage_record` 10 条；由 `rikkahub_backup_official_20261121_095601.zip` 导入），导入前的整份数据另存在设备 `/data/local/tmp/official-prev.tar`，没有进仓库。
 - 5GB 与 `.crosscheck` 换包名恢复没有重跑：本项只新增带默认值的设置字段，不涉及 Room schema、附件路径或归档布局；官方客户端对未知设置字段的容忍已由这次手动恢复覆盖。按 C75 的口径记为按范围跳过。
+
+## 2026-12-30 C211 AnySearch 设置重跑
+
+C211 在 `Settings.searchServices` 增加 `AnySearchOptions` 多态子类，并在官方兼容出口过滤它、重映射 `searchServiceSelected`，不改 Room schema。按 Settings 结构变化重跑设备数据验收：
+
+- 在 K60 上安装更新后的 debug 包与 androidTest 包，运行 `data.sync` 的 10 个测试类共 60 条，全部通过（`Time: 57.045`，`OK (60 tests)`）：`BackupManagerTest`、`DatabaseBackupTest`、`OfficialBackupRestoreAcceptanceTest`、`OfficialDatabaseConverterTest`、`OfficialDatabaseReaderTest`、`OfficialDatabaseWriterTest`、`OfficialForeignAttachmentPathsTest`、`OfficialSampleAcceptanceTest`、`OfficialSchemaTrimmerTest`、`RestoreAppliedOutcomeTest`。v32/v31 官方样本读取与转换、整份归档恢复、applied outcome、同安装自家导出恢复与官方 schema 裁剪均已实际跑过。
+- 官方兼容出口的过滤由 `OfficialSettingsCompatibilityTest` 覆盖：保留其他搜索服务并重映射选中下标、当前选中 AnySearch 时回落到第一项、全部为 AnySearch 时回退 `SearchServiceOptions.DEFAULT`。
+- 官方 RikkaHub 3.1.1 手动导入本轮新导出的官方兼容归档没有重跑：当前设备官方客户端设置入口无法通过自动化进入（与 C75、C80、C62/C65 记录相同），本轮也没有在设备界面配置 AnySearch 后手动导出。官方客户端侧的未知类型容忍不依赖该子类，因为导出前已把它过滤掉；该手工闸门仍列为未验项。

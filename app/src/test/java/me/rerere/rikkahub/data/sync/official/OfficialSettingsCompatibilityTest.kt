@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.utils.JsonInstant
+import me.rerere.search.SearchServiceOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,5 +57,38 @@ class OfficialSettingsCompatibilityTest {
         assertEquals(ReasoningLevel.OFF, official.fastModelReasoningLevel)
         assertEquals(ReasoningLevel.OFF, official.memoryModelReasoningLevel)
         assertTrue(official.assistants.all { it.reasoningLevel == ReasoningLevel.OFF })
+    }
+
+    @Test
+    fun `anysearch is filtered and the selected index is remapped for official export`() {
+        val ping = SearchServiceOptions.BingLocalOptions()
+        val anySearch = SearchServiceOptions.AnySearchOptions()
+        val exa = SearchServiceOptions.ExaOptions()
+        val settings = Settings().copy(
+            searchServices = listOf(ping, anySearch, exa),
+            searchServiceSelected = 2,
+        )
+
+        val official = settings.forOfficialExport()
+
+        assertEquals(listOf(ping, exa), official.searchServices)
+        assertEquals(1, official.searchServiceSelected)
+
+        val anySearchSelected = settings.copy(searchServiceSelected = 1).forOfficialExport()
+        assertEquals(listOf(ping, exa), anySearchSelected.searchServices)
+        assertEquals(0, anySearchSelected.searchServiceSelected)
+    }
+
+    @Test
+    fun `official export falls back to the default search service when only anysearch exists`() {
+        val settings = Settings().copy(
+            searchServices = listOf(SearchServiceOptions.AnySearchOptions()),
+            searchServiceSelected = 0,
+        )
+
+        val official = settings.forOfficialExport()
+
+        assertEquals(listOf(SearchServiceOptions.DEFAULT), official.searchServices)
+        assertEquals(0, official.searchServiceSelected)
     }
 }

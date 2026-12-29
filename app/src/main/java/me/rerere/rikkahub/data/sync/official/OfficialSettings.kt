@@ -2,6 +2,7 @@ package me.rerere.rikkahub.data.sync.official
 
 import me.rerere.ai.core.ReasoningLevel
 import me.rerere.rikkahub.data.datastore.Settings
+import me.rerere.search.SearchServiceOptions
 
 /**
  * 官方客户端不认识 `NOTSET` 这个枚举值，未知枚举不像未知字段那样能被 `ignoreUnknownKeys` 吞掉。
@@ -9,6 +10,12 @@ import me.rerere.rikkahub.data.datastore.Settings
  */
 internal fun Settings.forOfficialExport(): Settings {
     val httpMcpIds = mcpServers.mapTo(HashSet()) { it.id }
+    // 官方 3.1.1 / v32 兼容基线不认识 AnySearch 这个多态子类，未知类型不能靠 ignoreUnknownKeys 吞掉
+    val officialSearchServices = searchServices.filterNot { it is SearchServiceOptions.AnySearchOptions }
+    val exportedSearchServices = officialSearchServices.ifEmpty { listOf(SearchServiceOptions.DEFAULT) }
+    val selectedSearchService = searchServices.getOrNull(searchServiceSelected)
+    val exportedSearchSelected = officialSearchServices.indexOfFirst { it == selectedSearchService }
+        .takeIf { it >= 0 } ?: 0
     return copy(
         fastModelReasoningLevel = fastModelReasoningLevel.forOfficialExport(),
         memoryModelReasoningLevel = memoryModelReasoningLevel.forOfficialExport(),
@@ -17,6 +24,8 @@ internal fun Settings.forOfficialExport(): Settings {
         stoppedMcpServerIds = emptySet(),
         // 工作区文件不进官方出口，工作区多选也没有意义
         webDavConfig = webDavConfig.copy(workspaceIds = null),
+        searchServices = exportedSearchServices,
+        searchServiceSelected = exportedSearchSelected,
         assistants = assistants.map { assistant ->
             assistant.copy(
                 reasoningLevel = assistant.reasoningLevel.forOfficialExport(),

@@ -1632,4 +1632,5 @@
   <string name="setting_provider_page_category_aggregator">聚合</string>
   <string name="setting_provider_page_category_third_party">第三方</string>
   <string name="setting_provider_page_category_custom">自訂</string>
+  <string name="search_detail_anysearch_api_key_hint">選填。留空時使用有限的匿名額度</string>
 </resources>
