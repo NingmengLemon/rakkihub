@@ -21,6 +21,7 @@ import me.rerere.rikkahub.data.db.entity.WorkspaceEntity
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.model.MemoryFile
 import me.rerere.rikkahub.data.model.Tag
+import me.rerere.rikkahub.data.repository.MemoryImportResult
 import me.rerere.rikkahub.data.repository.MemoryRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.data.skills.SkillManager
@@ -202,4 +203,15 @@ class AssistantDetailVM(
             memoryRepository.deleteFile(memoryIdOf(assistant.value), memory.path)
         }
     }
+
+    // 选文件期间进程可能被回收，回来时 assistant 还是占位对象，要等设置读出来再定位记忆库
+    private suspend fun awaitMemoryId(): String {
+        val assistant = settingsStore.awaitLoaded().assistants.find { it.id == assistantId }
+        return memoryIdOf(checkNotNull(assistant) { "Assistant not found" })
+    }
+
+    suspend fun getMemoriesForExport(): List<MemoryFile> = memoryRepository.getFiles(awaitMemoryId())
+
+    suspend fun importMemories(files: List<MemoryFile>): MemoryImportResult =
+        memoryRepository.importFiles(awaitMemoryId(), files)
 }

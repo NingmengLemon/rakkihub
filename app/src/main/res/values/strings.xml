@@ -1622,4 +1622,9 @@
   <string name="setting_provider_page_remove_provider_override">Remove provider override</string>
   <string name="error_card_copy_message">Copy error message</string>
   <string name="chat_page_chat_options">Chat options</string>
+  <string name="export_to_file">Export to file</string>
+  <string name="export_import_failed">Import failed: %s</string>
+  <string name="chat_page_export_failed">Export failed: %1$s</string>
+  <string name="assistant_page_memory_export_success">Memories exported</string>
+  <string name="assistant_page_memory_import_result">Added: %1$d, updated: %2$d, unchanged: %3$d, skipped: %4$d</string>
 </resources>

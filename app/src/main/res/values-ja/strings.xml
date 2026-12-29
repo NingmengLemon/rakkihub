@@ -1622,4 +1622,9 @@
   <string name="setting_provider_page_remove_provider_override">プロバイダーのオーバーライドを削除</string>
   <string name="error_card_copy_message">エラーメッセージをコピー</string>
   <string name="chat_page_chat_options">チャットオプション</string>
+  <string name="export_to_file">ファイルにエクスポート</string>
+  <string name="export_import_failed">インポートに失敗しました: %s</string>
+  <string name="chat_page_export_failed">エクスポートに失敗しました: %1$s</string>
+  <string name="assistant_page_memory_export_success">記憶をエクスポートしました</string>
+  <string name="assistant_page_memory_import_result">追加: %1$d、更新: %2$d、変更なし: %3$d、スキップ: %4$d</string>
 </resources>

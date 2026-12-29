@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207。
 
 <a id="c10"></a>
 
@@ -295,3 +295,13 @@
 - 理由：requery 默认的 `onCorruption` 会在任何 SQLITE_CORRUPT（包括仅 FTS5 倒排索引与内容不一致的 SQLITE_CORRUPT_VTAB）时删除 `rikka_hub` 与 `-wal`/`-shm`，下次打开就是空库，全部对话丢失；搜索索引是派生数据，坏了只该重建索引。主库本身损坏时保留原文件，让打开失败进入安全模式，用户仍可导出数据。
 - 合并注意：本分支的 `searchMessages`、`searchMessagesOfAssistants`、`searchMessagesForModel`、`searchMessagesOfAssistantsForModel` 都包在 `withIndexRecovery` 内，`filterSearch` 的 C68/C154 过滤和 C180 落单代理字符处理保持不变。`rebuildAllIndexes` 必须同时保留 `markRebuildStarted`/`markRebuildFinished` 才能在重建被杀后由启动自检重来；`withIndexRecovery` 触发的后台重建同样会写这两个标记。`appScope` 是构造参数新增项，两个 instrumented 测试构造点已同步。不新增表或列，不改 schema、`Settings` 或备份格式。
 - 测试：`MessageIndexCorruptionTest` 3 条 JVM 用例覆盖 `ok`、仅 FTS5 错误、混合主库错误与无关 FTS5 表；`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`:app:testGithubDebugUnitTest` 907 通过；没有连接设备，设备版 `MessageIndexCorruptionTest` 待连机补跑。
+
+<a id="c207"></a>
+
+## C207 记忆导出与导入
+
+- 来源：上游 `1792d746f`（Refs #2463）。
+- 落点：新增 `data/export/MemorySerializer.kt`，按旧 `ExportData` 顶层形状读写 JSON（`version: 1`、`type: "memory"`、`data.files`，字段为 `path`、`content`、`updatedAt`）；`MemoryRepository` 增加 `MemoryImportResult`、`MAX_IMPORT_BYTES` 与 `importFiles`，按路径合并、同名覆盖、保留本地独有文件，跳过非法路径和超过 1MB 的单文件，且不受 48KB 写入上限限制；`AssistantDetailVM` 增加 `awaitMemoryId()`，在选文件返回后等设置加载再定位记忆库，并提供导出与导入方法；`AssistantMemoryPage` 右上角菜单增加导入、导出，导出名为 `memory_<助手名或 global>_<date>.json`；四份 locale 增加 `export_to_file`、`export_import_failed`、`chat_page_export_failed`、`assistant_page_memory_export_success`、`assistant_page_memory_import_result` 五条文案。
+- 理由：记忆库是用户可迁移的 Markdown 文件集合，换设备或换助手时需要整库导出并按路径合并导入；旧版本迁移来的单文件可能超过 48KB 写入上限，导入不能因此把它丢掉。
+- 合并注意：只重建记忆需要的小信封和 JSON 配置，不恢复 C157 删除的 `ExportSerializer`、模式注入或世界书；导入只写 `memory_file`，不改 Room、`Settings` 或备份格式，也不清理本地未出现在归档中的文件。`updatedAt` 只接受 1 到当前时间，其余使用导入时间；重复路径按最后一次覆盖计算；非法路径与超过 1MB 的文件计入跳过数。导出文件名会把 `\ / : * ? " < > |` 替换为下划线；导入选择使用 `*/*`，不依赖文件管理器识别 JSON 类型。导出和导入成功/失败提示沿用现有 toast 机制，导出前需等待 `awaitLoaded()` 定位当前助手记忆库。
+- 测试：`MemorySerializerTest` 2 条（导出后读回、其他格式拒绝），`MemoryRepositoryTest` 新增 2 条（按路径合并且保留本地文件、超过写入上限仍可导入）；`:app:testGithubDebugUnitTest` 924、`:search:testDebugUnitTest` 28、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:assembleGithubDebugAndroidTest`、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备验证 SAF 文件选择与导入导出界面。

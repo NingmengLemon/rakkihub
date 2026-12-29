@@ -1622,4 +1622,9 @@
   <string name="setting_provider_page_remove_provider_override">移除提供商重写</string>
   <string name="error_card_copy_message">复制错误消息</string>
   <string name="chat_page_chat_options">对话选项</string>
+  <string name="export_to_file">导出到文件</string>
+  <string name="export_import_failed">导入失败：%s</string>
+  <string name="chat_page_export_failed">导出失败：%1$s</string>
+  <string name="assistant_page_memory_export_success">记忆已导出</string>
+  <string name="assistant_page_memory_import_result">新增 %1$d，更新 %2$d，未变化 %3$d，跳过 %4$d</string>
 </resources>
