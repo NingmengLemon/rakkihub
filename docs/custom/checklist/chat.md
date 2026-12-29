@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200。
 
 <a id="c35"></a>
 
@@ -850,3 +850,13 @@
 - 理由：返回动画期间旧页面仍留在组合里，输入框不会自行失焦；抽屉的 `isOpen` 要等展开动画结束才变化，期间键盘和光标手柄会盖在抽屉上。
 - 合并注意：保留本地 `NavContext` 的 `clearAndNavigate`、`Navigator` 构造调用与 `ChatPage` 的大屏抽屉逻辑；只在 `popBackStack` 前触发收键盘，不影响导航栈内容。没有持久化或数据变化。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未连设备验证动画期间的键盘表现。
+
+<a id="c200"></a>
+
+## C200 逗号小数点语言的数值设置
+
+- 来源：上游 `b9d502933`（#2486）。
+- 落点：`AssistantBasicPage` 的 Temperature、Top P 输入改用 `parseDecimalOrNull()`，在解析前把逗号替换为句点；背景不透明度直接用 `(it * 100).roundToInt() / 100f`，不再经过 `toFixed(2)` 字符串；删除未使用的 `toFixed` 导入。
+- 理由：芬兰语、德语等语言的数字键盘会输出逗号小数点，`toFloatOrNull()` 解析失败后总是回退到默认值（背景不透明度回退到 100%）。
+- 合并注意：只影响三位设置的输入解析，不改 `Assistant` 存储字段和默认值，也不改模型参数序列化；保留 `roundToInt()` 导入。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未在逗号小数点系统语言下实机输入验证。
