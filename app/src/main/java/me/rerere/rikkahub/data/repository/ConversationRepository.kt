@@ -43,6 +43,7 @@ import me.rerere.rikkahub.utils.splitSqliteMergedSurrogates
 import java.time.Instant
 import kotlin.uuid.Uuid
 
+private const val SAVE_NODES_BATCH_SIZE = 32
 private const val TAG = "ConversationRepository"
 
 class ConversationRepository(
@@ -718,9 +719,12 @@ class ConversationRepository(
     }
 
     private suspend fun saveMessageNodes(conversationId: String, nodes: List<MessageNode>) {
-        messageNodeDAO.insertAll(
-            nodes.mapIndexed { index, node -> node.toMessageNodeEntity(conversationId, index) }
-        )
+        // 分批序列化和写入：长对话整份 JSON 可能有几十 MB，不能一次全部放在内存里
+        nodes.withIndex().chunked(SAVE_NODES_BATCH_SIZE).forEach { batch ->
+            messageNodeDAO.insertAll(
+                batch.map { (index, node) -> node.toMessageNodeEntity(conversationId, index) }
+            )
+        }
     }
 
     /** 只写一个消息节点，供生成期间的定期保存使用；返回落库 JSON 的字符数。 */

@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203。
 
 <a id="c35"></a>
 
@@ -880,3 +880,13 @@
 - 理由：App 技能目录只挂载在本地工作区 rootfs，只绑定 SSH 或云沙箱时模型会把技能写到远程 `/skills`，技能不会出现在列表且没有提示；本分支有 SSH 工作区与本地技能目录，同样适用。
 - 合并注意：仅改资产文案，不改 `SkillManager`、`use_skill`、技能目录挂载或工具实现；本地关闭了云沙箱但仍保留 SSH，说明中的云沙箱限制不影响它。无持久化变化。
 - 测试：markdownlint 与 `:app:assembleGithubDebug` 通过；纯提示词资产无单测。
+
+<a id="c203"></a>
+
+## C203 长对话请求体与消息保存内存优化
+
+- 来源：上游 `7b028a40c`。
+- 落点：新增 `core/ai` 的 `json` 扩展 `JsonElement.toJsonRequestBody()`，使用 `encodeToStream` 写入 okio `Buffer`，替换 Claude、Google、Interactions、Chat Completions、Responses 五个 provider 的请求体编码；`ConversationRepository.saveMessageNodes` 按每 32 个节点分批序列化写入，逐批调用 `toMessageNodeEntity`。
+- 理由：请求体包含完整历史和图片 base64，先编码为字符串再转字节会同时占用多份大块内存，长对话容易 OOM；保存整段会话时一次性生成全部节点 JSON 也有同样问题。
+- 合并注意：新增 `JsonRequestBodyTest` 核对编码字节、Content-Length 与可重复写；保留 C36 的附件相对地址转换、C50 的 `upsertMessageNode` 和 C180 的 `replaceLoneSurrogates`，只在外层分批；保留 C96 删除的请求头、C139 的 debug-only 请求体日志、C59/C61 的流错误处理。请求内容与数据库结构不变。
+- 测试：`:ai:testDebugUnitTest`（含 `JsonRequestBodyTest`）、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过。
