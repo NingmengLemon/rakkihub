@@ -1,6 +1,6 @@
 # 明细：平台、构建与品牌
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210。
 
 <a id="c7"></a>
 
@@ -277,3 +277,13 @@
 - 理由：新插画的配色、轮廓、描边等 24dp 单色方案辨识度不足，正式小图标需要专门设计；先用低成本的镜像与官方版区分，避免继续占用当前批次。
 - 合并注意：只改通知栏小图标；launcher、关于页插画、Web 与文档图标保持 C90/C92/C94 的结果。上游以后更新 `ic_stat_rikkahub` 时与本项冲突，保留本地镜像；将来如果制作正式小图标，再整体替换并同步 C90/C94 与本项。通知栏只读取 alpha，镜像保留透明眼睛，不影响单色渲染。
 - 测试：五个密度的尺寸、RGBA 与 alpha 左右镜像逐文件核对；`:app:assembleGithubDebug`、markdownlint 通过；未连设备核对 Live Update 实际显示。
+
+<a id="c210"></a>
+
+## C210 MCP 标题改为连接器 (MCP)
+
+- 来源：上游 `dc85b8eeb` 与 `20de8ce43`。
+- 落点：四份 Android locale 同步更新 `assistant_page_tab_mcp`、`mcp_picker_title`、`setting_mcp_page_title`、`setting_page_mcp` 四条标题文案，英文为 Connectors (MCP)，简中为连接器 (MCP)，繁中为連接器 (MCP)，日文为コネクタ (MCP)；Web 的 `web-ui/app/locales/en-US/input.json` 与 `zh-CN/input.json` 同步 `mcp.title`。
+- 理由：让聊天加号面板、MCP 选择器、设置入口、详情页与 Web 选择器统一使用“连接器 (MCP)”命名，和上游一致。
+- 合并注意：只改标题显示，不改任何 key、图标、描述文案、MCP 配置结构或功能；本地只维护四份 Android locale 与两份 Web locale，不补上游其它语言。与 C150/C153 的 MCP 文案规则并存，后续新增 MCP 标题保持这一命名。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 924、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备核对各入口的标题显示。
