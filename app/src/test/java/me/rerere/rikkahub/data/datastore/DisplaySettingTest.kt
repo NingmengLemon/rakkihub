@@ -35,4 +35,19 @@ class DisplaySettingTest {
         )
         assertFalse(JsonInstant.decodeFromString(DisplaySetting.serializer(), encoded).terminalTwoRowKeys)
     }
+
+    @Test
+    fun `old display settings default diff auto wrap off`() {
+        val setting = JsonInstant.decodeFromString(DisplaySetting.serializer(), "{}")
+        assertFalse(setting.diffAutoWrap)
+    }
+
+    @Test
+    fun `diff auto wrap round trips`() {
+        val encoded = JsonInstant.encodeToString(
+            DisplaySetting.serializer(),
+            DisplaySetting(diffAutoWrap = true),
+        )
+        assertTrue(JsonInstant.decodeFromString(DisplaySetting.serializer(), encoded).diffAutoWrap)
+    }
 }

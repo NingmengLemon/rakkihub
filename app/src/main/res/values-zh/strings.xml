@@ -556,6 +556,8 @@
   <string name="setting_display_page_code_block_auto_collapse_title">代码块自动折叠</string>
   <string name="setting_display_page_code_block_auto_wrap_desc">自动换行代码块中的长行</string>
   <string name="setting_display_page_code_block_auto_wrap_title">代码块自动换行</string>
+  <string name="setting_display_page_diff_auto_wrap_desc">自动换行差异视图中的长行</string>
+  <string name="setting_display_page_diff_auto_wrap_title">差异视图自动换行</string>
   <string name="setting_display_page_confirm_stop_generation_desc">停止回复前先询问，以免误触取消该回复</string>
   <string name="setting_display_page_confirm_stop_generation_title">停止生成前确认</string>
   <string name="setting_display_page_create_new_conversation_on_start_desc">当应用启动时，自动创建一个新的对话</string>

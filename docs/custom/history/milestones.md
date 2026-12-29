@@ -2,6 +2,13 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-29 Diff 视图可切换自动换行（C206）
+
+- `DisplaySetting` 新增 `diffAutoWrap`（默认关闭），设置 → 显示设置增加开关，四份 locale 同步两条文案；编辑文件工具摘要与预览读取该设置传给 `DiffView`。
+- 开启时移除横向滚动与 `IntrinsicSize.Max`，按可用宽度折行，并用实际等宽字形宽度做 `TextIndent` 悬挂缩进，把 `+`/`-`/空格正文前缀留在固定列；关闭时保持原布局。C83 的 2000 字符截断保留。
+- 每行保持单个可选 `Text`，不拆成前缀和正文两个选择节点，避免 `SelectionContainer` 复制时插入额外换行。
+- 测试：`:ui:testDebugUnitTest` 9 条、app 915 条、ai 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 通过；开发机 debug 包运行 `DiffViewWrapTest` 2 条通过（换行后续行有缩进、关闭换行保持单行）。未在设备上自动验证选择复制与超长行性能。
+
 ## 2026-12-29 上游优先修复批（C198-C205）
 
 - 移植 2026-12-29 上游调研中的优先项：WebView 渲染进程崩溃恢复与重建、切换界面提前收键盘、逗号小数点数值设置、块级公式选中复制与 bettertext v0.1.8、skill-creator 只写本地工作区、长对话请求体流式编码与 32 节点批量保存、OpenRouter admission 429 窄重试、MCP OAuth 地址变化清理与授权中止。

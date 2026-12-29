@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206。
 
 <a id="c35"></a>
 
@@ -900,3 +900,13 @@
 - 理由：OpenRouter 核实余额超时会直接返回 429 且请求未发给模型，长任务不应整轮中断；其它 429 限速仍按 C61 的既有分类和退避处理。
 - 合并注意：保留 C61 的 `LlmFailureCode`、`retryAfterMs`、码表重试、jitter、`maxDelay` 与 `Retry-After` 规则，以及 C75 默认关闭自动重试；不照搬上游 `RetryPolicy` 结构，不改变 `shouldRetry` 对普通 429 的处理；不引入 SSE/Provider diff，因为本地 C59/C99 的 `parseErrorDetail().withResponse()` 与 `toHttpException` 路径已经保留状态码，本项只补 `limit_source`。新增文案只落四份 locale，没有持久化变化。
 - 测试：`:ai:testDebugUnitTest`（`RetryTest`、`ErrorParserTest`、`JsonRequestBodyTest`）、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未用真实 OpenRouter 429 样本验证。
+
+<a id="c206"></a>
+
+## C206 Diff 视图可切换自动换行与符号悬挂缩进
+
+- 来源：用户需求；2026-12-29 的 DiffView 自动换行评估（[`design/diff-wrap.md`](../design/diff-wrap.md)）确定用显示设置开关控制，并保留横向滚动模式。
+- 落点：`DisplaySetting` 增加 `diffAutoWrap`（默认 false，无新 DataStore key）；`SettingPreferencesUIPage` 在代码块自动换行下方增加「差异视图自动换行」开关，四份 locale 增加两条文案；`DiffView` 增加 `autoWrap: Boolean = false`，`WorkspaceToolUIs` 的编辑文件工具摘要与预览读取 `LocalSettings.current.displaySetting.diffAutoWrap` 传入。开启时 `Column` 改用 `fillMaxWidth()` 并移除 `horizontalScroll`、`IntrinsicSize.Max`，每行 `Text` 设 `softWrap = true`；`+`、`-` 和上下文行开头空格用 `TextIndent(restLine = ...)` 做悬挂缩进，宽度用 `TextMeasurer` 按当前等宽样式量取 `+` 的实际宽度；`+++`/`---`、`@@`、`\ No newline...` 与空行不缩进。关闭时保持原有横向滚动与单行显示。C83 的 2000 字符截断保留。
+- 理由：手机窄屏看 diff 时横向滚动需要左右拖动，直接 `softWrap` 又会让续行回到行首，符号和正文混在一起；按实际前缀宽度做悬挂缩进可让续行对齐正文。开关保留原有的横向滚动模式，避免改变依赖拖动看长行的使用习惯。
+- 合并注意：不要把前缀和正文拆成两个可选 `Text`，否则 `SelectionContainer` 会在选择节点之间插入换行，复制变成 `+\n代码`；当前每行仍是单个包含原始 diff 行的 `Text`，复制内容不变，`SelectionContainer`（C168.3）保留。`TextIndent` 只影响排版，不改文本内容。C83 截断在换行模式下也要保留，避免 2000 字符折成大量视觉行。缺少前缀的文件头、hunk 头、无换行提示保持原样。行背景、高亮色、截断提示与调用方 `modifier` 的语义不变。
+- 测试：`:ui:testDebugUnitTest` 9 条（`DiffViewTest` 的前缀判定与截断）、`:app:testGithubDebugUnitTest` 915 条（`DisplaySettingTest` 的默认关闭与序列化往返）、`:ai:testDebugUnitTest` 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 检查通过；`DiffViewWrapTest` 在 K60 开发机 debug 包运行 2 条，验证开启换行后长行折成多行且续行起点大于 0、关闭换行后仍为单行（测试通过 UiAutomation 以 shell 身份启动 `ComponentActivity`，绕过 MIUI 对后台启动测试 Activity 的拦截）。未在设备上自动验证长按选择复制，也未测 2000 字符长行的换行性能；选择与复制保持单 `Text` 结构，不做额外节点拆分。

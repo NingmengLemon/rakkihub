@@ -546,6 +546,8 @@
   <string name="setting_display_page_code_block_auto_collapse_title">コードブロックの自動折りたたみ</string>
   <string name="setting_display_page_code_block_auto_wrap_desc">コードブロック内の長い行を自動的に折り返す</string>
   <string name="setting_display_page_code_block_auto_wrap_title">コードブロックの自動折り返し</string>
+  <string name="setting_display_page_diff_auto_wrap_desc">差分の長い行を自動で折り返す</string>
+  <string name="setting_display_page_diff_auto_wrap_title">差分の自動折り返し</string>
   <string name="setting_display_page_confirm_stop_generation_desc">返信を停止する前に確認し、誤タップでキャンセルされないようにします。</string>
   <string name="setting_display_page_confirm_stop_generation_title">停止前に確認</string>
   <string name="setting_display_page_create_new_conversation_on_start_desc">アプリ起動時に新しい会話を自動作成する</string>

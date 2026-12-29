@@ -32,6 +32,7 @@ import me.rerere.ai.ui.metadataAs
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import androidx.compose.ui.res.stringResource
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ComputerTerminal01
 import me.rerere.hugeicons.stroke.FileAdd
@@ -90,6 +91,7 @@ object EditFileToolUI : ToolUIRenderer {
     override fun Summary(context: ToolUIContext) {
         val diff = remember(context) { diffOf(context) } ?: return
         val stats = remember(diff) { parseDiffStats(diff) }
+        val autoWrap = LocalSettings.current.displaySetting.diffAutoWrap
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -110,6 +112,7 @@ object EditFileToolUI : ToolUIRenderer {
             modifier = Modifier.fillMaxWidth(),
             maxLines = SUMMARY_MAX_LINES,
             showFileHeader = false,
+            autoWrap = autoWrap,
         )
     }
 
@@ -121,6 +124,7 @@ object EditFileToolUI : ToolUIRenderer {
             return
         }
         val stats = remember(diff) { parseDiffStats(diff) }
+        val autoWrap = LocalSettings.current.displaySetting.diffAutoWrap
         Column(
             modifier = Modifier
                 .fillMaxHeight(0.8f)
@@ -154,6 +158,7 @@ object EditFileToolUI : ToolUIRenderer {
             DiffView(
                 diff = diff,
                 modifier = Modifier.fillMaxWidth(),
+                autoWrap = autoWrap,
             )
         }
     }

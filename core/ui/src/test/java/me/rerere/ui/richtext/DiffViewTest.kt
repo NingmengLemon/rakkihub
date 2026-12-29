@@ -1,6 +1,7 @@
 package me.rerere.ui.richtext
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,5 +31,20 @@ class DiffViewTest {
 
         assertTrue(shown.length <= MAX_DIFF_LINE_CHARS + 1)
         assertTrue(shown.endsWith("…"))
+    }
+
+    @Test
+    fun `only hunk body lines get a sign gutter`() {
+        assertTrue(diffLineHasPrefix("+added"))
+        assertTrue(diffLineHasPrefix("-removed"))
+        assertTrue(diffLineHasPrefix(" context"))
+        assertTrue(diffLineHasPrefix("+"))
+        assertTrue(diffLineHasPrefix(" "))
+
+        assertFalse(diffLineHasPrefix("+++ b/file.kt"))
+        assertFalse(diffLineHasPrefix("--- a/file.kt"))
+        assertFalse(diffLineHasPrefix("@@ -1,2 +1,3 @@"))
+        assertFalse(diffLineHasPrefix("\\ No newline at end of file"))
+        assertFalse(diffLineHasPrefix(""))
     }
 }
