@@ -13,12 +13,12 @@
 | [`locale.md`](locale.md) | 四份 locale 的增删文案与品牌改写 |
 | [`prompts.md`](prompts.md) | 各功能默认提示词的现状、重写计划与压缩提示词草稿 |
 | [`backup/`](backup/README.md) | 官方备份的导入与导出：恢复链路、导入器、验收 |
-| [`design/`](design/b1-step-commits.md) | 设计稿：B1/B2 的 step 级提交与失败投影、C87 文件级 OCR 派生数据、stdio MCP、MCP 工具失败重试、Gradle 模块目录布局、跨协议思考签名重放、上下文注入 |
+| [`design/`](design/b1-step-commits.md) | 设计稿：B1/B2 的 step 级提交与失败投影、C87 文件级 OCR 派生数据、stdio MCP、MCP 工具失败重试、Gradle 模块目录布局、跨协议思考签名重放、上下文注入、[多工作区前置基础设施](design/multi-workspace-prerequisites.md)、[DiffView 自动换行评估](design/diff-wrap.md) |
 | [`roadmap.md`](roadmap.md) | 定位、阶段划分、条目索引与依赖、独立更新、分发与合规 |
 | [`history/`](history/) | 已完成的落地记录、上游查看点与 issue 调研 |
 | [`audit/`](audit/) | DSH 对照审计 |
 
-大的上游同步可以另建一份作业单放在 `upstream/`，合并落地后删除；当前作业单是 [`2026-12-29.md`](upstream/2026-12-29.md)，记录本批优先移植项、后续批次决定与多工作区前置清单。
+大的上游同步可以另建一份作业单放在 `upstream/`，合并落地后删除；当前没有作业单，所以那个目录不存在。
 
 ## 分支模型
 
@@ -63,7 +63,7 @@ git log --oneline <上次查看点>..upstream/master
 
 ### 上次查看点
 
-上游 `upstream/master` 已到 `fa19282c3`（2026-12-29，3.4.1 之后的 39 个提交，本轮区间共 40 个提交），本地 `ref` 也已快进到同一点并同步到 `origin/ref`；下一次查看从 `fa19282c3` 之后开始。本轮只做了调研，尚未移植新项，优先候选、评估项与不适用提交见 [`history/upstream.md`](history/upstream.md)。
+上游 `upstream/master` 已到 `fa19282c3`（2026-12-29，3.4.1 之后的 39 个提交，本轮区间共 40 个提交），本地 `ref` 也已快进到同一点并同步到 `origin/ref`；下一次查看从 `fa19282c3` 之后开始。本轮优先项已移植为 C198-C205，用户决定、后续批次与评估产物见 [`history/upstream.md`](history/upstream.md) 及 `design/` 下的对应文档。
 
 ## 定制原则
 

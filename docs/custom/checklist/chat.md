@@ -869,7 +869,7 @@
 - 落点：`MathBlock` 把 `LatexBlock` 放进 `BetterText` 的 `ComposableInline`，`altText` 为 `$$...$$`，使选择容器能选中并复制公式源码；`gradle/libs.versions.toml` 的 bettertext 从 v0.1.6 升到 v0.1.8；新增 `MathBlockSelectionTest` androidTest。
 - 理由：`LatexBlock` 直接绘制不进入选择容器，长按选不中，全选也会漏掉；升级 bettertext 同时修复选中文字后持续重组的性能问题。
 - 合并注意：公式仍按本地字号、颜色与居中布局渲染，居中、编号与横向滚动行为依赖 BetterText；与 C168 选择容器、C121 SVG 内联预览、C82 Markdown 渲染一起验证。androidTest 需要设备，不伪造设备结果；不新增文案或持久化字段。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；androidTest 仅编译/登记，未连设备。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:compileGithubDebugAndroidTestKotlin`、spotless、markdownlint 通过；androidTest 仅编译，未连设备运行。
 
 <a id="c202"></a>
 

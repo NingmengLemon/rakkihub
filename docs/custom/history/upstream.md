@@ -4,7 +4,7 @@
 
 ## 上次查看点
 
-上游 `upstream/master` 到 `fa19282c3`（2026-12-29，3.4.1 之后的 39 个提交，本轮区间共 40 个提交）。2026-12-29 查看 `411cda2ca..fa19282c3`，本轮只做调研，尚未移植新项；本地 `ref` 镜像已快进到 `fa19282c3`，`origin/ref` 已同步。
+上游 `upstream/master` 到 `fa19282c3`（2026-12-29，3.4.1 之后的 39 个提交，本轮区间共 40 个提交）。2026-12-29 查看 `411cda2ca..fa19282c3`，同日随后移植优先项 C198-C205；本地 `ref` 镜像已快进到 `fa19282c3`，`origin/ref` 已同步。
 
 ### 2026-12-29 3.4.1 之后
 
@@ -14,6 +14,9 @@
 - 评估后决定：`52073b7f1`、`d02925f23`、`ee8079944` 一组把 ChatGPT 登录迁到官方 SIWC，改走 `api.openai.com/v1`，旧登录失效且移除 Codex 用量/计划展示，需保留 C160 与 C86 并处理凭据导出、分享和 C190 退场；`194e83f1b`、`f9b7ba02c` 长附件按需读取与按内容识别文本，需按 C32/C36/C87/C51/C72 改造并拆阶段；`4da52bd79` 快速模型自动审批，C60/C97/C65/C98 审批状态机和持久化兼容风险高，若实现应默认关闭；`62a77fa9c` MCP 迁 mcp4k，以及 `0fd273067` 头像与信息、`f9d2df555` 工具图标标题、`abf370ac8` MCP 技能、`90c6ba1a3` 详情页工具列表，依赖 C111 stdio 与 C120/C123/C126 双路径，需整组评估；`ad431bc5b` 多工作区绑定依赖本地尚未移植的共享存储与后台 shell，需拆数据模型和工具层；`dc85b8eeb`、`20de8ce43` MCP 标题改「连接器 (MCP)」是命名决定，本地只有四份 Android locale 与两份 Web locale；`9c2afcaa0` AnySearch 新搜索服务要补官方兼容出口裁剪，`87a191901` DeepSeek 置顶要同 C95 保留 RikkaHub 搜索的决定分开；`1792d746f` 记忆导出导入需绕开已删除的 ExportSerializer；`db68fa6d4` 提供商类别筛选与本地 C3 改造及已删提供商常量冲突；`244cbe0ab` 依赖批次按本地基线逐项评估，评估时跳过 Firebase 与 mcp4k。
 - 不移植或已覆盖：`559c1dafc` 不适用，C173/C174 已让 Gemini/Vertex 使用 `parametersJsonSchema` 全量 schema，不要恢复黑名单、白名单或删 `removeElements`；`051cadede`、`a9295d9fa`、`95a26fa4b` 赞助商提供商与 README，C3/C39/C159 已移除；`179cf36be`、`26c320077` 压缩卡住与流式完整性，主体由 C51/C72/C43/C71/C59 覆盖，只有个别 decoder 小修正可另抽；`ded60289b` 长 diff 行崩溃由 C83 覆盖；`439e2fd5e`、`a8857476b` 云沙箱不适用，缺前置且需本地 Room 36 与官方兼容裁剪；`52656fa1f` Web 发送后置顶本地无功能；`3e70c0115` 版本号由 C48 自管；`920ad00cb`、`d13986710` 文档迁移与域名跳过。
 - 后续注意：本批可能改变持久化形状的是 ChatGPT SIWC 的 `chatGPTRegistrations` 新 Settings 字段和 DataStore key，多工作区 `extraWorkspaceIds`，云沙箱 Room 36，快速模型自动审批新增 `enable_tool_auto_approval` DataStore key 与 `Settings.enableToolAutoApproval` 并改动 `ToolApprovalState` 序列化（`Pending` 带 `reason`、新增 `AutoApproved`），MCP 组 `0fd273067` 给 `McpCommonOptions` 加 `serverInfo`、给 `McpTool` 加 `title`，`abf370ac8` 给 `McpCommonOptions` 加 `skills`，这些随 `Settings.mcpServers` 持久化；决定前不改结构。`ref` 不承载本地提交。
+- 处理结果：优先候选落地为 C198-C205。C198 只取 WebView 渲染进程崩溃修复，默认开启 HTML/SVG 预览不采用，代码块预览仍手动切换；C203 保留 C36/C50/C180/C96/C139/C59/C61 的本地结构并新增分批保存；C204 为窄移植，保留 C61 码表与 C75 默认关闭，只补 `limit_source` 识别、admission 退避和状态文案；C205 只取 OAuth 地址变化清理、授权中止与清除锁安全子集，未引入 mcp4k、服务器信息/头像或 OAuth 详情页 UI。
+- 用户决定（2026-12-29）：ChatGPT SIWC 登录迁移不做，之后考虑把现有 ChatGPT 与 Grok 登录一起精简；长附件预计要做，放后续批次单独评估；快速模型自动审批确定不做；多工作区绑定先整理尚未移植的基础设施，之后重新评估；MCP 除 C205 外的全量迁移与后续增强放后续批次重新评估；其余可选功能留到之后重新展开评估。
+- 评估产物：多工作区前置清单见 [`design/multi-workspace-prerequisites.md`](../design/multi-workspace-prerequisites.md)；DiffView 自动换行可行性见 [`design/diff-wrap.md`](../design/diff-wrap.md)，尚未实现。
 
 ### 2026-12-21 3.4.0 之后
 

@@ -2,6 +2,13 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-29 上游优先修复批（C198-C205）
+
+- 移植 2026-12-29 上游调研中的优先项：WebView 渲染进程崩溃恢复与重建、切换界面提前收键盘、逗号小数点数值设置、块级公式选中复制与 bettertext v0.1.8、skill-creator 只写本地工作区、长对话请求体流式编码与 32 节点批量保存、OpenRouter admission 429 窄重试、MCP OAuth 地址变化清理与授权中止。
+- C198 未启用代码块 HTML/SVG 默认预览；C204 保留 C61 码表与 C75 默认关闭；C205 不包含 mcp4k 迁移与服务器头像/信息 UI。
+- 记录用户决定与后续批次：ChatGPT/Grok 现有登录后续精简评估，长附件后续批次，自动审批不做，多工作区绑定先整理前置基础设施，MCP 其余更新后续重新评估；多工作区清单与 DiffView 自动换行评估分别进入 `design/` 文档，未实现代码。
+- 测试：`:ai:testDebugUnitTest` 466 条、`:app:testGithubDebugUnitTest` 913 条、`:app:assembleGithubDebug`、`:app:compileGithubDebugAndroidTestKotlin`、spotless、markdownlint、`i18n list --missing`（app 0/1620、ui 0/32）通过；未连设备验证崩溃恢复、键盘、OAuth 与选择复制。
+
 ## 2026-12-29 通知栏小图标水平镜像（C197）
 
 - 为通知栏小图标 `ic_stat_rikkahub` 的五个密度做逐像素水平镜像；Live Update、普通通知与前台服务自动跟随，launcher、关于页插画、Web 与文档图标不动。
