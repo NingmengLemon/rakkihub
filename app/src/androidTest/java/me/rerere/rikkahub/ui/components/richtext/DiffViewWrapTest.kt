@@ -32,8 +32,8 @@ class DiffViewWrapTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private val longLine = "+" + "x".repeat(80)
-    private val diff = "--- a/demo.kt\n+++ b/demo.kt\n@@ -1,1 +1,1 @@\n-old line\n$longLine"
+    private val longLine = "x".repeat(80)
+    private val diff = "--- a/demo.kt\n+++ b/demo.kt\n@@ -24,1 +24,1 @@\n-old line\n+$longLine"
     private var hostActivity: ComponentActivity? = null
 
     @Before
@@ -66,13 +66,14 @@ class DiffViewWrapTest {
     }
 
     @Test
-    fun wrapKeepsSignInGutter() {
+    fun wrapLeavesGutterBeforeCode() {
         setDiff(autoWrap = true)
 
         val layout = compose.onNodeWithText(longLine).textLayout()
         assertTrue(layout.lineCount > 1)
-        val secondLineLeft = layout.getBoundingBox(layout.getLineStart(1)).left
-        assertTrue("second line starts at $secondLineLeft", secondLineLeft > 0f)
+        val codeLeft = compose.onNodeWithText(longLine).fetchSemanticsNode().boundsInRoot.left
+        val padding = 8f * checkNotNull(hostActivity).resources.displayMetrics.density
+        assertTrue("code starts after the gutter at $codeLeft (padding $padding)", codeLeft > padding)
     }
 
     @Test
@@ -81,6 +82,17 @@ class DiffViewWrapTest {
 
         val layout = compose.onNodeWithText(longLine).textLayout()
         assertEquals(1, layout.lineCount)
+    }
+
+    @Test
+    fun lineNumbersAndDiffMarkersStayOutOfSelectionText() {
+        setDiff(autoWrap = true)
+
+        compose.onNodeWithText("old line").assertExists()
+        compose.onNodeWithText(longLine).assertExists()
+        compose.onNodeWithText("-old line").assertDoesNotExist()
+        compose.onNodeWithText("+$longLine").assertDoesNotExist()
+        compose.onNodeWithText("24").assertDoesNotExist()
     }
 
     private fun setDiff(autoWrap: Boolean) {

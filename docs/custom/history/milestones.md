@@ -2,12 +2,13 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
-## 2026-12-29 Diff 视图可切换自动换行（C206）
+## 2026-12-29 Diff 视图 VS Code 风格行号与自动换行（C206）
 
-- `DisplaySetting` 新增 `diffAutoWrap`（默认关闭），设置 → 显示设置增加开关，四份 locale 同步两条文案；编辑文件工具摘要与预览读取该设置传给 `DiffView`。
-- 开启时移除横向滚动与 `IntrinsicSize.Max`，按可用宽度折行，并用实际等宽字形宽度做 `TextIndent` 悬挂缩进，把 `+`/`-`/空格正文前缀留在固定列；关闭时保持原布局。C83 的 2000 字符截断保留。
-- 每行保持单个可选 `Text`，不拆成前缀和正文两个选择节点，避免 `SelectionContainer` 复制时插入额外换行。
-- 测试：`:ui:testDebugUnitTest` 9 条、app 915 条、ai 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 通过；开发机 debug 包运行 `DiffViewWrapTest` 2 条通过（换行后续行有缩进、关闭换行保持单行）。未在设备上自动验证选择复制与超长行性能。
+- `DisplaySetting` 新增 `diffAutoWrap`（默认关闭），设置 → 显示设置增加开关，四份 locale 同步两条文案；编辑文件工具摘要与预览读取该设置。
+- 新增 unified diff 解析模型，显示旧/新行号列、`+`/`-` 标记列和代码列，旧行、新行背景与标记色沿用 diff 颜色；多 hunk 之间画分隔线，无换行提示单独显示。
+- 行号与标记用 Canvas 绘制，每行只有代码正文是可选择 `Text`；复制只包含代码正文，不包含行号、`+`/`-` 或其他 diff 标记。换行与横向滚动两种模式都保留，滚动模式行号列固定、代码列共享滚动。
+- 审批前的片段 diff 隐藏行号，执行后的全文件 diff 显示真实行号；C83 的 2000 字符截断保留。
+- 测试：`:ui:testDebugUnitTest` 13 条（含 `UnifiedDiffTest` 5 条、`DiffViewTest` 3 条）、`:app:testGithubDebugUnitTest` 915 条、`:ai:testDebugUnitTest` 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 通过；开发机 debug 包运行 `DiffViewWrapTest` 3 条通过（换行多行、关闭换行单行、行号和标记不在选择文本节点中）。未在设备上自动验证长按选择复制与超长行性能。
 
 ## 2026-12-29 上游优先修复批（C198-C205）
 

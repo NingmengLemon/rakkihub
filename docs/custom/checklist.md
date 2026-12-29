@@ -207,7 +207,7 @@
 | C203 | [长对话请求体与消息保存内存优化](checklist/chat.md#c203) | 上游移植 |
 | C204 | [OpenRouter 余额核实 429 窄重试](checklist/chat.md#c204) | 上游移植 |
 | C205 | [MCP OAuth 地址变化清理与授权中止](checklist/workspace.md#c205) | 上游移植 |
-| C206 | [Diff 视图可切换自动换行与符号悬挂缩进](checklist/chat.md#c206) | 新增 |
+| C206 | [Diff 视图 VS Code 风格行号与自动换行](checklist/chat.md#c206) | 新增 |
 
 C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C207 起。
 

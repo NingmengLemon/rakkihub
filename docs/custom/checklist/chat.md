@@ -598,10 +598,10 @@
 ### C168.3 DiffView 与工具代码预览
 
 - 来源：延续 C168 的 surface 审计；不是上游提交。
-- 落点：`core/ui/.../richtext/DiffView.kt` 把内部 `Column` 包进 AndroidX `SelectionContainer`，覆盖 unified diff 行、截断提示；`CodeHighlightText.kt` 把高亮代码的 `Text` 包进 `SelectionContainer`，覆盖 search_web 详情 fallback JSON 和 workspace_read/write_file 文件摘要里的代码。工作区详情里的代码块走 `HighlightCodeBlock`（自带 BetterText 选择容器），本提交未改。
-- 理由：两者都是 Compose `Text`，`SelectableContent` 对它们无效；DiffView 和工具代码预览没有复制入口，长按选择是直接补充。横向滚动仍是 `Column` 自身的 `horizontalScroll`（在选择容器内）；选择容器包住整个 `Column`（含 clip/background/IntrinsicSize/padding）。长按后的拖动由行内 `Text` 的选区手势消费，普通拖动仍归横向滚动。
-- 合并注意：`DiffView` 的横向滚动、行截断和增减色背景不变；`CodeHighlightText` 的调用方（workspace 文件摘要、search 详情 fallback JSON）仍控制 maxLines/softWrap/overflow；`modifier` 仍作用在文本上，不作用于选择容器。没有新字符串或数据结构。`MaterialMarkdown` 默认代码块、浮动窗口代码块和工作区预览里的 Material 代码块仍不在本批；C168.2 仍缺列表里的 DiffView/CodeHighlightText 由本节补上。
-- 测试：`:app:compileGithubDebugKotlin`、`:ui:compileDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，DiffView 横向滚动加长按、工具代码预览的选择/复制未做设备点验。
+- 落点：`core/ui/.../richtext/DiffView.kt` 用 AndroidX `SelectionContainer` 覆盖 diff 的代码行，行号、增删标记与截断尾注不进入选择文本（当前行布局见 C206）；`CodeHighlightText.kt` 把高亮代码的 `Text` 包进 `SelectionContainer`，覆盖 search_web 详情 fallback JSON 和 workspace_read/write_file 文件摘要里的代码。工作区详情里的代码块走 `HighlightCodeBlock`（自带 BetterText 选择容器），本提交未改。
+- 理由：两者都是 Compose `Text`，`SelectableContent` 对它们无效；DiffView 和工具代码预览没有复制入口，长按选择是直接补充。行内长按拖动由代码 `Text` 的选区手势消费，普通拖动归横向滚动；行号和标记由 Canvas 绘制，不会混进选区。
+- 合并注意：`CodeHighlightText` 的调用方（workspace 文件摘要、search 详情 fallback JSON）仍控制 maxLines/softWrap/overflow；`modifier` 仍作用在文本上，不作用于选择容器。没有新字符串或数据结构。`MaterialMarkdown` 默认代码块、浮动窗口代码块和工作区预览里的 Material 代码块仍不在本批；C168.2 仍缺列表里的 DiffView/CodeHighlightText 由本节补上。C206 后续重做了 `DiffView` 的行布局，选择与复制边界以 C206 明细为准。
+- 测试：`:app:compileGithubDebugKotlin`、`:ui:compileDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试，工具代码预览的选择/复制未做设备点验；`DiffView` 的自动化覆盖见 C206。
 
 ### C168.4 MaterialMarkdown 默认代码块
 
@@ -903,10 +903,10 @@
 
 <a id="c206"></a>
 
-## C206 Diff 视图可切换自动换行与符号悬挂缩进
+## C206 Diff 视图 VS Code 风格行号与自动换行
 
-- 来源：用户需求；2026-12-29 的 DiffView 自动换行评估（[`design/diff-wrap.md`](../design/diff-wrap.md)）确定用显示设置开关控制，并保留横向滚动模式。
-- 落点：`DisplaySetting` 增加 `diffAutoWrap`（默认 false，无新 DataStore key）；`SettingPreferencesUIPage` 在代码块自动换行下方增加「差异视图自动换行」开关，四份 locale 增加两条文案；`DiffView` 增加 `autoWrap: Boolean = false`，`WorkspaceToolUIs` 的编辑文件工具摘要与预览读取 `LocalSettings.current.displaySetting.diffAutoWrap` 传入。开启时 `Column` 改用 `fillMaxWidth()` 并移除 `horizontalScroll`、`IntrinsicSize.Max`，每行 `Text` 设 `softWrap = true`；`+`、`-` 和上下文行开头空格用 `TextIndent(restLine = ...)` 做悬挂缩进，宽度用 `TextMeasurer` 按当前等宽样式量取 `+` 的实际宽度；`+++`/`---`、`@@`、`\ No newline...` 与空行不缩进。关闭时保持原有横向滚动与单行显示。C83 的 2000 字符截断保留。
-- 理由：手机窄屏看 diff 时横向滚动需要左右拖动，直接 `softWrap` 又会让续行回到行首，符号和正文混在一起；按实际前缀宽度做悬挂缩进可让续行对齐正文。开关保留原有的横向滚动模式，避免改变依赖拖动看长行的使用习惯。
-- 合并注意：不要把前缀和正文拆成两个可选 `Text`，否则 `SelectionContainer` 会在选择节点之间插入换行，复制变成 `+\n代码`；当前每行仍是单个包含原始 diff 行的 `Text`，复制内容不变，`SelectionContainer`（C168.3）保留。`TextIndent` 只影响排版，不改文本内容。C83 截断在换行模式下也要保留，避免 2000 字符折成大量视觉行。缺少前缀的文件头、hunk 头、无换行提示保持原样。行背景、高亮色、截断提示与调用方 `modifier` 的语义不变。
-- 测试：`:ui:testDebugUnitTest` 9 条（`DiffViewTest` 的前缀判定与截断）、`:app:testGithubDebugUnitTest` 915 条（`DisplaySettingTest` 的默认关闭与序列化往返）、`:ai:testDebugUnitTest` 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 检查通过；`DiffViewWrapTest` 在 K60 开发机 debug 包运行 2 条，验证开启换行后长行折成多行且续行起点大于 0、关闭换行后仍为单行（测试通过 UiAutomation 以 shell 身份启动 `ComponentActivity`，绕过 MIUI 对后台启动测试 Activity 的拦截）。未在设备上自动验证长按选择复制，也未测 2000 字符长行的换行性能；选择与复制保持单 `Text` 结构，不做额外节点拆分。
+- 来源：用户需求；VS Code inline 风格的行号、`+`/`-` 标记与自动换行布局，设计见 [`design/diff-wrap.md`](../design/diff-wrap.md)。
+- 落点：`DisplaySetting` 增加 `diffAutoWrap`（默认 false，无新 DataStore key）；`SettingPreferencesUIPage` 增加「差异视图自动换行」开关，四份 locale 增加两条文案；新增 `UnifiedDiff.kt` 把 unified diff 解析成行号、增删类型、代码正文、hunk 分隔与无换行提示；`DiffView` 显示旧/新行号列、标记列和代码列，行号与标记用 Canvas 绘制，行背景与标记色沿用 diff 颜色，代码列是唯一可选中的 `Text`；保留换行与横向滚动两种布局。`WorkspaceToolUIs` 在编辑文件摘要与预览读取 `diffAutoWrap` 传入 `autoWrap`，并用 `context.tool.isExecuted` 传给 `showLineNumbers`。C83 的 2000 字符截断保留。
+- 理由：VS Code inline 风格便于看清增删行对应的旧、新行号；手机窄屏不适合左右并排或词级差异，当前采用单列行号版本。换行开关与横向滚动模式并存；审批前 diff 由 `old_text`/`new_text` 片段生成，行号只是片段相对行号，因此隐藏行号避免误导。
+- 合并注意：行号、标记、hunk 分隔线、无换行提示和截断尾注都不能进入选择文本。`SelectionContainer` 会把多个可选 `Text` 用换行拼接，所以每行仅保留代码正文一个 `Text`，行号和标记用 Canvas 绘制，尾注放在容器外；不要把 `+`/`-` 拼回代码正文。解析依赖 hunk 头计数，支持多 hunk、零计数和 `\ No newline`，非 hunk 输入退回逐行文本；C83 截断同时保护横向宽度与换行视觉行数。横向滚动模式由各行共享 `ScrollState`，代码内容宽度统一按最长可见行测量；换行模式仍用 `fillMaxWidth()`。文件头 `---`/`+++` 和 hunk 头不显示；保留 `SelectionContainer`（C168.3）。`showLineNumbers = false` 时只隐藏旧、新行号列。
+- 测试：`UnifiedDiffTest` 5 条（行号推进、多 hunk、无换行提示、截断、非 hunk 回退），`DiffViewTest` 3 条，`DisplaySettingTest` 的默认关闭与序列化往返；`:ui:testDebugUnitTest` 13 条、`:app:testGithubDebugUnitTest` 915 条、`:ai:testDebugUnitTest` 466 条、assemble、AndroidTest 编译、spotless、markdownlint、i18n 检查通过；`DiffViewWrapTest` 在 K60 开发机 debug 包运行 3 条：开启换行多行、关闭换行单行、行号与 `+`/`-` 不出现在可选文本节点中（测试通过 UiAutomation 以 shell 身份启动 `ComponentActivity`，绕过 MIUI 对后台启动测试 Activity 的拦截）。未在设备上自动化长按选区复制，也未测 2000 字符长行的换行性能；选择与复制按单代码 `Text` 结构实现。

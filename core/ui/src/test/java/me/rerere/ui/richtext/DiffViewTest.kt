@@ -1,7 +1,6 @@
 package me.rerere.ui.richtext
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,27 +23,11 @@ class DiffViewTest {
     }
 
     @Test
-    fun `default truncation keeps intrinsic width bounded`() {
-        // IntrinsicSize.Max 会把这个宽度交给 Constraints，超过 262143px 就会抛异常；
-        // 按字符截断后即使字体被系统放大也远低于该上限。
+    fun `default truncation keeps line width bounded`() {
+        // 横向滚动模式仍依赖单行宽度上限，换行模式也借它限制视觉行数量。
         val shown = truncateDiffLine("-" + "y".repeat(500_000))
 
         assertTrue(shown.length <= MAX_DIFF_LINE_CHARS + 1)
         assertTrue(shown.endsWith("…"))
-    }
-
-    @Test
-    fun `only hunk body lines get a sign gutter`() {
-        assertTrue(diffLineHasPrefix("+added"))
-        assertTrue(diffLineHasPrefix("-removed"))
-        assertTrue(diffLineHasPrefix(" context"))
-        assertTrue(diffLineHasPrefix("+"))
-        assertTrue(diffLineHasPrefix(" "))
-
-        assertFalse(diffLineHasPrefix("+++ b/file.kt"))
-        assertFalse(diffLineHasPrefix("--- a/file.kt"))
-        assertFalse(diffLineHasPrefix("@@ -1,2 +1,3 @@"))
-        assertFalse(diffLineHasPrefix("\\ No newline at end of file"))
-        assertFalse(diffLineHasPrefix(""))
     }
 }

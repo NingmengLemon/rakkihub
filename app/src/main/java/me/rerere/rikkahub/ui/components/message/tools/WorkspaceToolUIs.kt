@@ -111,8 +111,8 @@ object EditFileToolUI : ToolUIRenderer {
             diff = diff,
             modifier = Modifier.fillMaxWidth(),
             maxLines = SUMMARY_MAX_LINES,
-            showFileHeader = false,
             autoWrap = autoWrap,
+            showLineNumbers = context.tool.isExecuted,
         )
     }
 
@@ -159,6 +159,7 @@ object EditFileToolUI : ToolUIRenderer {
                 diff = diff,
                 modifier = Modifier.fillMaxWidth(),
                 autoWrap = autoWrap,
+                showLineNumbers = context.tool.isExecuted,
             )
         }
     }

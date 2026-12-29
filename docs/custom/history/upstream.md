@@ -16,7 +16,7 @@
 - 后续注意：本批可能改变持久化形状的是 ChatGPT SIWC 的 `chatGPTRegistrations` 新 Settings 字段和 DataStore key，多工作区 `extraWorkspaceIds`，云沙箱 Room 36，快速模型自动审批新增 `enable_tool_auto_approval` DataStore key 与 `Settings.enableToolAutoApproval` 并改动 `ToolApprovalState` 序列化（`Pending` 带 `reason`、新增 `AutoApproved`），MCP 组 `0fd273067` 给 `McpCommonOptions` 加 `serverInfo`、给 `McpTool` 加 `title`，`abf370ac8` 给 `McpCommonOptions` 加 `skills`，这些随 `Settings.mcpServers` 持久化；决定前不改结构。`ref` 不承载本地提交。
 - 处理结果：优先候选落地为 C198-C205。C198 只取 WebView 渲染进程崩溃修复，默认开启 HTML/SVG 预览不采用，代码块预览仍手动切换；C203 保留 C36/C50/C180/C96/C139/C59/C61 的本地结构并新增分批保存；C204 为窄移植，保留 C61 码表与 C75 默认关闭，只补 `limit_source` 识别、admission 退避和状态文案；C205 只取 OAuth 地址变化清理、授权中止与清除锁安全子集，未引入 mcp4k、服务器信息/头像或 OAuth 详情页 UI。
 - 用户决定（2026-12-29）：ChatGPT SIWC 登录迁移不做，之后考虑把现有 ChatGPT 与 Grok 登录一起精简；长附件预计要做，放后续批次单独评估；快速模型自动审批确定不做；多工作区绑定先整理尚未移植的基础设施，之后重新评估；MCP 除 C205 外的全量迁移与后续增强放后续批次重新评估；其余可选功能留到之后重新展开评估。
-- 评估产物：多工作区前置清单见 [`design/multi-workspace-prerequisites.md`](../design/multi-workspace-prerequisites.md)；DiffView 自动换行已按 [`design/diff-wrap.md`](../design/diff-wrap.md) 落地为 C206。
+- 评估产物：多工作区前置清单见 [`design/multi-workspace-prerequisites.md`](../design/multi-workspace-prerequisites.md)；DiffView 行号与自动换行已按 [`design/diff-wrap.md`](../design/diff-wrap.md) 落地为 C206。
 
 ### 2026-12-21 3.4.0 之后
 
