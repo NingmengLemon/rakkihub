@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201。
 
 <a id="c35"></a>
 
@@ -860,3 +860,13 @@
 - 理由：芬兰语、德语等语言的数字键盘会输出逗号小数点，`toFloatOrNull()` 解析失败后总是回退到默认值（背景不透明度回退到 100%）。
 - 合并注意：只影响三位设置的输入解析，不改 `Assistant` 存储字段和默认值，也不改模型参数序列化；保留 `roundToInt()` 导入。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未在逗号小数点系统语言下实机输入验证。
+
+<a id="c201"></a>
+
+## C201 块级公式可选中复制与 bettertext 升级
+
+- 来源：上游 `e9ced3b54`（#2441）与 `fa19282c3`。
+- 落点：`MathBlock` 把 `LatexBlock` 放进 `BetterText` 的 `ComposableInline`，`altText` 为 `$$...$$`，使选择容器能选中并复制公式源码；`gradle/libs.versions.toml` 的 bettertext 从 v0.1.6 升到 v0.1.8；新增 `MathBlockSelectionTest` androidTest。
+- 理由：`LatexBlock` 直接绘制不进入选择容器，长按选不中，全选也会漏掉；升级 bettertext 同时修复选中文字后持续重组的性能问题。
+- 合并注意：公式仍按本地字号、颜色与居中布局渲染，居中、编号与横向滚动行为依赖 BetterText；与 C168 选择容器、C121 SVG 内联预览、C82 Markdown 渲染一起验证。androidTest 需要设备，不伪造设备结果；不新增文案或持久化字段。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；androidTest 仅编译/登记，未连设备。
