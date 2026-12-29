@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204。
 
 <a id="c35"></a>
 
@@ -890,3 +890,13 @@
 - 理由：请求体包含完整历史和图片 base64，先编码为字符串再转字节会同时占用多份大块内存，长对话容易 OOM；保存整段会话时一次性生成全部节点 JSON 也有同样问题。
 - 合并注意：新增 `JsonRequestBodyTest` 核对编码字节、Content-Length 与可重复写；保留 C36 的附件相对地址转换、C50 的 `upsertMessageNode` 和 C180 的 `replaceLoneSurrogates`，只在外层分批；保留 C96 删除的请求头、C139 的 debug-only 请求体日志、C59/C61 的流错误处理。请求内容与数据库结构不变。
 - 测试：`:ai:testDebugUnitTest`（含 `JsonRequestBodyTest`）、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过。
+
+<a id="c204"></a>
+
+## C204 OpenRouter 余额核实 429 窄重试
+
+- 来源：上游 `3a6ee1224`（#2477），只移植 admission timeout 识别、退避与状态文案，不替换本地错误分类和流式错误处理结构。
+- 落点：`HttpException` 增加 `limitSource`，`ErrorParser` 从 `error.metadata.limit_source` 解析并在 `withResponse`、`Response.toHttpException` 中保留；`Retry` 增加 `isAdmissionTimeout()`，仅对 429 且 `limitSource == "openrouter_admission_control"` 的失败允许重试，优先按 `Retry-After` 等待且上限 60 秒，否则使用 5/15/30 秒；`ChatService.retryStatus` 使用新增的 `chat_generation_provider_busy` 文案，四份 locale 同步。
+- 理由：OpenRouter 核实余额超时会直接返回 429 且请求未发给模型，长任务不应整轮中断；其它 429 限速仍按 C61 的既有分类和退避处理。
+- 合并注意：保留 C61 的 `LlmFailureCode`、`retryAfterMs`、码表重试、jitter、`maxDelay` 与 `Retry-After` 规则，以及 C75 默认关闭自动重试；不照搬上游 `RetryPolicy` 结构，不改变 `shouldRetry` 对普通 429 的处理；不引入 SSE/Provider diff，因为本地 C59/C99 的 `parseErrorDetail().withResponse()` 与 `toHttpException` 路径已经保留状态码，本项只补 `limit_source`。新增文案只落四份 locale，没有持久化变化。
+- 测试：`:ai:testDebugUnitTest`（`RetryTest`、`ErrorParserTest`、`JsonRequestBodyTest`）、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未用真实 OpenRouter 429 样本验证。

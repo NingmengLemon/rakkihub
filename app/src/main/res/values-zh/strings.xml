@@ -1195,6 +1195,7 @@
   <string name="chat_generation_network_timeout">连接超时</string>
   <string name="chat_generation_network_unreachable">无法连接到服务器</string>
   <string name="chat_generation_network_disconnected">网络连接已断开</string>
+  <string name="chat_generation_provider_busy">服务商暂时繁忙</string>
   <string name="search_page_scope_current_assistant">当前助手</string>
   <string name="search_page_scope_all_assistants">所有助手</string>
   <string name="chat_page_queue_resume">继续发送</string>

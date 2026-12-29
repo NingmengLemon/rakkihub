@@ -67,6 +67,46 @@ class RetryTest {
     }
 
     @Test
+    fun `openrouter admission timeouts are retried with longer delays`() = runTest {
+        val delays = mutableListOf<Duration>()
+
+        val error = runCatching {
+            withRetry(RetryPolicy.NETWORK, onRetry = { delays += it.delay }) {
+                throw admissionTimeout()
+            }
+        }.exceptionOrNull()
+
+        assertTrue(error is HttpException)
+        assertEquals(listOf(5.seconds, 15.seconds, 30.seconds), delays)
+    }
+
+    @Test
+    fun `admission retry after takes precedence and is capped`() = runTest {
+        val delays = mutableListOf<Duration>()
+        val waits = mutableListOf(12.seconds, 600.seconds)
+
+        withRetry(RetryPolicy.NETWORK, onRetry = { delays += it.delay }) {
+            waits.removeFirstOrNull()?.let { throw admissionTimeout(it.inWholeMilliseconds) }
+        }
+
+        assertEquals(listOf(12.seconds, 60.seconds), delays)
+    }
+
+    @Test
+    fun `non-admission rate limits keep normal backoff`() = runTest {
+        val delays = mutableListOf<Duration>()
+
+        val error = runCatching {
+            withRetry(RetryPolicy.NETWORK.copy(jitterRatio = 0.0), onRetry = { delays += it.delay }) {
+                throw HttpException("rate limited", LlmFailureCode.RATE_LIMIT, 429)
+            }
+        }.exceptionOrNull()
+
+        assertTrue(error is HttpException)
+        assertEquals(listOf(1.seconds, 2.seconds, 4.seconds), delays)
+    }
+
+    @Test
     fun `typed failures retry only recoverable codes`() = runTest {
         var rateLimitCalls = 0
         val result = withRetry(RetryPolicy.NETWORK.copy(jitterRatio = 0.0)) {
@@ -171,4 +211,12 @@ class RetryTest {
         assertTrue(job.isCancelled)
         assertEquals(1, calls)
     }
+
+    private fun admissionTimeout(retryAfterMs: Long? = null) = HttpException(
+        message = "could not verify available credits",
+        code = LlmFailureCode.RATE_LIMIT,
+        statusCode = 429,
+        retryAfterMs = retryAfterMs,
+        limitSource = "openrouter_admission_control",
+    )
 }

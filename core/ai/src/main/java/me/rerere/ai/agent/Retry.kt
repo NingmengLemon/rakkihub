@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import me.rerere.ai.util.HttpException
 import me.rerere.ai.util.LlmFailure
 import me.rerere.ai.util.LlmFailureCode
 import java.io.IOException
@@ -12,6 +13,18 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+
+private const val OPENROUTER_ADMISSION_CONTROL = "openrouter_admission_control"
+private val AdmissionRetryDelays = listOf(5.seconds, 15.seconds, 30.seconds)
+private val MaxAdmissionRetryAfter = 60.seconds
+
+/**
+ * OpenRouter 没能及时核实余额时返回 429，请求还没转发给模型（#2477）。
+ *
+ * 只认这一种 429，其它限速仍按原有策略处理。
+ */
+fun Throwable.isAdmissionTimeout(): Boolean =
+    this is HttpException && statusCode == 429 && limitSource == OPENROUTER_ADMISSION_CONTROL
 
 /**
  * 请求模型失败时的重试策略：最多重试 [maxRetries] 次，等待时间从 [initialDelay] 开始每次翻倍，
@@ -30,7 +43,8 @@ data class RetryPolicy(
 ) {
     fun shouldRetry(error: Throwable): Boolean {
         retryOn?.let { return it(error) }
-        return error is IOException || (error is LlmFailure && error.code in retryableCodes)
+        return error is IOException || error.isAdmissionTimeout() ||
+            (error is LlmFailure && error.code in retryableCodes)
     }
 
     companion object {
@@ -99,6 +113,11 @@ suspend fun <T> withRetry(
 }
 
 private fun retryDelay(error: Throwable, policy: RetryPolicy, retry: Int): Duration {
+    if (error.isAdmissionTimeout()) {
+        val serverDelay = (error as HttpException).retryAfterMs?.takeIf { it > 0 }?.milliseconds
+        return serverDelay?.coerceAtMost(MaxAdmissionRetryAfter)
+            ?: AdmissionRetryDelays[(retry - 1).coerceAtMost(AdmissionRetryDelays.lastIndex)]
+    }
     val serverDelay = (error as? LlmFailure)?.retryAfterMs?.takeIf { it > 0 }?.milliseconds
     if (serverDelay != null) return serverDelay.coerceAtMost(policy.maxDelay)
 

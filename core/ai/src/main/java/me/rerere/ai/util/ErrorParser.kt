@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -74,6 +75,7 @@ class HttpException(
     code: LlmFailureCode = LlmFailureCode.UNKNOWN,
     statusCode: Int? = null,
     retryAfterMs: Long? = null,
+    val limitSource: String? = null,
 ) : LlmFailure(message, code, statusCode, retryAfterMs)
 
 fun JsonElement.parseErrorDetail(): HttpException {
@@ -88,7 +90,7 @@ fun JsonElement.parseErrorDetail(): HttpException {
             } else {
                 Json.encodeToString(JsonElement.serializer(), this)
             }
-            HttpException(message, code)
+            HttpException(message, code, limitSource = limitSourceOrNull())
         }
 
         is JsonArray -> {
@@ -143,6 +145,7 @@ fun HttpException.withResponse(response: Response?): HttpException {
         code = resolvedCode,
         statusCode = response.code,
         retryAfterMs = retryAfterMillis(response.header("Retry-After")),
+        limitSource = limitSource,
     )
 }
 
@@ -159,7 +162,15 @@ fun Response.toHttpException(body: String? = null): HttpException {
         code = failureCode,
         statusCode = code,
         retryAfterMs = retryAfterMillis(header("Retry-After")),
+        limitSource = parsed?.limitSource,
     )
+}
+
+private fun JsonElement.limitSourceOrNull(): String? = when (this) {
+    is JsonObject -> ((get("metadata") as? JsonObject)?.get("limit_source") as? JsonPrimitive)?.contentOrNull
+        ?: (get("error") as? JsonObject)?.limitSourceOrNull()
+
+    else -> null
 }
 
 private fun codeFromJson(obj: JsonObject): LlmFailureCode {

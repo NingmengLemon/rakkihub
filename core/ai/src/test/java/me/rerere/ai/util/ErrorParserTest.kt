@@ -1,6 +1,7 @@
 package me.rerere.ai.util
 
 import kotlinx.serialization.json.Json
+import me.rerere.ai.agent.isAdmissionTimeout
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -74,6 +75,26 @@ class ErrorParserTest {
 
         assertEquals(LlmFailureCode.RATE_LIMIT, error.code)
         assertTrue(me.rerere.ai.agent.RetryPolicy.NETWORK.shouldRetry(error))
+    }
+
+    @Test
+    fun `openrouter admission metadata is preserved for retry policy`() {
+        val body = """{"error":{"message":"could not verify available credits","code":429,"metadata":{"limit_source":"openrouter_admission_control"}}}"""
+        val response = response(429, "Too Many Requests", body, retryAfter = "7")
+
+        val fromResponse = response.toHttpException(body)
+        assertEquals(429, fromResponse.statusCode)
+        assertEquals("openrouter_admission_control", fromResponse.limitSource)
+        assertTrue(fromResponse.isAdmissionTimeout())
+
+        val parsed = Json.parseToJsonElement(body).parseErrorDetail().withResponse(response)
+        assertEquals("openrouter_admission_control", parsed.limitSource)
+        assertEquals(7_000L, parsed.retryAfterMs)
+        assertTrue(parsed.isAdmissionTimeout())
+
+        val other = response(429, "Too Many Requests", """{"error":{"message":"rate limited"}}""").toHttpException()
+        assertNull(other.limitSource)
+        assertFalse(other.isAdmissionTimeout())
     }
 
     @Test
