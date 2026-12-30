@@ -13,8 +13,8 @@ web-ui 是 RikkaHub 项目的嵌入式 Web 前端，基于 React Router 7 的单
 - **TypeScript** (5.9.3): 严格类型检查，与 Kotlin 后端类型完全对齐
 - **Tailwind CSS v4**: 原子化 CSS 框架 + CSS 变量主题系统
 - **shadcn/ui** (New York style): 组件库，基于 Radix UI
-- **Zustand** (5.1.0): 轻量级状态管理（组合 slices 模式）
-- **ky** (2.2.0): 基于 fetch 的 HTTP 客户端
+- **Zustand** (5.1.1): 轻量级状态管理（组合 slices 模式）
+- **ky** (2.3.0): 基于 fetch 的 HTTP 客户端
 - **i18next + react-i18next**: 国际化方案（zh-CN / en-US）
 - **pnpm**: 包管理器
 

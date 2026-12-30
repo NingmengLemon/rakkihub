@@ -22,6 +22,7 @@ import { unified } from "unified";
 import { preProcess } from "../app/components/markdown/preprocess";
 import { rehypeSvgGuard } from "../app/components/markdown/rehype-svg-guard";
 import { svgSchema } from "../app/components/markdown/svg-schema";
+import "katex/dist/contrib/mhchem.mjs";
 
 let failures = 0;
 
@@ -290,6 +291,8 @@ async function render(markdown: string): Promise<string> {
       "",
       "Inline math $a^2$ and `code`.",
       "",
+      "Chemistry $\\ce{H2O}$.",
+      "",
       "| a | b |",
       "| - | - |",
       "| 1 | 2 |",
@@ -300,6 +303,10 @@ async function render(markdown: string): Promise<string> {
   check("pipeline keeps gfm tables", output.includes("<table"));
   check("pipeline keeps inline code", output.includes("<code"));
   check("pipeline renders katex", output.includes("katex"));
+  check(
+    "pipeline renders mhchem",
+    output.includes("\\ce{H2O}") && !output.includes("<mtext>\\ce</mtext>"),
+  );
   check("pipeline drops script", !output.includes("alert(1)"));
   check("pipeline drops event handler", !output.toLowerCase().includes("onload"));
   check("pipeline drops foreignObject", !output.includes("foreignObject"));

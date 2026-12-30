@@ -1,2 +1,5 @@
 allowBuilds:
   esbuild: true
+# rehype-katex 7.0.1 declares katex ^0.16; keep every consumer on 0.19 so mhchem stays shared.
+overrides:
+  katex: 0.19.1

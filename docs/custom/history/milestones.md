@@ -2,9 +2,10 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
-## 2026-12-30 Dependabot PR 批次（#12）
+## 2026-12-30 Dependabot PR 批次（#12、#21）
 
 - `#12`：ink `1.1.0-alpha11` 升到 `1.1.0-alpha12`，只改版本目录，保留当前 main 上更新的 bettertext `v0.1.8`；app 编译、单测与 debug assemble 通过。
+- `#21`：web-ui 19 项升级，包含 katex `0.19.1` 与 oxfmt `0.84.0`。rehype-katex 7.0.1 原本依赖 katex 0.16，通过 `web-ui/pnpm-workspace.yaml` 的 override 把 katex 统一到 0.19.1；`check-markdown-sanitize.ts` 导入 mhchem 并增加 `\ce` 渲染检查。`pnpm install --frozen-lockfile`、`pnpm typecheck`、`pnpm check:markdown`、`pnpm build` 通过，oxlint 0 errors；`fmt:check` 仍报告 16 个既有文件差异。rehype-katex 7.0.1 声明的是 katex `^0.16.0`，override 到 0.19.1 超出声明范围，本轮只覆盖了 `\ce` 回归，保留为兼容性风险；`tools/mark-assets/package.json` 仍固定 katex `0.16.47`（带 GHSA-238p-pmpm-9mq7 报告），它只打进 app 的 `mark.html`，不受 web-ui override 影响，后续单独升级。
 
 ## 2026-12-30 延后项第一批次（C207-C211）
 
