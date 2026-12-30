@@ -44,3 +44,8 @@ spotless {
         suppressLintsFor { step = "ktlint" }
     }
 }
+
+// Spotless scans the repository root, while buildWebUi writes generated assets below it.
+tasks.matching { it.name.startsWith("spotless") }.configureEach {
+    mustRunAfter(":web:buildWebUi")
+}

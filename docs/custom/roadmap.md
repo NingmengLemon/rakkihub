@@ -341,7 +341,7 @@
 - 简易文件管理器（未排期）：现在「设置 → 文件管理」只列 `upload/` 附件，工作区文件要进工作区详情的 Files tab，或从系统文件管理器通过 SAF 访问；两处能力也不一致（附件页有 OCR、清理，工作区页有导入/导出/分享/删除）。先定范围：只做统一入口和互相跳转，还是做一个只读的统一列表（附件 + 各本地工作区的 `files/`）；不做移动/重命名/新建文件夹这类通用管理器能力，远程工作区不暴露。落地时注意 `AttachmentCleaner` 的引用语义、大目录分页、缩略图与删除确认。
 - 工作区文本编辑器可选显示行号（未排期）：当前 `WorkspaceFileEditorPage` 用多行软换行 `TextField` 加等宽字体和统一滚动状态，没有行号 gutter；只读 LINUX 文本也用同一控件，Markdown/HTML 预览是另一分支。要做成可选开关，需要先定行号按逻辑行还是软换行后的视觉行、与 `scrollState` 和光标/选区的同步、大文件下的测量开销；不要引入完整代码编辑器依赖。
 - 工作区 Markdown 预览代码块与聊天对齐（未排期）：当前 `MaterialMarkdown` 的默认 `CodeBlock` 只有 BetterText 选择，没有会话气泡 `HighlightCodeBlock` 的语法高亮、复制按钮、自动折叠/自动换行和行号设置；标记为待办时不要把 C168.4 的“无高亮”当成目标状态。先决定抽一个共享 code renderer 还是让工作区预览复用 `HighlightCodeBlock`，同时保留 BetterText 选择容器、横向滚动和无障碍语义；代码块之外的表格、图像替代文本等 Markdown 组件也按会话气泡的视觉逐项对齐。设备上验浅色/深色、长代码滚动、复制/折叠和选择手柄。
-- Dependabot PR 分批处理（进行中）：PR 不自动合并，合并或关闭前确认。2026-12-30 已移植 #12 ink 1.1.0-alpha12 与 #21 web-ui 19 项（含 katex 0.19.1、oxfmt 0.84.0），katex 由 pnpm workspace override 统一在 0.19.1；PR #22 待处理，验证记录见 milestones。
+- Dependabot PR 分批处理（进行中）：PR 不自动合并，合并或关闭前确认。PR #12、#21、#22 已于 2026-12-30 移植到 main，版本清单、验证结果与已知风险见 [history/milestones.md](history/milestones.md) 的同日 Dependabot 条目；web-ui 的 katex 由 pnpm workspace override 统一在 0.19.1，`fmt:check` 仍保留既有文件差异。
 - 上游更新挑选与移植（未排期）：`ref` 保持只读，按批次查看上游提交，优先 bugfix、安全修复和会影响现有行为的改动；每批一个主题，手工移植并带设备验收，不做整分支 merge。
 - ChatGPT 与 Grok 登录精简（用户决定暂缓，2026-12-30）：不移植上游 ChatGPT SIWC 登录迁移；本轮暂缓对现有 ChatGPT 与 Grok 登录入口及其凭据存储的精简。将来恢复时，动到凭据、备份或官方兼容导出前先核对 C18/C30/C36 与 `ProviderAccountManager` 的凭据清理路径。
 - 长附件按需读取（用户决定暂缓，2026-12-30）：上游 `194e83f1b` 与 `f9b7ba02c` 暂缓；将来恢复时按 C32 标记清除、C36 相对附件路径、C87 OCR 派生数据、C51/C72 压缩预算与 token 估算拆阶段评估，不能直接套用上游 `DocumentReader` 与 `DocumentAsPromptTransformer` 的删除语义。
