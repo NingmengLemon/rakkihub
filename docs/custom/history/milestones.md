@@ -2,6 +2,10 @@
 
 本文件归档已完成的定制、修复与独立化批次，按时间或主题分组。当前状态以 checklist 索引与明细为准，未来方向见 [roadmap.md](../roadmap.md)。
 
+## 2026-12-30 Dependabot PR 批次（#12）
+
+- `#12`：ink `1.1.0-alpha11` 升到 `1.1.0-alpha12`，只改版本目录，保留当前 main 上更新的 bettertext `v0.1.8`；app 编译、单测与 debug assemble 通过。
+
 ## 2026-12-30 延后项第一批次（C207-C211）
 
 - 完成用户选定的五项上游移植：C207 记忆导出与导入、C208 DeepSeek 置顶、C209 提供商类别筛选、C210 MCP 标题改为连接器 (MCP)、C211 AnySearch。
