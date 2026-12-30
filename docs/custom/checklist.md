@@ -211,7 +211,7 @@
 | C207 | [记忆导出与导入](checklist/data.md#c207) | 上游移植 |
 | C208 | [DeepSeek 置顶](checklist/chat.md#c208) | 上游移植 |
 | C209 | [提供商列表按类别筛选](checklist/chat.md#c209) | 上游移植 |
-| C210 | [MCP 标题改为连接器 (MCP)](checklist/platform.md#c210) | 上游移植 |
+| C210 | [MCP 标题改为连接器](checklist/platform.md#c210) | 上游移植 |
 | C211 | [新增 AnySearch 搜索服务](checklist/chat.md#c211) | 上游移植 |
 
 C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C212 起。

@@ -11,7 +11,7 @@
 
 ## 2026-12-30 延后项第一批次（C207-C211）
 
-- 完成用户选定的五项上游移植：C207 记忆导出与导入、C208 DeepSeek 置顶、C209 提供商类别筛选、C210 MCP 标题改为连接器 (MCP)、C211 AnySearch。
+- 完成用户选定的五项上游移植：C207 记忆导出与导入、C208 DeepSeek 置顶、C209 提供商类别筛选、C210 MCP 标题改为连接器、C211 AnySearch。
 - C208 只取 `87a191901` 的排序部分，保留 RikkaHub 搜索与添加入口；C209 按本地 16 个内置提供商裁剪分类表，不带回已删除赞助商；C211 过滤官方兼容导出中的 AnySearch 子类并重映射选择下标。
 - 其余延后项全部暂缓搁置：ChatGPT 与 Grok 登录精简、长附件按需读取、多工作区绑定及后台 shell/共享存储、MCP 其余更新、上游依赖批次与未选中的可选功能；快速模型自动审批不做。
 - 测试：`:app:testGithubDebugUnitTest` 924、`:search:testDebugUnitTest` 28、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13，debug APK 与 AndroidTest 编译、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；K60 上设备 `data.sync` 的 10 个测试类共 60 条全部通过，含 v32/v31 官方样本、整份归档恢复、applied outcome 与 schema 裁剪；未逐项点验新增设置界面。

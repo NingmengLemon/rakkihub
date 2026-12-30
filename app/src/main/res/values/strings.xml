@@ -114,7 +114,7 @@
   <string name="assistant_page_tab_basic">Basic Settings</string>
   <string name="assistant_page_tab_extensions">Extensions</string>
   <string name="assistant_page_tab_local_tools">Local Tools</string>
-  <string name="assistant_page_tab_mcp">Connectors (MCP)</string>
+  <string name="assistant_page_tab_mcp">Connectors</string>
   <string name="assistant_page_tab_memory">Memory</string>
   <string name="assistant_page_tab_prompt">Prompts</string>
   <string name="assistant_page_tab_request">Custom Request</string>
@@ -410,7 +410,7 @@
   <string name="language_spanish">🇪🇸 Español</string>
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
   <string name="mcp_picker_syncing">Syncing MCP servers...</string>
-  <string name="mcp_picker_title">Connectors (MCP)</string>
+  <string name="mcp_picker_title">Connectors</string>
   <string name="menu_page_afternoon_greeting">Good afternoon\uD83D\uDC4B</string>
   <string name="menu_page_evening_greeting">Good evening\uD83D\uDC4B</string>
   <string name="menu_page_morning_greeting">Good morning\uD83D\uDC4B</string>
@@ -713,7 +713,7 @@
   <string name="setting_mcp_page_stdio_status_authorizing">Authorizing</string>
   <string name="setting_mcp_page_streamable_http_url_desc">URL address for Streamable HTTP server</string>
   <string name="setting_mcp_page_streamable_http_url_placeholder">https://example.com/mcp</string>
-  <string name="setting_mcp_page_title">Connectors (MCP)</string>
+  <string name="setting_mcp_page_title">Connectors</string>
   <string name="setting_mcp_page_tool_retryable">Retryable</string>
   <string name="setting_mcp_page_tool_reentrant">Reentrant</string>
   <string name="setting_mcp_page_tools">Tools</string>
@@ -818,7 +818,7 @@
   <string name="setting_page_extensions_desc">Manage quick messages, skills and more</string>
   <string name="setting_page_general_settings">General Settings</string>
   <string name="setting_page_interaction_notification_settings">Interaction &amp;amp; Notifications</string>
-  <string name="setting_page_mcp">Connectors (MCP)</string>
+  <string name="setting_page_mcp">Connectors</string>
   <string name="setting_page_mcp_desc">Configure MCP Servers</string>
   <string name="setting_page_message_display_settings">Message Display</string>
   <string name="setting_page_model_and_services">Models &amp; Services</string>

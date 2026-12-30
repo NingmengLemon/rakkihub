@@ -280,10 +280,10 @@
 
 <a id="c210"></a>
 
-## C210 MCP 标题改为连接器 (MCP)
+## C210 MCP 标题改为连接器
 
 - 来源：上游 `dc85b8eeb` 与 `20de8ce43`。
-- 落点：四份 Android locale 同步更新 `assistant_page_tab_mcp`、`mcp_picker_title`、`setting_mcp_page_title`、`setting_page_mcp` 四条标题文案，英文为 Connectors (MCP)，简中为连接器 (MCP)，繁中为連接器 (MCP)，日文为コネクタ (MCP)；Web 的 `web-ui/app/locales/en-US/input.json` 与 `zh-CN/input.json` 同步 `mcp.title`。
-- 理由：让聊天加号面板、MCP 选择器、设置入口、详情页与 Web 选择器统一使用“连接器 (MCP)”命名，和上游一致。
-- 合并注意：只改标题显示，不改任何 key、图标、描述文案、MCP 配置结构或功能；本地只维护四份 Android locale 与两份 Web locale，不补上游其它语言。与 C150/C153 的 MCP 文案规则并存，后续新增 MCP 标题保持这一命名。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 924、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备核对各入口的标题显示。
+- 落点：四份 Android locale 同步更新 `assistant_page_tab_mcp`、`mcp_picker_title`、`setting_mcp_page_title`、`setting_page_mcp` 四条标题文案，英文为 Connectors，简中为连接器，繁中为連接器，日文为コネクタ；Web 的 `web-ui/app/locales/en-US/input.json` 与 `zh-CN/input.json` 同步 `mcp.title`，分别为 Connectors 与连接器。
+- 理由：让聊天加号面板、MCP 选择器、设置入口、详情页与 Web 选择器统一使用“连接器”命名；上游原有 `(MCP)` 后缀在实机上显得过长且累赘，本地只保留连接器，MCP 仍由各处的描述文案和功能上下文说明。
+- 合并注意：只改标题显示，不改任何 key、图标、描述文案、MCP 配置结构或功能；本地只维护四份 Android locale 与两份 Web locale，不补上游其它语言。与 C150/C153 的 MCP 文案规则并存，后续新增或移植 MCP 标题保持“连接器”这一命名，不要再加 `(MCP)` 后缀。
+- 测试：`:app:processGithubDebugResources`、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 924、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备核对各入口的标题显示。

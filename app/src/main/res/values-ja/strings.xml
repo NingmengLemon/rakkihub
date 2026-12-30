@@ -114,7 +114,7 @@
   <string name="assistant_page_tab_basic">基本設定</string>
   <string name="assistant_page_tab_extensions">拡張機能</string>
   <string name="assistant_page_tab_local_tools">ローカルツール</string>
-  <string name="assistant_page_tab_mcp">コネクタ (MCP)</string>
+  <string name="assistant_page_tab_mcp">コネクタ</string>
   <string name="assistant_page_tab_memory">記憶</string>
   <string name="assistant_page_tab_prompt">プロンプト</string>
   <string name="assistant_page_tab_request">カスタムリクエスト</string>
@@ -406,7 +406,7 @@
   <string name="language_spanish">🇪🇸 スペイン語</string>
   <string name="language_traditional_chinese">🇨🇳 繁體中文</string>
   <string name="mcp_picker_syncing">MCPサーバーを同期中…</string>
-  <string name="mcp_picker_title">コネクタ (MCP)</string>
+  <string name="mcp_picker_title">コネクタ</string>
   <string name="menu_page_afternoon_greeting">こんにちは\uD83D\uDC4B</string>
   <string name="menu_page_evening_greeting">こんばんは\uD83D\uDC4B</string>
   <string name="menu_page_morning_greeting">おはようございます\uD83D\uDC4B</string>
@@ -686,7 +686,7 @@
   <string name="setting_mcp_page_stdio_status_authorizing">認証中</string>
   <string name="setting_mcp_page_streamable_http_url_desc">ストリーミングHTTPサーバーのURLアドレス</string>
   <string name="setting_mcp_page_streamable_http_url_placeholder">https://example.com/mcp</string>
-  <string name="setting_mcp_page_title">コネクタ (MCP)</string>
+  <string name="setting_mcp_page_title">コネクタ</string>
   <string name="setting_mcp_page_tool_retryable">再試行</string>
   <string name="setting_mcp_page_tool_reentrant">再入可能</string>
   <string name="setting_mcp_page_tools">ツール</string>
@@ -745,7 +745,7 @@
   <string name="setting_page_extensions_desc">クイックメッセージ、スキルなどを管理</string>
   <string name="setting_page_general_settings">一般設定</string>
   <string name="setting_page_interaction_notification_settings">インタラクションと通知</string>
-  <string name="setting_page_mcp">コネクタ (MCP)</string>
+  <string name="setting_page_mcp">コネクタ</string>
   <string name="setting_page_mcp_desc">MCPサーバーを設定</string>
   <string name="setting_page_message_display_settings">メッセージ表示</string>
   <string name="setting_page_model_and_services">モデルとサービス</string>
