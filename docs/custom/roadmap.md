@@ -351,6 +351,7 @@
 - 上游 issue 跟进（2026-11-22 调研）：候选与排序见 [`history/upstream.md`](history/upstream.md) 的「2026-11-22 issue 调研」。`conversation_search` 未按当前助手过滤与月之暗面思考参数分派已修（C154、C156）。`#2376` 自定义 body 的合并策略暂缓、目前没有需求：以后再做时，给 `CustomBody` 增加行级操作（默认 replace，可选 merge-by-name/append/prepend），只对 `tools` 做按名合并并保持本地顺序在前，其余数组仍原样拼接；不要照搬 Clash Party 的 `+` 键名语法，借它的「操作与值解耦」思路即可。
 - 跨协议思考签名重放门禁（调研完成，低优先级、未排期）：目前跨协议切模型的需求不多，方案先放末尾，见 [`design/thinking-signature-replay.md`](design/thinking-signature-replay.md)。切模型时只重放目标协议自己产生的 reasoning，其余整块跳过但保留存储与 UI；DeepSeek thinking 需要无签名回放，门禁必须按协议判断；工具轮与 Gemini 的 `skip_thought_signature_validator` 兜底放在第二阶段。Claude、OpenAI Responses、OpenRouter 的签名清除也依赖这项，单项剥离会留下非法块。
 - 新增文案 AI 味打磨（未排期）：针对分叉以来新增和改写的 locale 文案做一轮“说人话”检查，重点是不说人话、过度解释、术语不统一、把实现细节写进用户文案；不碰上游原文，不改功能。先按页面/批次列出清单和替换建议，再走 `tools/i18n` 更新四份 locale；C155 的中文标点规范和 C153 的硬编码清理作为前置检查。
+- Agent 工具调用上限设置（未排期，排在本轮三批审计修复之后）：将单步并行工具调用控制（默认不限，可按协议参数如 OpenAI `parallel_tool_calls`、Claude `tool_choice.disable_parallel_tool_use` 或单步上限配置）与单轮最大工具循环步数（`AgentRequest.maxSteps`，当前默认写死 256，改为默认不限且可在 `AgentSetting` 与设置页调整）做成用户可选项；`MemoryConsolidator` 仍保持独立的步数上限。
 
 上游查看与 issue 调研记录见 [`history/upstream.md`](history/upstream.md)，已完成的落地批次见 [`history/milestones.md`](history/milestones.md)。
 
