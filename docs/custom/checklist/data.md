@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215。
 
 <a id="c10"></a>
 
@@ -305,3 +305,13 @@
 - 理由：记忆库是用户可迁移的 Markdown 文件集合，换设备或换助手时需要整库导出并按路径合并导入；旧版本迁移来的单文件可能超过 48KB 写入上限，导入不能因此把它丢掉。
 - 合并注意：只重建记忆需要的小信封和 JSON 配置，不恢复 C157 删除的 `ExportSerializer`、模式注入或世界书；导入只写 `memory_file`，不改 Room、`Settings` 或备份格式，也不清理本地未出现在归档中的文件。`updatedAt` 只接受 1 到当前时间，其余使用导入时间；重复路径按最后一次覆盖计算；非法路径与超过 1MB 的文件计入跳过数。导出文件名会把 `\ / : * ? " < > |` 替换为下划线；导入选择使用 `*/*`，不依赖文件管理器识别 JSON 类型。导出和导入成功/失败提示沿用现有 toast 机制，导出前需等待 `awaitLoaded()` 定位当前助手记忆库。
 - 测试：`MemorySerializerTest` 2 条（导出后读回、其他格式拒绝），`MemoryRepositoryTest` 新增 2 条（按路径合并且保留本地文件、超过写入上限仍可导入）；`:app:testGithubDebugUnitTest` 924、`:search:testDebugUnitTest` 28、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:assembleGithubDebugAndroidTest`、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备验证 SAF 文件选择与导入导出界面。
+
+<a id="c215"></a>
+
+## C215 官方兼容导出过滤 Kimi 搜索配置
+
+- 来源：本分支安全审计，补齐 C184 的官方兼容导出边界，不是上游提交。
+- 落点：`app/.../data/sync/official/OfficialSettings.kt` 在 `forOfficialExport()` 中将过滤条件从仅过滤 `AnySearchOptions` 扩展为同时过滤 `KimiOptions` 与 `AnySearchOptions`，并复用既有 `searchServiceSelected` 下标重映射与空列表回退 `SearchServiceOptions.DEFAULT` 逻辑；`OfficialSettingsCompatibilityTest` 同步扩展 Kimi 与 AnySearch 混合过滤及全过滤回退用例。
+- 理由：官方 3.1.1（v32 兼容基线）的 `SearchServiceOptions` 不含 3.4.0 才加入的 `@SerialName("kimi")` 多态子类；未知多态子类无法靠 `ignoreUnknownKeys` 忽略，含 Kimi 配置的官方兼容归档会导致官方客户端恢复时反序列化失败。
+- 合并注意：后续每新增一个官方 3.1.1 不存在的 `SearchServiceOptions` 子类，都要在 `isUnsupportedByOfficialExport()` 中登记过滤，避免破坏官方兼容出口；自家备份导出仍保留完整 `searchServices`。不涉及 Room、Settings 持久化形状或文案变更。
+- 测试：`OfficialSettingsCompatibilityTest` 4 条、`:search:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；未连设备在官方 RikkaHub 3.1.1 上复跑带 Kimi 配置的手动恢复。

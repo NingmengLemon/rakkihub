@@ -60,13 +60,14 @@ class OfficialSettingsCompatibilityTest {
     }
 
     @Test
-    fun `anysearch is filtered and the selected index is remapped for official export`() {
+    fun `kimi and anysearch are filtered and the selected index is remapped for official export`() {
         val ping = SearchServiceOptions.BingLocalOptions()
+        val kimi = SearchServiceOptions.KimiOptions()
         val anySearch = SearchServiceOptions.AnySearchOptions()
         val exa = SearchServiceOptions.ExaOptions()
         val settings = Settings().copy(
-            searchServices = listOf(ping, anySearch, exa),
-            searchServiceSelected = 2,
+            searchServices = listOf(ping, kimi, anySearch, exa),
+            searchServiceSelected = 3,
         )
 
         val official = settings.forOfficialExport()
@@ -74,15 +75,22 @@ class OfficialSettingsCompatibilityTest {
         assertEquals(listOf(ping, exa), official.searchServices)
         assertEquals(1, official.searchServiceSelected)
 
-        val anySearchSelected = settings.copy(searchServiceSelected = 1).forOfficialExport()
+        val kimiSelected = settings.copy(searchServiceSelected = 1).forOfficialExport()
+        assertEquals(listOf(ping, exa), kimiSelected.searchServices)
+        assertEquals(0, kimiSelected.searchServiceSelected)
+
+        val anySearchSelected = settings.copy(searchServiceSelected = 2).forOfficialExport()
         assertEquals(listOf(ping, exa), anySearchSelected.searchServices)
         assertEquals(0, anySearchSelected.searchServiceSelected)
     }
 
     @Test
-    fun `official export falls back to the default search service when only anysearch exists`() {
+    fun `official export falls back to the default search service when only unsupported providers exist`() {
         val settings = Settings().copy(
-            searchServices = listOf(SearchServiceOptions.AnySearchOptions()),
+            searchServices = listOf(
+                SearchServiceOptions.KimiOptions(),
+                SearchServiceOptions.AnySearchOptions(),
+            ),
             searchServiceSelected = 0,
         )
 

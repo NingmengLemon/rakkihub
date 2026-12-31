@@ -748,7 +748,7 @@
 - 来源：上游 `8dd1d5824`，Closes #2385。
 - 落点：`KimiSearchService` 接入 Kimi 开放平台 `/tools/search_pro` 和 `/tools/fetch`，支持 `sites`、`start_date`/`end_date`、自定义 `baseUrl`（默认 `api.moonshot.cn`，可切 `api.moonshot.ai`）；`SearchServiceOptions` 新增 `@SerialName("kimi")` 的 `KimiOptions`，注册到 service 映射、类型名和工厂；搜索设置页新增 Kimi API key/base URL 表单和获取 key 链接。补 `KimiSearchServiceTest`。
 - 理由：给搜索工具增加 Kimi 的联网搜索 Pro 与网页抓取能力；chunks 按相关性排序，无 snippet 时用最高分片段作为正文。
-- 合并注意：上游模块路径是 `search/`，本分支是 `integrations/search/`，按文件搬运；本地 `SearchServiceOptions` 比上游多 RikkaHub 等类型，三个注册表都要加 Kimi，不能只加 service 分支。`kimi` 是新序列化 subtype，旧构建读到带 Kimi 的搜索配置会不认识；`PreferencesStore` 在设置解码失败时会 `halt(1)`，不是忽略该 provider，因此旧构建可能启动即退出。这是上游新增功能的既有代价，未做降级兼容；新构建读旧数据不受影响。配置字段都带默认值，没有 Room/DataStore key 变更。
+- 合并注意：上游模块路径是 `search/`，本分支是 `integrations/search/`，按文件搬运；本地 `SearchServiceOptions` 比上游多 RikkaHub 等类型，三个注册表都要加 Kimi，不能只加 service 分支。`kimi` 是新序列化 subtype，旧构建读到带 Kimi 的搜索配置会不认识；官方兼容导出已由 [C215](data.md#c215) 过滤 `KimiOptions`，自家备份仍原样保留。配置字段都带默认值，没有 Room/DataStore key 变更。
 - 测试：`:search:test` 通过；`:app:testGithubDebugUnitTest` 903、`:ai:testDebugUnitTest` 460、compile、assemble、spotless、markdownlint 通过；设备上未实际调用 Kimi API。
 
 <a id="c187"></a>

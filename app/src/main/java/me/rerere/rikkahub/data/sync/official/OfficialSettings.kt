@@ -10,8 +10,8 @@ import me.rerere.search.SearchServiceOptions
  */
 internal fun Settings.forOfficialExport(): Settings {
     val httpMcpIds = mcpServers.mapTo(HashSet()) { it.id }
-    // 官方 3.1.1 / v32 兼容基线不认识 AnySearch 这个多态子类，未知类型不能靠 ignoreUnknownKeys 吞掉
-    val officialSearchServices = searchServices.filterNot { it is SearchServiceOptions.AnySearchOptions }
+    // 官方 3.1.1 / v32 兼容基线不认识 Kimi 与 AnySearch 这两个多态子类，未知类型不能靠 ignoreUnknownKeys 吞掉
+    val officialSearchServices = searchServices.filterNot { it.isUnsupportedByOfficialExport() }
     val exportedSearchServices = officialSearchServices.ifEmpty { listOf(SearchServiceOptions.DEFAULT) }
     val selectedSearchService = searchServices.getOrNull(searchServiceSelected)
     val exportedSearchSelected = officialSearchServices.indexOfFirst { it == selectedSearchService }
@@ -37,3 +37,6 @@ internal fun Settings.forOfficialExport(): Settings {
 
 private fun ReasoningLevel.forOfficialExport(): ReasoningLevel =
     if (this == ReasoningLevel.NOTSET) ReasoningLevel.OFF else this
+
+private fun SearchServiceOptions.isUnsupportedByOfficialExport(): Boolean =
+    this is SearchServiceOptions.KimiOptions || this is SearchServiceOptions.AnySearchOptions
