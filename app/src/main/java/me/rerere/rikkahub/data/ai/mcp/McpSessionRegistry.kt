@@ -290,11 +290,7 @@ internal class McpSessionRegistry(
             }
 
             statusStore.update(config.id, McpStatus.Connecting)
-            val oldClient = session.client
-            session.client = null
-            session.connectedConfig = null
-            oldClient?.let { closeClient(it, config.commonOptions.name) }
-            closeSessionProcess(session)
+            closeSessionResources(session, config.commonOptions.name)
 
             val sdkClient = createSdkClient(config)
             var stdioProcess: WorkspaceProcess? = null
@@ -323,8 +319,7 @@ internal class McpSessionRegistry(
                 if (sessions[config.id] !== session ||
                     !hasSameConnectionParameters(config, syncedConfig)
                 ) {
-                    closeClient(sdkClient, config.commonOptions.name)
-                    stdioProcess?.close(5_000)
+                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
                     return@withLock ConnectResult.Stale
                 }
 
@@ -342,8 +337,7 @@ internal class McpSessionRegistry(
                 Log.i(TAG, "Connected MCP server ${config.id} (${config.commonOptions.name})")
                 ConnectResult.Success
             } catch (e: TimeoutCancellationException) {
-                closeClient(sdkClient, config.commonOptions.name)
-                stdioProcess?.close(5_000)
+                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
                 Log.e(TAG, "stdio startup timed out for ${config.id}", e)
                 statusStore.update(
                     config.id,
@@ -354,12 +348,10 @@ internal class McpSessionRegistry(
                 )
                 ConnectResult.Failed
             } catch (e: CancellationException) {
-                closeClient(sdkClient, config.commonOptions.name)
-                stdioProcess?.close(5_000)
+                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
                 throw e
             } catch (e: Exception) {
-                closeClient(sdkClient, config.commonOptions.name)
-                stdioProcess?.close(5_000)
+                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
                 Log.e(TAG, "Failed to connect MCP server ${config.id}", e)
                 if (oauthCoordinator.needsAuthorization(config, e)) {
                     statusStore.update(config.id, McpStatus.NeedsAuthorization())
@@ -548,11 +540,7 @@ internal class McpSessionRegistry(
 
                 val attempt = session.reconnectAttempt + 1
                 if (attempt > MAX_RECONNECT_ATTEMPTS) {
-                    val failedClient = session.client
-                    session.client = null
-                    session.connectedConfig = null
-                    failedClient?.let { closeClient(it, session.config.commonOptions.name) }
-                    closeSessionProcess(session)
+                    closeSessionResources(session, session.config.commonOptions.name)
                     statusStore.update(configId, McpStatus.Error("连接断开，已达最大重连次数"))
                     return@withLock
                 }
@@ -596,24 +584,38 @@ internal class McpSessionRegistry(
         if (retry) requestReconnect(session.config.id, sourceClient = null, retryAfterFailure = true)
     }
 
-    private suspend fun closeSession(session: McpSession) = withContext(Dispatchers.IO) {
+    private suspend fun closeSession(session: McpSession) = withContext(NonCancellable + Dispatchers.IO) {
         session.lifecycleMutex.withLock {
             session.reconnectJob?.cancel()
             session.reconnectJob = null
             session.stableResetJob?.cancel()
             session.stableResetJob = null
             session.reconnectAttempt = 0
-            val sdkClient = session.client
-            session.client = null
-            session.connectedConfig = null
-            sdkClient?.let { closeClient(it, session.config.commonOptions.name) }
-            closeSessionProcess(session)
+            closeSessionResources(session, session.config.commonOptions.name)
         }
     }
 
-    private suspend fun closeClient(client: Client, serverName: String) {
-        runCatching { client.close() }
-            .onFailure { Log.w(TAG, "Failed to close MCP client $serverName", it) }
+    private suspend fun closeSessionResources(session: McpSession, serverName: String) {
+        val sdkClient = session.client
+        session.client = null
+        session.connectedConfig = null
+        closeMcpResourcesNonCancellable(
+            closeClient = { sdkClient?.close() },
+            onClientCloseFailure = { Log.w(TAG, "Failed to close MCP client $serverName", it) },
+            closeProcess = { closeSessionProcess(session) },
+        )
+    }
+
+    private suspend fun closeAttempt(
+        sdkClient: Client,
+        stdioProcess: WorkspaceProcess?,
+        serverName: String,
+    ) {
+        closeMcpResourcesNonCancellable(
+            closeClient = { sdkClient.close() },
+            onClientCloseFailure = { Log.w(TAG, "Failed to close MCP client $serverName", it) },
+            closeProcess = { stdioProcess?.close(5_000) },
+        )
     }
 
     private fun createSdkClient(config: McpServerConfig): Client = Client(
@@ -718,5 +720,25 @@ private fun mergeTools(storedTools: List<McpTool>, serverTools: List<Tool>): Lis
             enable = true,
             inputSchema = serverTool.inputSchema.toSchema(),
         )
+    }
+}
+
+/**
+ * 在 [NonCancellable] 中关闭 MCP SDK 客户端与关联进程，避免取消路径上的挂起关闭被提前打断，
+ * 同时保证即便客户端关闭抛错仍继续释放进程资源。
+ */
+internal suspend fun closeMcpResourcesNonCancellable(
+    closeClient: suspend () -> Unit,
+    onClientCloseFailure: (Exception) -> Unit = {},
+    closeProcess: suspend () -> Unit = {},
+) {
+    withContext(NonCancellable) {
+        try {
+            closeClient()
+        } catch (e: Exception) {
+            onClientCloseFailure(e)
+        } finally {
+            closeProcess()
+        }
     }
 }

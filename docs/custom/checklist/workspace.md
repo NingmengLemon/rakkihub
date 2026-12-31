@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C223。
 
 <a id="c89"></a>
 
@@ -281,3 +281,13 @@
 - 理由：`launchProcess` 的 `PROCESS_WRAPPER` 通过 `exec "$@"` 用目标 stdio MCP 进程替换了启动 shell，pid 文件记录的 `shellPid` 就是 MCP 主进程本身。原 `terminateProot` 总是按 `(tracees - shellPid)` 排除根进程，导致 MCP 进程只要派生了任何子进程（如 `npx`/`uvx`/worker）就收不到 `SIGTERM`，每次关闭都必须等满 5 秒宽限期才被 `SIGKILL`。
 - 合并注意：`ProotShellRunner.execute` 的前台脚本仍保持 `includeRootInGracefulTerm = false` 与 `graceMillis = 0`；移植上游对 `ProotTermination.kt` 或 `ProotShellRunner.kt` 的改动时保留 `includeRootInGracefulTerm` 区分。不涉及 Room、Settings 或文案变更。
 - 测试：`ProotTerminationTest`（6 条）、`ProotShellRunnerCommandTest`、`ProotShellRunnerProcessCommandTest` 通过；真机多进程 stdio MCP 优雅退出未单独实测。
+
+<a id="c223"></a>
+
+## C223 MCP 取消与关闭清理切入 NonCancellable
+
+- 来源：本分支审计，修复 MCP 连接取消与会话摘除时的资源清理边界，不是上游提交。
+- 落点：`app/.../data/ai/mcp/McpSessionRegistry.kt` 新增 `closeMcpResourcesNonCancellable`（在 `NonCancellable` 下关闭 SDK client 并在 `finally` 中释放 stdio 进程），经 `closeAttempt` 与 `closeSessionResources` 覆盖 `connectSession` 旧连接替换及过期/超时/取消/异常分支、`requestReconnect` 达上限清理以及 `closeSession`；`closeSession` 改在 `withContext(NonCancellable + Dispatchers.IO)` 中执行，防止 `removeClient` 摘除 session 后因调用方取消而跳过关闭。新增 `McpSessionCleanupTest`（2 条）。
+- 理由：原 `connectSession` 的 `CancellationException` 分支直接调用挂起函数 `closeClient(sdkClient)`，且 `closeClient` 内的 `runCatching` 吞掉了取消异常，导致已取消协程中的 `sdkClient.close()` 立即中止并残留 transport/连接；`removeClient` 在 `sessions.remove` 之后若被取消也会让已摘除的 session 和 stdio 进程失去引用而无法关闭。
+- 合并注意：移植上游对 `McpSessionRegistry.kt` 的改动时，保留取消路径和 `closeSession` 的 `NonCancellable` 包装；不改变 `McpStatus` 状态机、重连退避或 Settings/Room 结构。
+- 测试：`McpSessionCleanupTest`（2 条，覆盖已取消协程完成挂起 client/process 关闭、client 关闭抛错仍释放 process）通过。
