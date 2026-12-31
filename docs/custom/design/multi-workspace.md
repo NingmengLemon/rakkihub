@@ -19,7 +19,7 @@
 
 - 定位为 1 个本地工作区加多个 SSH 工作区；不改 Room、不新增 DataStore key。
 - `Assistant.extraWorkspaceIds` 与 `ConversationConfig.extraWorkspaceIds` 带 `emptySet()` 默认值；清理助手引用时按工作区集合处理，只有主工作区变化才清 `workspaceCwd`。
-- 只在有多个可用工作区时给 `workspace_read_file`、`workspace_write_file`、`workspace_edit_file`、`workspace_shell` 增加必填的 `workspace` 参数；审批按目标工作区判断，解析失败不能回落到默认工作区；保留 C65 超时、C89 前台超时清理。
+- 只在有多个可用工作区时给 `workspace_read_file`、`workspace_write_file`、`workspace_edit_file`、`workspace_shell` 增加必填的 `workspace` 参数；审批按目标工作区判断，解析失败不能回落到默认工作区；保留 C65 超时、C89 前台超时清理与 C212 路径规范化/免审批防穿越边界。
 - 提示词按工作区生成；只有主工作区带 `cwd`，本地工作区保留 `/skills`、`/builtin_skills`、`/upload` 段落。保留 C103、C165、C168.2、C206 的工具 UI 定制。
 - UI 需要把 `WorkspaceSelectSheet` 改为本地单选、SSH 多选，并共用 `AssistantBasicPage`、`FilesPicker` 的调用；C176/C185/C193 属于工作区详情页与编辑器，不是绑定 UI 的直接改动点。Web 类型补 `extraWorkspaceIds`。
 - 旧构建和官方客户端能忽略 `extraWorkspaceIds`，但重新保存时会丢掉该字段；官方兼容导出可不裁掉它，也可显式清空后补样本验收。会话在 `bindConfig` 时快照助手的工作区集合，老会话不自动继承后来新增的附加区。
