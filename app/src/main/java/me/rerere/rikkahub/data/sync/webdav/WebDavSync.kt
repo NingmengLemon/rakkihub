@@ -35,23 +35,23 @@ class WebDavSync(
 
     suspend fun backup(config: WebDavConfig) = withContext(Dispatchers.IO) {
         // WebDAV 出口目前只产出自家格式；官方兼容出口暂时只放在本地导出里
-        val file = prepareBackupFile(config, BackupTarget.SELF)
-        val client = getClient(config)
+        useTemporaryBackupFile(
+            create = { prepareBackupFile(config, BackupTarget.SELF) },
+        ) { file ->
+            val client = getClient(config)
 
-        // Ensure the backup directory exists
-        client.ensureCollectionExists().getOrThrow()
+            // Ensure the backup directory exists
+            client.ensureCollectionExists().getOrThrow()
 
-        // Upload the backup file
-        client.put(
-            path = file.name,
-            file = file,
-            contentType = "application/zip"
-        ).getOrThrow()
+            // Upload the backup file
+            client.put(
+                path = file.name,
+                file = file,
+                contentType = "application/zip"
+            ).getOrThrow()
 
-        Log.i(TAG, "backup: Uploaded ${file.name} (${file.length().fileSizeToString()})")
-
-        // Clean up temp file
-        file.delete()
+            Log.i(TAG, "backup: Uploaded ${file.name} (${file.length().fileSizeToString()})")
+        }
     }
 
     suspend fun listBackupFiles(config: WebDavConfig): List<WebDavBackupItem> = withContext(Dispatchers.IO) {
@@ -151,3 +151,16 @@ data class WebDavBackupItem(
     val size: Long,
     val lastModified: Instant,
 )
+
+/** 在创建临时备份包后保证无论上传成功、失败还是取消都删除临时文件。 */
+internal suspend fun <T> useTemporaryBackupFile(
+    create: suspend () -> File,
+    block: suspend (File) -> T,
+): T {
+    val file = create()
+    return try {
+        block(file)
+    } finally {
+        file.delete()
+    }
+}

@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226 至 C227。
 
 <a id="c10"></a>
 
@@ -325,3 +325,13 @@
 - 理由：`HorizontalPager` 默认不保留离屏标签，导出/导入途中切到提醒或 WebDAV 标签会销毁标签级 `rememberCoroutineScope` 并中止任务；SAF 面板启动异常（如系统无 DocumentsUI）会在 `vm.claim` 后永久锁死 6 个入口；`BackupVM.release` 在 CAS 失败时仍清空进度可能抹掉其他活跃操作进度；清理路径直接在主线程执行磁盘/ContentResolver 删除，且安全模式导出取消路径未清理半截目标文档。
 - 合并注意：页面级 `operationScope` 仍绑定在 `BackupPage` 生命周期内，离开整个备份页时依然取消并经 `NonCancellable + Dispatchers.IO` 清理半截目标文档；不改变备份归档格式、Room 或 Settings 结构，也不新增文案。
 - 测试：`BackupOperationGateTest`（2 条，覆盖错位释放不解锁不清进度、匹配释放解锁并清进度）与 `:app:compileGithubDebugKotlin` 通过；真机切标签导出与无 DocumentsUI 场景未单独实测。
+
+<a id="c227"></a>
+
+## C227 WebDAV 备份上传失败或取消时清理临时压缩包
+
+- 来源：本分支审计，修复 WebDAV 备份缓存泄漏，不是上游提交。
+- 落点：`app/.../data/sync/webdav/WebDavSync.kt` 新增 `useTemporaryBackupFile` 辅助并在 `backup()` 中以 `try/finally` 包裹建目录与上传流程，确保临时 zip 无论成功、失败或取消均被删除。新增 `WebDavSyncTempFileTest`（3 条）。
+- 理由：原 `WebDavSync.backup()` 在 `prepareBackupFile()` 产出 `cacheDir` 临时压缩包后未用 `try/finally` 清理，`ensureCollectionExists()` 或 `put()` 失败或取消时会把几百 MB 的备份 zip 永久残留在缓存目录里。
+- 合并注意：保持与 `WebDavSync.restore()` 相同的 `finally` 清理语义；不改变 WebDAV 协议、备份格式或文案。
+- 测试：`WebDavSyncTempFileTest`（3 条，覆盖 IOException、CancellationException 与成功路径删除临时 zip）通过。
