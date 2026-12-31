@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C223。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C224。
 
 <a id="c89"></a>
 
@@ -291,3 +291,13 @@
 - 理由：原 `connectSession` 的 `CancellationException` 分支直接调用挂起函数 `closeClient(sdkClient)`，且 `closeClient` 内的 `runCatching` 吞掉了取消异常，导致已取消协程中的 `sdkClient.close()` 立即中止并残留 transport/连接；`removeClient` 在 `sessions.remove` 之后若被取消也会让已摘除的 session 和 stdio 进程失去引用而无法关闭。
 - 合并注意：移植上游对 `McpSessionRegistry.kt` 的改动时，保留取消路径和 `closeSession` 的 `NonCancellable` 包装；不改变 `McpStatus` 状态机、重连退避或 Settings/Room 结构。
 - 测试：`McpSessionCleanupTest`（2 条，覆盖已取消协程完成挂起 client/process 关闭、client 关闭抛错仍释放 process）通过。
+
+<a id="c224"></a>
+
+## C224 OAuth 回环回调服务器回滚与关闭切入 NonCancellable
+
+- 来源：本分支审计，修复 `integrations/oauth` 回环服务取消路径上的端口与状态泄漏，不是上游提交。
+- 落点：`integrations/oauth/.../OAuthLoopbackCallbackServer.kt` 将 `openSession` 的异常/取消回滚、`closeSession` 的锁内清理与 `stopServerIfIdle` 的停服流程切入 `withContext(NonCancellable)`，并在 `stopServerIfIdle` 的 `finally` 中重置 `server`、`redirectUri` 与 `localizedContext`。`OAuthLoopbackCallbackServerTest` 新增已取消协程关闭会话后立即复用同一固定端口及同 state 重开会话的用例。
+- 理由：`openSession` 在启动后若遇取消，`catch` 中未切 `NonCancellable` 直接调用 `stopSuspend` 会立刻中断，跳过 `server = null` 与停服；`closeSession` 若由未包 `NonCancellable` 的调用方在取消路径调用也会提前中止，导致固定回环端口（如 MCP OAuth 的 `52134`）持续被占用而无法再次授权。
+- 合并注意：移植上游对 `OAuthLoopbackCallbackServer.kt` 的改动时保留三处 `NonCancellable` 包装与 `finally` 字段重置；不改变回调协议、端口或文案。
+- 测试：`:oauth:testDebugUnitTest`（含 `OAuthLoopbackCallbackServerTest` 新增已取消关闭释放端口用例）通过。
