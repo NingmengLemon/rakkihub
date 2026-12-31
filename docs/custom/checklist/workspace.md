@@ -80,7 +80,7 @@
 
 - 落点：`McpServerConfig` 新增运行时子类 `StdioServer`（不写回 `mcpServers` 持久化列表）；`StdioMcpServer.toRuntimeConfig()`；`Settings.allMcpServers()` 合并 HTTP 与 stdio；`McpManager` 用合并列表 reconcile、过滤工具；`McpSessionRegistry` 对 stdio 启动 `WorkspaceProcessLauncher`，用 `StdioClientTransport` 接 stdin/stdout/stderr，`withTimeout(startupTimeoutMs)` 包住 connect（工具同步仍走 SDK 默认超时），独立协程观察进程退出并触发重连，关闭时先关 stdin 并终止进程再关 client（见 C229）；成功连接后 60 秒稳定期才清零重连预算，避免握手后崩溃无限重启；HTTP 仍保持连接成功即清零；`syncTools` 把发现结果写回 `stdioMcpServers`；`McpConnectionKey` 把 workspace/command/args/env/cwd 纳入重连判断；DI 注入 `WorkspaceManagerProcessLauncher` 和 `WorkspaceDAO`。
 - 理由：stdio 和 HTTP 共用现有 session 状态机、重连预算和工具同步；不能让运行时子类进入旧构建的 `mcpServers` JSON，也不能把 stdio 工具写回 HTTP 列表。
-- 合并注意：stdio 配置从 C111.4 起有添加/编辑入口；`AssistantDetailVM` 和聊天附件面板的 MCP 入口都使用 `allMcpServers()`。OAuth 对 stdio 不生效；启动 tempDir 清理和 `McpManager` 初始化的顺序仍留到启动阶段。进程退出把 exit code 写进状态；C126 起 registry 用 Tee 旁路保留 stderr 尾部，设置页可查看，仍不做结构化摘要。
+- 合并注意：stdio 配置从 C111.4 起有添加/编辑入口；`AssistantDetailVM` 和聊天附件面板的 MCP 入口都使用 `allMcpServers()`。OAuth 对 stdio 不生效；启动 tempDir 清理和 `McpManager` 初始化的保序见 C230。进程退出把 exit code 写进状态；C126 起 registry 用 Tee 旁路保留 stderr 尾部，设置页可查看，仍不做结构化摘要。
 - 测试：`McpConnectionKeyTest` 覆盖 stdio command/args/env/cwd/workspace 变化触发重连、工具元数据不触发；`SettingsStdioMcpTest` 覆盖 `allMcpServers()` 合并和 runtime 字段。真实 rootfs echo Server 的 initialize/listTools/callTool 已在设备上验收，见 C111.4。
 
 ### C111.4 配置 UI
@@ -321,3 +321,13 @@
 - 理由：原删除工作区与重装 Rootfs 仅关闭终端会话，绑定该工作区的 stdio MCP PRoot 进程仍在占用 `linux/`，直接删除或覆盖 rootfs 会导致文件占用、残留进程或后续 reconcile 反复报错；删除确认弹窗也未提示将停止绑定的 MCP Server。
 - 合并注意：`WorkspaceRepository` 增删构造参数或调整 `delete` / `installRootfs` 时保持先等待 stdio MCP 彻底退出再删改磁盘，并维持 `McpManager` 惰性解析避免循环依赖；`McpSessionRegistry` 摘除会话与登记 `ClosingEntry` 保持在同一把锁内完成。
 - 测试：`McpWorkspaceTeardownTest`（覆盖真实 `McpSessionRegistry.stopServersForWorkspace` 等待进行中的 `removeClient`/`reconcile` 关闭与取消进行中连接、持久化 `stoppedMcpServerIds`，以及 `WorkspaceRepository.delete`/`installRootfs` 调用顺序）通过。
+
+<a id="c230"></a>
+
+## C230 工作区启动 tmp 清理与 MCP 初始化保序，并跳过活跃进程工作区
+
+- 来源：补齐 `docs/custom/design/stdio-mcp.md` 登记的启动竞态保护缺口，不是上游提交。
+- 落点：`platform/workspace/.../WorkspaceManager.kt` 按工作区 `root` 维护 `RootRuntimeState`（锁、进行中命令/启动计数 `activeWorkCount` 与存活进程集合 `activeProcesses`），`executeCommand` / `launchProcess` 经 `withActiveWork` 标记繁忙并在进程 `terminate` 的 `finally` 中摘除，`cleanupAllTempDirs()` 逐工作区加锁跳过繁忙工作区；新增 `app/.../data/repository/WorkspaceTempCleanupGate.kt` 单例屏障，`RikkaHubApp.cleanupWorkspaceTempDirs()` 在 `finally` 中标记完成，`DataSourceModule.kt` 注入 `McpManager.awaitStartupReady`，`McpManager.init` 等待屏障完成后再订阅 `settingsFlow`。新增 `WorkspaceManagerTempCleanupTest` 与 `WorkspaceTempCleanupGateTest`。
+- 理由：冷启动时 `RikkaHubApp.cleanupWorkspaceTempDirs()` 异步清空各工作区 `tmp` 与 `linux/tmp`，与 `McpManager.init` 自动拉起 stdio MCP 并发执行，可能误删刚写入的 `.env` / `.pid` 与 `PROOT_TMP_DIR`。
+- 合并注意：调整 `RikkaHubApp.onCreate` 启动顺序或 `McpManager` 初始化时保持先清理临时目录再拉起 stdio MCP；`WorkspaceManager.executeCommand` / `launchProcess` 保持与 `cleanupAllTempDirs` 按工作区互斥。不涉及 Room、Settings 或文案变更。
+- 测试：`WorkspaceManagerTempCleanupTest`（4 条，覆盖活跃进程跳过/关闭后清理、自然退出自动修剪、启动写入 `.env` 窗口保护与 `executeCommand` 运行期保护）与 `WorkspaceTempCleanupGateTest`（1 条）通过。

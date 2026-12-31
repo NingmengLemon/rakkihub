@@ -35,6 +35,7 @@ import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.remote.ModelsDevUpdater
 import me.rerere.rikkahub.data.repository.ConversationRepository
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.data.repository.WorkspaceTempCleanupGate
 import me.rerere.rikkahub.data.skills.SkillManager
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.RestoreFailedException
@@ -166,11 +167,16 @@ class RikkaHubApp : Application() {
     }
 
     private fun cleanupWorkspaceTempDirs() {
+        val gate = get<WorkspaceTempCleanupGate>()
         get<AppScope>().launch(Dispatchers.IO) {
-            runCatching {
-                get<WorkspaceManager>().cleanupAllTempDirs()
-            }.onFailure {
-                Log.e(TAG, "cleanupWorkspaceTempDirs failed", it)
+            try {
+                runCatching {
+                    get<WorkspaceManager>().cleanupAllTempDirs()
+                }.onFailure {
+                    Log.e(TAG, "cleanupWorkspaceTempDirs failed", it)
+                }
+            } finally {
+                gate.markCompleted()
             }
         }
     }

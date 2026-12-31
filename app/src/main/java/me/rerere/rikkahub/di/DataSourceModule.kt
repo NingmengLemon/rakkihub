@@ -34,6 +34,7 @@ import me.rerere.rikkahub.data.remote.SettingsProxyAuthenticator
 import me.rerere.rikkahub.data.remote.SettingsProxySelector
 import me.rerere.rikkahub.data.remote.SettingsSocks5Authenticator
 import me.rerere.rikkahub.data.remote.SponsorAPI
+import me.rerere.rikkahub.data.repository.WorkspaceTempCleanupGate
 import me.rerere.rikkahub.data.sync.BackupManager
 import me.rerere.rikkahub.data.sync.webdav.WebDavSync
 import me.rerere.rikkahub.service.memoryDreamKeepAlive
@@ -137,12 +138,17 @@ val dataSourceModule = module {
     }
 
     single {
+        WorkspaceTempCleanupGate()
+    }
+
+    single {
         McpManager(
             settingsStore = get(),
             appScope = get(),
             filesManager = get(),
             processLauncher = WorkspaceManagerProcessLauncher(get()),
             workspaceDao = get(),
+            awaitStartupReady = get<WorkspaceTempCleanupGate>()::await,
         )
     }
 

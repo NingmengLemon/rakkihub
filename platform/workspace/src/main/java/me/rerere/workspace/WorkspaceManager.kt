@@ -6,6 +6,7 @@ import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentHashMap
 
 class WorkspaceManager(
     private val baseDir: File,
@@ -14,6 +15,7 @@ class WorkspaceManager(
     private val bindMounts: List<WorkspaceBindMount> = emptyList(),
 ) {
     private val fileSystem = WorkspaceFileSystem(config)
+    private val rootStates = ConcurrentHashMap<String, RootRuntimeState>()
 
     // 按 target 长度降序, 保证 /a/b 优先于 /a 匹配
     private val sortedBindMounts = bindMounts.sortedByDescending { it.target.trimEnd('/').length }
@@ -220,21 +222,23 @@ class WorkspaceManager(
         require(workingDir.exists()) { "Working directory does not exist: $cwd" }
         require(workingDir.isDirectory) { "Working path is not a directory: $cwd" }
 
-        return shellRunner.execute(
-            WorkspaceShellContext(
-                root = root,
-                command = command,
-                cwd = cwd,
-                filesDir = filesDir(root),
-                linuxDir = linuxDir(root),
-                tempDir = tempDir(root),
-                workingDir = workingDir,
-                timeoutMillis = timeoutMillis,
-                stdin = stdin,
-                bindMounts = bindMounts,
-                shellCompatibilityMode = shellCompatibilityMode,
+        return withActiveWork(root) {
+            shellRunner.execute(
+                WorkspaceShellContext(
+                    root = root,
+                    command = command,
+                    cwd = cwd,
+                    filesDir = filesDir(root),
+                    linuxDir = linuxDir(root),
+                    tempDir = tempDir(root),
+                    workingDir = workingDir,
+                    timeoutMillis = timeoutMillis,
+                    stdin = stdin,
+                    bindMounts = bindMounts,
+                    shellCompatibilityMode = shellCompatibilityMode,
+                )
             )
-        )
+        }
     }
 
     fun launchProcess(root: String, spec: WorkspaceProcessSpec): WorkspaceProcess {
@@ -245,22 +249,33 @@ class WorkspaceManager(
         }
         require(spec.id.matches(PROCESS_ID_REGEX)) { "Invalid process id: ${spec.id}" }
         require(spec.cwd.startsWith("/")) { "Process cwd must be absolute: ${spec.cwd}" }
-        val process = shellRunner.launchProcess(
-            WorkspaceProcessContext(
-                root = root,
-                id = spec.id,
-                command = spec.command,
-                args = spec.args,
-                env = spec.env,
-                cwd = spec.cwd,
-                filesDir = filesDir(root),
-                linuxDir = linuxDir(root),
-                tempDir = tempDir(root),
-                bindMounts = bindMounts,
-                shellCompatibilityMode = spec.shellCompatibilityMode,
+        return withActiveWork(root) {
+            val process = shellRunner.launchProcess(
+                WorkspaceProcessContext(
+                    root = root,
+                    id = spec.id,
+                    command = spec.command,
+                    args = spec.args,
+                    env = spec.env,
+                    cwd = spec.cwd,
+                    filesDir = filesDir(root),
+                    linuxDir = linuxDir(root),
+                    tempDir = tempDir(root),
+                    bindMounts = bindMounts,
+                    shellCompatibilityMode = spec.shellCompatibilityMode,
+                )
+            ) ?: error("This workspace backend does not support long-running stdio processes")
+            trackProcess(root, process.process)
+            process.copy(
+                terminate = { graceMillis ->
+                    try {
+                        process.terminate(graceMillis)
+                    } finally {
+                        untrackProcess(root, process.process)
+                    }
+                },
             )
-        ) ?: error("This workspace backend does not support long-running stdio processes")
-        return process
+        }
     }
 
     /** 交互式终端启动前的准备: 补齐目录, 并按当前网络刷新 Rootfs 的 DNS 等配置 */
@@ -297,11 +312,60 @@ class WorkspaceManager(
         for (dir in roots) {
             val root = dir.name
             if (!root.matches(ROOT_NAME_REGEX)) continue
-            // PRoot temp files
-            tempDir(root).let { if (it.exists()) it.deleteRecursively() }
-            // Rootfs /tmp and /var/tmp
-            File(linuxDir(root), "tmp").let { if (it.exists()) it.deleteRecursively() }
-            File(linuxDir(root), "var/tmp").let { if (it.exists()) it.deleteRecursively() }
+            val state = rootState(root)
+            synchronized(state) {
+                if (state.isBusyLocked()) return@synchronized
+                // PRoot temp files
+                tempDir(root).let { if (it.exists()) it.deleteRecursively() }
+                // Rootfs /tmp and /var/tmp
+                File(linuxDir(root), "tmp").let { if (it.exists()) it.deleteRecursively() }
+                File(linuxDir(root), "var/tmp").let { if (it.exists()) it.deleteRecursively() }
+            }
+        }
+    }
+
+    internal fun isRootBusy(root: String): Boolean {
+        val state = rootStates[root] ?: return false
+        return synchronized(state) { state.isBusyLocked() }
+    }
+
+    private inline fun <T> withActiveWork(root: String, block: () -> T): T {
+        val state = rootState(root)
+        synchronized(state) { state.activeWorkCount++ }
+        return try {
+            block()
+        } finally {
+            synchronized(state) { state.activeWorkCount = (state.activeWorkCount - 1).coerceAtLeast(0) }
+        }
+    }
+
+    private fun rootState(root: String): RootRuntimeState =
+        rootStates.computeIfAbsent(root) { RootRuntimeState() }
+
+    private fun trackProcess(root: String, process: Process) {
+        val state = rootState(root)
+        synchronized(state) {
+            state.activeProcesses.removeIf { !it.isAlive }
+            state.activeProcesses.add(process)
+        }
+    }
+
+    private fun untrackProcess(root: String, process: Process) {
+        val state = rootStates[root] ?: return
+        synchronized(state) {
+            state.activeProcesses.remove(process)
+            state.activeProcesses.removeIf { !it.isAlive }
+        }
+    }
+
+    private class RootRuntimeState {
+        var activeWorkCount: Int = 0
+        val activeProcesses: MutableSet<Process> = mutableSetOf()
+
+        fun isBusyLocked(): Boolean {
+            if (activeWorkCount > 0) return true
+            activeProcesses.removeIf { !it.isAlive }
+            return activeProcesses.isNotEmpty()
         }
     }
 

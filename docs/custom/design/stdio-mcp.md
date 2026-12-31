@@ -1,6 +1,6 @@
 # stdio MCP：专用工作区与 PRoot 子进程设计
 
-> 状态：已落地（C111、C123、C126、C222、C223、C229）；末尾单独标注一处尚未落地的生命周期缺口。
+> 状态：已落地（C111、C123、C126、C222、C223、C229、C230）。
 
 ## 目标与非目标
 
@@ -31,9 +31,4 @@
 ## 工作区与启动生命周期保护
 
 - **工作区删除与重装 Rootfs 联动（C229）**：`McpManager.withWorkspaceTeardown` / `McpSessionRegistry.withWorkspaceTeardown` 在整个删除工作区（`WorkspaceRepository.delete`）与重装 Rootfs（`WorkspaceRepository.installRootfs`）期间持有 `tearingDownWorkspaces` 门禁阻断新连接、取消进行中的连接并等待所有关联 stdio 进程（含 `reconcile` / `removeClient` 关闭任务以及已改绑或删除 Server 在旧工作区尚未退出的进程）彻底退出，同时为仍绑定的已启用项持久化 `stoppedMcpServerIds` 且不误清并发手动停服；`RepositoryModule` 通过惰性 lambda 接线避免与 `McpManager` 形成 Koin 循环依赖；`WorkspacePage` 删除确认弹窗在存在绑定 stdio Server 时给出提示。
-
-## 已知未落地缺口
-
-以下一项为原设计预期但当前代码尚未实现的生命周期保护，已同步登记在 [`../roadmap.md`](../roadmap.md)：
-
-1. **启动时 `tmp` 清理与 `McpManager` 初始化并发竞态**：当前 `RikkaHubApp` 异步执行 `cleanupWorkspaceTempDirs()`（`WorkspaceManager.cleanupAllTempDirs()` 直接递归删除 `tmp` 与 `linux/tmp`），与 `McpManager.init` 的自动拉起并行执行，且未跳过存活 MCP 进程的临时目录。
+- **启动临时目录清理保序与活跃进程保护（C230）**：`RikkaHubApp.cleanupWorkspaceTempDirs()` 通过 `WorkspaceTempCleanupGate` 在清理结束（含异常 `finally`）后放行 `McpManager.init` 的自动拉起；同时 `WorkspaceManager` 按工作区跟踪进行中的命令/启动与存活进程，`cleanupAllTempDirs()` 自动跳过繁忙工作区，避免误删 `.env` / `.pid` 与 `PROOT_TMP_DIR`。

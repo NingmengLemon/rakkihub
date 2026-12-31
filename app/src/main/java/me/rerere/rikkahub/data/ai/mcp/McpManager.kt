@@ -51,6 +51,7 @@ class McpManager(
     private val filesManager: FilesManager,
     processLauncher: WorkspaceProcessLauncher,
     workspaceDao: WorkspaceDAO,
+    private val awaitStartupReady: suspend () -> Unit = {},
 ) {
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -99,6 +100,7 @@ class McpManager(
 
     init {
         appScope.launch {
+            awaitStartupReady()
             settingsStore.settingsFlow
                 .map { settings -> settings.allMcpServers() }
                 .distinctUntilChanged()
