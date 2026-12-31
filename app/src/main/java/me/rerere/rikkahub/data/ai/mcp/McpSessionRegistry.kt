@@ -161,7 +161,13 @@ internal class McpSessionRegistry(
             val existing = sessions[newConfig.id]
             if (existing == null) {
                 val session = McpSession(newConfig)
-                if (sessions.putIfAbsent(newConfig.id, session) == null) {
+                if (sessions.putIfAbsent(newConfig.id, session) == null &&
+                    shouldReconnectOnReconcile(
+                        existingConfig = null,
+                        newConfig = newConfig,
+                        isAuthorizing = oauthCoordinator.isAuthorizing(newConfig.id),
+                    )
+                ) {
                     appScope.launch { addClient(newConfig) }
                 }
                 return@forEach
@@ -171,7 +177,11 @@ internal class McpSessionRegistry(
             if (existing.config.serverUrl != newConfig.serverUrl) {
                 oauthCoordinator.abortAuthorization(newConfig.id)
             }
-            val mustReconnect = !hasSameConnectionParameters(existing.config, newConfig)
+            val mustReconnect = shouldReconnectOnReconcile(
+                existingConfig = existing.config,
+                newConfig = newConfig,
+                isAuthorizing = oauthCoordinator.isAuthorizing(newConfig.id),
+            )
             existing.config = newConfig
             if (mustReconnect) {
                 appScope.launch { addClient(newConfig) }
@@ -695,6 +705,19 @@ private fun hasSameConnectionParameters(
     left: McpServerConfig?,
     right: McpServerConfig?,
 ): Boolean = left != null && right != null && left.connectionKey() == right.connectionKey()
+
+/**
+ * reconcile 时决定是否拉起新连接。
+ * 授权等待回调期间不触发重连，避免预存 OAuth 元数据时立即重连并覆写 [McpStatus.Authorizing]。
+ */
+internal fun shouldReconnectOnReconcile(
+    existingConfig: McpServerConfig?,
+    newConfig: McpServerConfig,
+    isAuthorizing: Boolean,
+): Boolean {
+    if (isAuthorizing) return false
+    return existingConfig == null || !hasSameConnectionParameters(existingConfig, newConfig)
+}
 
 private fun McpServerConfig.resolvedHeaders(): List<Pair<String, String>> {
     // 设置页“添加请求头”后未填写会留下空名称，OkHttp 会直接抛出 "name is empty"

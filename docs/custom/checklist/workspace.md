@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C224。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C225。
 
 <a id="c89"></a>
 
@@ -301,3 +301,13 @@
 - 理由：`openSession` 在启动后若遇取消，`catch` 中未切 `NonCancellable` 直接调用 `stopSuspend` 会立刻中断，跳过 `server = null` 与停服；`closeSession` 若由未包 `NonCancellable` 的调用方在取消路径调用也会提前中止，导致固定回环端口（如 MCP OAuth 的 `52134`）持续被占用而无法再次授权。
 - 合并注意：移植上游对 `OAuthLoopbackCallbackServer.kt` 的改动时保留三处 `NonCancellable` 包装与 `finally` 字段重置；不改变回调协议、端口或文案。
 - 测试：`:oauth:testDebugUnitTest`（含 `OAuthLoopbackCallbackServerTest` 新增已取消关闭释放端口用例）通过。
+
+<a id="c225"></a>
+
+## C225 MCP OAuth 重授权预存元数据不触发重连覆写 Authorizing
+
+- 来源：本分支审计，修复 OAuth 重授权预写配置与 `McpSessionRegistry.reconcile` 之间的状态竞态，不是上游提交。
+- 落点：`McpOAuthCoordinator.kt` 新增 `preAuthorizationOAuthState`（在打开浏览器前预存发现/注册元数据时清空旧 `accessToken`/`refreshToken`/`expiresAt`）以及按 token 身份维护的 `isAuthorizing(configId)` 标记（在最终令牌落盘前释放，取消/中止/遗忘/异常时立即清除）；`McpSessionRegistry.kt` 新增 `shouldReconnectOnReconcile`，在 `isAuthorizing` 为真时不触发 `addClient`。新增 `McpOAuthAuthorizationStateTest`（3 条）。
+- 理由：原 `authorize()` 在打开浏览器前把 `(existing ?: McpOAuthState()).copy(enabled = true, ...)` 写入设置，若旧配置带有禁用或过期令牌，配置流触发 `reconcile()` 后连接参数变化会立刻启动 `addClient` 用旧令牌重连，将正在授权的 `McpStatus.Authorizing` 覆写为 `Connecting` 乃至 `NeedsAuthorization`/`Error`；即便仅清空旧令牌，若原先 `enabled = true`，连接头变化同样会触发一次无令牌重连覆写 `Authorizing`。
+- 合并注意：保持最终令牌写入前先清除 `awaitingAuthorizationTokens`，确保令牌落盘后 `reconcile` 仍自动拉起新连接；地址变化时先 `abortAuthorization` 再判定重连的顺序不能反转。不改变 `McpOAuthState` 持久化结构或文案。
+- 测试：`McpOAuthAuthorizationStateTest`（3 条，覆盖预存清空旧令牌、授权期间抑制重连、令牌落盘后触发重连）通过；未连真实 OAuth 服务器做端到端复验。

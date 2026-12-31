@@ -46,14 +46,19 @@ internal class McpOAuthCoordinator(
     private val updateStatus: (Uuid, McpStatus) -> Unit,
 ) {
     private val authorizationJobs = ConcurrentHashMap<Uuid, Job>()
+    private val awaitingAuthorizationTokens = ConcurrentHashMap<Uuid, Any>()
     private val refreshLocks = ConcurrentHashMap<Uuid, Mutex>()
 
+    fun isAuthorizing(configId: Uuid): Boolean = awaitingAuthorizationTokens.containsKey(configId)
+
     fun startAuthorization(config: McpServerConfig, context: Context) {
+        val token = Any()
+        awaitingAuthorizationTokens[config.id] = token
         authorizationJobs.remove(config.id)?.cancel()
         val job = appScope.launch {
             updateStatus(config.id, McpStatus.Authorizing)
             try {
-                authorize(config, context.applicationContext)
+                authorize(config, context.applicationContext, token)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -61,10 +66,15 @@ internal class McpOAuthCoordinator(
                 // 保持在需要授权的状态，用户能看到原因并直接重试
                 val error = McpStatus.Error.from(e, fallbackMessage = "OAuth authorization failed")
                 updateStatus(config.id, McpStatus.NeedsAuthorization(error))
+            } finally {
+                awaitingAuthorizationTokens.remove(config.id, token)
             }
         }
         authorizationJobs[config.id] = job
-        job.invokeOnCompletion { authorizationJobs.remove(config.id, job) }
+        job.invokeOnCompletion {
+            authorizationJobs.remove(config.id, job)
+            awaitingAuthorizationTokens.remove(config.id, token)
+        }
     }
 
     fun cancelAuthorization(configId: Uuid) {
@@ -74,15 +84,18 @@ internal class McpOAuthCoordinator(
 
     /** 中止授权流程但不改状态，由调用方负责后续状态。 */
     fun abortAuthorization(configId: Uuid) {
+        awaitingAuthorizationTokens.remove(configId)
         authorizationJobs.remove(configId)?.cancel()
     }
 
     fun forget(configId: Uuid) {
+        awaitingAuthorizationTokens.remove(configId)
         authorizationJobs.remove(configId)?.cancel()
         refreshLocks.remove(configId)
     }
 
     suspend fun clearAuthorization(config: McpServerConfig): McpServerConfig {
+        awaitingAuthorizationTokens.remove(config.id)
         authorizationJobs.remove(config.id)?.cancelAndJoin()
         // 和刷新用同一把锁，避免正在进行的刷新把令牌又写回来
         refreshLocks.computeIfAbsent(config.id) { Mutex() }.withLock {
@@ -147,7 +160,11 @@ internal class McpOAuthCoordinator(
             .isSuccess
     }
 
-    private suspend fun authorize(config: McpServerConfig, context: Context) = withContext(Dispatchers.IO) {
+    private suspend fun authorize(
+        config: McpServerConfig,
+        context: Context,
+        authorizationToken: Any,
+    ) = withContext(Dispatchers.IO) {
         val serverUrl = config.serverUrl
         require(serverUrl.isNotBlank()) { "Server URL 为空，无法授权" }
 
@@ -204,8 +221,8 @@ internal class McpOAuthCoordinator(
 
             persistOAuthState(
                 config,
-                (existing ?: McpOAuthState()).copy(
-                    enabled = true,
+                preAuthorizationOAuthState(
+                    existing = existing,
                     clientId = clientId,
                     clientSecret = clientSecret,
                     authorizationEndpoint = authorizationEndpoint,
@@ -213,7 +230,7 @@ internal class McpOAuthCoordinator(
                     registrationEndpoint = metadata.registrationEndpoint,
                     redirectUri = redirectUri,
                     scope = scope,
-                )
+                ),
             )
 
             val authorizationUrl = oauthClient.buildAuthorizationUrl(
@@ -247,6 +264,8 @@ internal class McpOAuthCoordinator(
                     resources = listOf(resource),
                 )
             )
+            // 令牌即将落盘，放开 reconcile 以触发新连接替换
+            awaitingAuthorizationTokens.remove(config.id, authorizationToken)
             persistOAuthState(
                 config,
                 McpOAuthState(
@@ -307,3 +326,30 @@ internal class McpOAuthCoordinator(
             message.contains("missing or invalid")
     }
 }
+
+/**
+ * 浏览器授权启动前保存发现/注册元数据，并清空旧令牌。
+ * 避免重授权期间携带过期令牌触发无效重连，也确保新令牌落盘后连接参数必定变化。
+ */
+internal fun preAuthorizationOAuthState(
+    existing: McpOAuthState?,
+    clientId: String,
+    clientSecret: String?,
+    authorizationEndpoint: String,
+    tokenEndpoint: String,
+    registrationEndpoint: String?,
+    redirectUri: String,
+    scope: String?,
+): McpOAuthState = (existing ?: McpOAuthState()).copy(
+    enabled = true,
+    clientId = clientId,
+    clientSecret = clientSecret,
+    authorizationEndpoint = authorizationEndpoint,
+    tokenEndpoint = tokenEndpoint,
+    registrationEndpoint = registrationEndpoint,
+    redirectUri = redirectUri,
+    scope = scope,
+    accessToken = null,
+    refreshToken = null,
+    expiresAt = 0L,
+)
