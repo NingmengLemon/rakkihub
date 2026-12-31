@@ -2,9 +2,12 @@ package me.rerere.rikkahub.web.routes
 
 import android.content.Context
 import androidx.core.net.toUri
+import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -17,6 +20,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.utils.io.readAvailable
 import me.rerere.rikkahub.data.db.entity.ManagedFileEntity
+import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.rikkahub.data.files.FilesManager
 import me.rerere.rikkahub.data.files.saveUploadFromBytes
 import me.rerere.rikkahub.web.BadRequestException
@@ -27,6 +31,32 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 private const val MAX_UPLOAD_FILE_SIZE_BYTES = 20 * 1024 * 1024 // 20 MB
+
+private val ALLOWED_WEB_FILE_FOLDERS = setOf(
+    FileFolders.UPLOAD,
+    FileFolders.IMAGES,
+    FileFolders.MEDIA_CREATION,
+)
+
+private val ACTIVE_DOCUMENT_MIMES = setOf(
+    "text/html",
+    "application/xhtml+xml",
+    "image/svg+xml",
+    "text/xml",
+    "application/xml",
+    "text/javascript",
+    "application/javascript",
+)
+
+private val ACTIVE_DOCUMENT_EXTENSIONS = setOf(
+    "html",
+    "htm",
+    "xhtml",
+    "svg",
+    "xml",
+    "js",
+    "mjs",
+)
 
 fun Route.filesRoutes(
     filesManager: FilesManager,
@@ -105,12 +135,17 @@ fun Route.filesRoutes(
             val entity = filesManager.get(id)
                 ?: throw NotFoundException("File not found")
 
-            val file = filesManager.getFile(entity)
-            if (!file.exists()) {
+            val file = resolvePublicFile(context.filesDir, entity.relativePath)
+                ?: throw BadRequestException("Invalid file path")
+            if (!file.exists() || !file.isFile) {
                 throw NotFoundException("File not found on disk")
             }
 
-            call.response.header("Content-Type", entity.mimeType)
+            call.applySafeFileResponseHeaders(
+                contentType = entity.mimeType,
+                downloadFileName = entity.displayName.ifBlank { file.name },
+                fileExtension = file.extension,
+            )
             call.respondFile(file)
         }
 
@@ -119,25 +154,16 @@ fun Route.filesRoutes(
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
                 ?: throw BadRequestException("Missing file path")
 
-            // Validate path to prevent directory traversal attacks
-            if (relativePath.contains("..") || relativePath.startsWith("/")) {
-                throw BadRequestException("Invalid file path")
-            }
-
-            val filesDir = context.filesDir
-            val file = File(filesDir, relativePath)
-
-            // Ensure the file is within the app's files directory
-            if (!file.canonicalPath.startsWith(filesDir.canonicalPath)) {
-                throw BadRequestException("Invalid file path")
-            }
+            val file = resolvePublicFile(context.filesDir, relativePath)
+                ?: throw BadRequestException("Invalid file path")
 
             if (!file.exists() || !file.isFile) {
                 throw NotFoundException("File not found")
             }
 
             // Use managed file MIME type first because on-disk file names are UUID-only.
-            val managedFileMime = filesManager.getByRelativePath(relativePath)?.mimeType
+            val managedFile = filesManager.getByRelativePath(relativePath)
+            val managedFileMime = managedFile?.mimeType
             val contentType = if (!managedFileMime.isNullOrBlank()) {
                 managedFileMime
             } else {
@@ -169,7 +195,11 @@ fun Route.filesRoutes(
                 }
             }
 
-            call.response.header("Content-Type", contentType)
+            call.applySafeFileResponseHeaders(
+                contentType = contentType,
+                downloadFileName = managedFile?.displayName?.ifBlank { file.name } ?: file.name,
+                fileExtension = file.extension,
+            )
             call.respondFile(file)
         }
     }
@@ -182,7 +212,7 @@ fun Route.assetsRoutes(context: Context) {
             val relativePath = call.pathParameters.getAll("path")?.joinToString("/")
                 ?: throw BadRequestException("Missing asset path")
 
-            if (relativePath.contains("..") || relativePath.startsWith("/")) {
+            if (validRelativeSegments(relativePath) == null) {
                 throw BadRequestException("Invalid asset path")
             }
 
@@ -201,6 +231,7 @@ fun Route.assetsRoutes(context: Context) {
             try {
                 val inputStream = context.assets.open(relativePath)
                 call.response.header("Content-Type", contentType.toString())
+                call.response.header("X-Content-Type-Options", "nosniff")
                 call.respondOutputStream {
                     inputStream.use { it.copyTo(this) }
                 }
@@ -237,6 +268,69 @@ private fun sanitizeDisplayName(fileName: String): String {
     return normalized
         .replace(Regex("[\\u0000-\\u001F\\u007F]"), "")
         .ifBlank { "file" }
+}
+
+private fun validRelativeSegments(relativePath: String): List<String>? {
+    if (
+        relativePath.isBlank() ||
+        relativePath.startsWith("/") ||
+        relativePath.contains('\\') ||
+        relativePath.contains('\u0000')
+    ) {
+        return null
+    }
+    val segments = relativePath.split('/')
+    if (segments.any { it.isEmpty() || it == "." || it == ".." }) {
+        return null
+    }
+    return segments
+}
+
+/**
+ * 仅允许通过 Web 文件路由访问公开附件目录（upload / images / media_creation），
+ * 防止读取 datastore 凭据、workspaces 或其他内部目录，并用带分隔符的 canonical 前缀阻止兄弟目录穿越。
+ */
+internal fun resolvePublicFile(filesDir: File, relativePath: String): File? {
+    val segments = validRelativeSegments(relativePath) ?: return null
+    if (segments.size < 2) {
+        return null
+    }
+    val topFolder = segments.first()
+    if (topFolder !in ALLOWED_WEB_FILE_FOLDERS) {
+        return null
+    }
+    val canonicalRoot = runCatching { File(filesDir, topFolder).canonicalFile }.getOrNull() ?: return null
+    val canonicalFile = runCatching { File(filesDir, relativePath).canonicalFile }.getOrNull() ?: return null
+    val rootPrefix = "${canonicalRoot.path}${File.separator}"
+    if (!canonicalFile.path.startsWith(rootPrefix)) {
+        return null
+    }
+    return canonicalFile
+}
+
+internal fun isActiveDocumentType(contentType: String, vararg fileExtensions: String): Boolean {
+    val mime = contentType.substringBefore(';').trim().lowercase()
+    if (mime in ACTIVE_DOCUMENT_MIMES) return true
+    return fileExtensions.any { ext -> ext.lowercase() in ACTIVE_DOCUMENT_EXTENSIONS }
+}
+
+private fun ApplicationCall.applySafeFileResponseHeaders(
+    contentType: String,
+    downloadFileName: String,
+    fileExtension: String,
+) {
+    response.header(HttpHeaders.ContentType, contentType)
+    response.header("X-Content-Type-Options", "nosniff")
+    response.header("Content-Security-Policy", "default-src 'none'; sandbox")
+    val displayExtension = downloadFileName.substringAfterLast('.', missingDelimiterValue = "")
+    if (isActiveDocumentType(contentType, fileExtension, displayExtension)) {
+        val safeName = sanitizeDisplayName(downloadFileName)
+            .replace("\"", "_")
+        response.header(
+            HttpHeaders.ContentDisposition,
+            ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, safeName).toString(),
+        )
+    }
 }
 
 private fun ManagedFileEntity.toUploadedFileDto(filesManager: FilesManager) = UploadedFileDto(

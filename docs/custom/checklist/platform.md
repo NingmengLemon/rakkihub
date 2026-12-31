@@ -1,6 +1,6 @@
 # 明细：平台、构建与品牌
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210、C214。
 
 <a id="c7"></a>
 
@@ -287,3 +287,13 @@
 - 理由：让聊天加号面板、MCP 选择器、设置入口、详情页与 Web 选择器统一使用“连接器”命名；上游原有 `(MCP)` 后缀在实机上显得过长且累赘，本地只保留连接器，MCP 仍由各处的描述文案和功能上下文说明。
 - 合并注意：只改标题显示，不改任何 key、图标、描述文案、MCP 配置结构或功能；本地只维护四份 Android locale 与两份 Web locale，不补上游其它语言。与 C150/C153 的 MCP 文案规则并存，后续新增或移植 MCP 标题保持“连接器”这一命名，不要再加 `(MCP)` 后缀。
 - 测试：`:app:processGithubDebugResources`、`:app:compileGithubDebugKotlin`、`:app:assembleGithubDebug`、`:app:testGithubDebugUnitTest` 924、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；未连设备核对各入口的标题显示。
+
+<a id="c214"></a>
+
+## C214 Web 文件路由目录白名单与移除全通 CORS
+
+- 来源：本分支安全审计，不是上游提交。
+- 落点：`FileFolders` 补 `IMAGES` 常量，`app/.../web/routes/FilesRoutes.kt` 新增 `resolvePublicFile` 白名单校验，将 `/api/files/path/{path...}` 与 `/api/files/id/{id}` 严格限制在 `filesDir` 下的 `upload`、`images`、`media_creation` 三个公开附件目录内，用带目录分隔符的 `canonicalFile` 前缀防止兄弟目录穿越与软链接逃逸；所有文件响应统一附带 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: default-src 'none'; sandbox`，对 HTML/SVG/XML/JS 等活跃文档（按 MIME、落盘扩展名与 `displayName` 扩展名联合判定）额外添加 `Content-Disposition: attachment`；`/api/assets/{path...}` 共用路径段校验并补 `nosniff` 头。`platform/web/.../Entry.kt` 移除 `install(CORS) { anyHost(); anyMethod() }`，同步移除 `platform/web/build.gradle.kts` 与 `gradle/libs.versions.toml` 中不再使用的 `ktor-server-cors` 依赖。
+- 理由：原 `/api/files/path/{path...}` 暴露整个 `filesDir`（包括 `datastore/settings.preferences_pb` 明文凭据、工作区文件与工具输出）且缺少目录分隔符校验，HTML/SVG 附件同源内联返回构成存储型 XSS；配合 `CORS anyHost()`，即使开启仅本机监听也可被浏览器中任意第三方网页跨站读取凭据与调用 Web API。Web UI 生产态由同源 Ktor 托管，本地开发由 Vite `/api` 代理转发，均不依赖跨域 CORS。
+- 合并注意：若后续 Web UI 真的需要访问新增公开目录，只往 `ALLOWED_WEB_FILE_FOLDERS` 显式添加，不得放回整个 `filesDir`；`datastore`、`workspaces`、`skills`、`tool_outputs` 不得进入白名单。若 `<img>` 引用 SVG 附件，浏览器在 `<img>` 上下文仍可渲染，但顶层打开会以附件下载并在沙箱隔离。不涉及 Room、Settings 或文案变更。
+- 测试：新增 `FilesRoutesSecurityTest`（2 条，覆盖白名单目录放行、敏感目录/兄弟目录/路径穿越拒绝、活跃文档 MIME 与扩展名判定）；`:web:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；未连设备实测 Web UI 附件/头像加载。
