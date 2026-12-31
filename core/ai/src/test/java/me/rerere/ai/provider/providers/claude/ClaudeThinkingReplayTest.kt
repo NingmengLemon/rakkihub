@@ -288,6 +288,47 @@ class ClaudeThinkingReplayTest {
     }
 
     @Test
+    fun `unsigned reasoning blocks are skipped instead of emitting invalid thinking`() {
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Reasoning(reasoning = "from another provider"),
+                UIMessagePart.Reasoning(
+                    reasoning = "blank signature",
+                    metadata = ClaudeReasoningMetadata(signature = "   ").toMetadata(),
+                ),
+                UIMessagePart.Text("answer"),
+            ),
+            steps = listOf(step(StepStatus.SUCCEEDED, 0, 3)),
+        )
+
+        val blocks = assistantBlocks(listOf(UIMessage.user("first"), message, UIMessage.user("next")))
+
+        assertEquals(listOf("text"), blocks.map { it["type"]?.jsonPrimitive?.content })
+        assertEquals("answer", blocks.single()["text"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun `stepped replay keeps a text step when trailing failed step projects to empty`() {
+        val message = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Text("valid answer"),
+                UIMessagePart.Text("discarded failed text"),
+            ),
+            steps = listOf(
+                step(StepStatus.SUCCEEDED, 0, 1),
+                step(StepStatus.FAILED, 1, 2),
+            ),
+        )
+
+        val blocks = assistantBlocks(listOf(UIMessage.user("first"), message, UIMessage.user("next")))
+
+        assertEquals(listOf("text"), blocks.map { it["type"]?.jsonPrimitive?.content })
+        assertEquals("valid answer", blocks.single()["text"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun `official replay keeps all thinking blocks`() {
         val message = UIMessage(
             role = MessageRole.ASSISTANT,

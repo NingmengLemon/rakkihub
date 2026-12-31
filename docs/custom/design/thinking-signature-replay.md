@@ -1,6 +1,6 @@
 # 跨协议思考签名与重放门禁
 
-状态：调研完成，低优先级、未排期。目前跨协议切模型的需求不多，方案先放在待办末尾。本文记录厂商约束、社区与 DSH 的做法、RikkaHub 的现状，以及拟议中的重放门禁。代码尚未改动。
+状态：调研完成，低优先级、未排期（Claude 目标侧的无签名 reasoning 跳过已由 C217 先行落地；其余协议与工具轮尚未改动）。目前跨协议切模型的需求不多，完整门禁方案先放在待办末尾。本文记录厂商约束、社区与 DSH 的做法、RikkaHub 的现状，以及拟议中的重放门禁。
 
 ## 问题
 
@@ -18,13 +18,13 @@
 | OpenAI Responses | `reasoning_id`、`encrypted_content` | `OpenAIReasoningMetadata` |
 | OpenRouter | `openrouter_reasoning_details` | `OpenRouterReasoningMetadata` |
 
-请求构造目前只看「有没有签名」，有就带上，没有就省略：
+当前各协议在请求构造时的回放策略仍未统一：
 
 - `GoogleProvider.toGooglePart` 对 reasoning 输出 `thought: true`，有签名才加 `thoughtSignature`
-- `ClaudeProvider` 对 reasoning 输出 `thinking`，有签名才加 `signature`
+- `ClaudeProvider` 仅在存在 `redactedData` 或非空 `signature` 时输出 `redacted_thinking`/`thinking`，无签名或空白签名推理直接跳过（C217）
 - `ResponseAPI` 与 OpenRouter 路径按各自 metadata 回放
 
-也就是说，从 DeepSeek 切到 Claude 时，历史 reasoning 会变成没有签名的 thinking 块；切到 OpenAI Responses 时会变成没有 id 和加密内容的 reasoning item。C133 的 `ThoughtSignatureProtocol` 只收录 Google 两种协议，正是因为其余协议只删签名会留下非法块。
+也就是说，切到 Claude 时无签名历史 reasoning 已会被跳过，但切到 OpenAI Responses 时仍可能生成没有 id 和加密内容的 reasoning item；工具轮与其它协议的目标侧校验也仍未覆盖。C133 的 `ThoughtSignatureProtocol` 只收录 Google 两种协议，其余协议的签名清除仍依赖完整门禁。
 
 ## 厂商约束
 

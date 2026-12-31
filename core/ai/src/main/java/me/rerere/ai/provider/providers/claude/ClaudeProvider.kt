@@ -780,7 +780,7 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
      * 推理，只保留已执行的工具事实。
      */
     private fun JsonArrayBuilder.addSteppedAssistantMessage(message: UIMessage) {
-        for ((index, step) in message.steps.withIndex()) {
+        val projectedSteps = message.steps.mapNotNull { step ->
             val start = step.startPartIndex.coerceIn(0, message.parts.size)
             val end = step.endPartIndex.coerceIn(start, message.parts.size)
             val stepParts = message.parts.subList(start, end)
@@ -794,17 +794,21 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             }
             val tools = filtered.filterIsInstance<UIMessagePart.Tool>()
             val contentParts = filtered.filterNot { it is UIMessagePart.Tool }
-            if (contentParts.isEmpty() && tools.isEmpty()) continue
-            // 中间的无工具 step 说明这不是原生连续响应，丢弃以免出现连续 assistant
-            if (tools.isEmpty() && index != message.steps.lastIndex) continue
+            if (contentParts.isEmpty() && tools.isEmpty()) return@mapNotNull null
 
             val content = mutableListOf<JsonObject>()
-            contentParts.flatMap { it.toContentBlocks() }.forEach { content.add(it) }
+            contentParts.toContentBlocks().forEach { content.add(it) }
             content.removeAll { block ->
                 block["type"]?.jsonPrimitive?.contentOrNull == "text" &&
                     block["text"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()
             }
-            if (content.isEmpty() && tools.isEmpty()) continue
+            if (content.isEmpty() && tools.isEmpty()) null else (content to tools)
+        }
+
+        for ((index, pair) in projectedSteps.withIndex()) {
+            val (content, tools) = pair
+            // 中间的无工具 step 说明这不是原生连续响应，丢弃以免出现连续 assistant
+            if (tools.isEmpty() && index != projectedSteps.lastIndex) continue
             if (tools.isEmpty()) {
                 add(buildJsonObject {
                     put("role", "assistant")
@@ -930,17 +934,25 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
             }
         }
 
-        is UIMessagePart.Reasoning -> buildJsonObject {
+        is UIMessagePart.Reasoning -> {
             val claudeMetadata = metadataAs<ClaudeReasoningMetadata>()
             val redactedData = claudeMetadata?.redactedData
-            if (redactedData != null) {
-                // redacted_thinking 没有可见文本，回传时原样带上加密数据
-                put("type", "redacted_thinking")
-                put("data", redactedData)
-            } else {
-                put("type", "thinking")
-                put("thinking", reasoning)
-                claudeMetadata?.signature?.let { put("signature", it) }
+            val signature = claudeMetadata?.signature?.takeIf { it.isNotBlank() }
+            when {
+                redactedData != null -> buildJsonObject {
+                    // redacted_thinking 没有可见文本，回传时原样带上加密数据
+                    put("type", "redacted_thinking")
+                    put("data", redactedData)
+                }
+
+                signature != null -> buildJsonObject {
+                    put("type", "thinking")
+                    put("thinking", reasoning)
+                    put("signature", signature)
+                }
+
+                // Anthropic 要求 thinking 块必须带有效 signature；无签名或跨协议推理跳过，避免 400
+                else -> null
             }
         }
 

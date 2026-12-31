@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C217。
 
 <a id="c35"></a>
 
@@ -950,3 +950,13 @@
 - 理由：原 `cancelInterruptedTools` 只看最后节点当前分支，重新生成中间节点或生成期间切分支后停止生成时，实际回复的 `steps.last()` 会永久停在 `RUNNING (start == end)` 且未执行工具未结算，后续请求投影会静默丢弃整段回复；半截未闭合工具若被写入恢复 `output`，会误阻断用户手动重试 step；已终结失败消息若被二次改写同样会破坏可重试性。
 - 合并注意：保持不修改 `core/ai/` 中的 `finishPendingTools` 签名，半截工具过滤在 `app/` 恢复函数与 `retryTarget` 中收口；原地更新分支不得调用 `upsertMessage`，避免把用户切走的分支强行切回。不涉及 Room、Settings 或文案变更。
 - 测试：`ConversationMessagesTest` 新增 4 条用例（中间节点重生成停止、切分支后停止不切回、半截未闭合工具不写 output 且不阻断重试、已终结失败消息不被二次改写）；`:app:testGithubDebugUnitTest` 定向测试、`spotlessCheck`、markdownlint 通过。
+
+<a id="c217"></a>
+
+## C217 Claude 跳过无签名 thinking 块与空尾 step 投影修复
+
+- 来源：本分支代码审计，结合 [`design/thinking-signature-replay.md`](../design/thinking-signature-replay.md) 对 Anthropic 约束的结论，不是上游提交。
+- 落点：`core/ai/.../provider/providers/claude/ClaudeProvider.kt` 两处修复：`UIMessagePart.Reasoning.toContentBlock()` 仅在存在 `redactedData` 或非空 `signature` 时输出 `redacted_thinking`/`thinking` 块，无签名或空白签名推理直接返回 `null` 跳过（保留存储与 UI）；`addSteppedAssistantMessage` 先过滤出投影后非空的 `projectedSteps`（并改用 `contentParts.toContentBlocks()` 保持 server tool 顺序），再以 `projectedSteps.lastIndex` 判断中间无工具 step 是否丢弃。同步更新 `ClaudeRequestMessageTest` 中 thinking 测试样本补齐合法 `signature`，以及 `AGENTS.md`、`docs/custom/design/thinking-signature-replay.md` 与 `docs/custom/roadmap.md` 中关于 Claude 无签名 reasoning 行为的现状描述。
+- 理由：Anthropic Messages API 严格拒绝缺 `signature` 的 `thinking` 块（400），跨协议切模型或清除签名后会稳定报错；原 `addSteppedAssistantMessage` 用未过滤的 `message.steps.lastIndex` 判断，末尾存在投影后为空的 `FAILED` step 时会误丢弃前一个有效的无工具正文 step。
+- 合并注意：`core/ai/` 仍参考上游，移植上游对 `ClaudeProvider.kt` 的改动时保留本项两处行为；本项仅收口 Claude 目标侧的无签名跳过，完整的跨协议签名重放门禁（含 OpenAI Responses / OpenRouter 与工具轮）仍见 `design/thinking-signature-replay.md`。不涉及 Room、Settings 或文案变更。
+- 测试：`ClaudeThinkingReplayTest` 新增 2 条用例（无签名与空白签名推理跳过、末尾空 `FAILED` step 时保留前一个正文 step），`ClaudeRequestMessageTest` 同步通过；`:ai:testDebugUnitTest` 全量与 `spotlessCheck`、markdownlint 通过。
