@@ -927,6 +927,12 @@ class ChatService(
                         session.processingStatus.value = null
                         session.retrying.value = false
                         val settlementStatus = resolveSettlementStatus(failure, finishReason)
+                        if (settlementStatus == MessageStatus.INTERRUPTED) {
+                            val replyId = session.replyMessageId.value
+                            if (replyId != null) {
+                                session.tryUpdate { it.cancelInterruptedTools(replyId) }
+                            }
+                        }
                         if (settlementStatus != MessageStatus.COMPLETE) {
                             session.markReplyStatus(settlementStatus)
                         }
@@ -1042,7 +1048,8 @@ class ChatService(
     }
 
     private suspend fun finishInterruptedPendingTools(session: ConversationSession) {
-        session.tryUpdate { it.cancelInterruptedTools() }
+        val targetId = session.replyMessageId.value
+        session.tryUpdate { it.cancelInterruptedTools(targetId) }
         session.flush()
     }
 

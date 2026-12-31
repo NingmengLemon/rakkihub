@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216。
 
 <a id="c35"></a>
 
@@ -940,3 +940,13 @@
 - 理由：AnySearch 提供通用搜索与网页抓取，可作为现有搜索服务的补充；官方 3.1.1 / v32 兼容基线不认识新的多态子类（本地 `ref` 已包含 AnySearch），`ignoreUnknownKeys` 无法容忍未知类型，因此官方兼容导出必须移除它并同步选择下标。
 - 合并注意：保留 C208 中 DeepSeek 置顶的顺序，AnySearch 只追加在 Kimi 之后；官方出口中如果当前选中的是 AnySearch，会改用过滤后的第一项，全部都是 AnySearch 时回退默认 BingLocal；本地旧构建无法解码新构建写出的含 `anysearch` 的设置或备份，旧备份本身不含该类型，这是新增多态子类的预期降级边界。图标映射只加 `anysearch`，不改变 C95 的 RikkaHub 搜索保留；官方兼容测试覆盖裁剪、下标重映射与全部过滤三种情况。
 - 测试：`AnySearchServiceTest` 5 条（匿名地址与结果数上限、Bearer 头、缺省字段、错误信息、抓取映射），`AIIconMatcherTest` 新增 1 条，`OfficialSettingsCompatibilityTest` 新增 2 条；`:search:testDebugUnitTest` 28、`:app:testGithubDebugUnitTest` 924、assemble、spotless、markdownlint、i18n 检查通过；设备上在 K60 运行 `data.sync` 的 10 个测试类共 60 条全部通过，包含 v32/v31 官方样本、整份归档恢复、applied outcome 与 schema 裁剪，记录见 [backup/acceptance.md](../backup/acceptance.md)。未调用真实 AnySearch API，也未在设备上逐项点验新增设置界面；官方 3.1.1 客户端手动导入本轮新导出的归档没有重跑，当前设备官方客户端设置入口无法通过自动化进入。
+
+<a id="c216"></a>
+
+## C216 中断生成按消息 ID 结算 step 与半截工具边界
+
+- 来源：本分支代码审计，不是上游提交。
+- 落点：`ConversationMessages.kt` 提取 `replaceMessageInPlace` 供原地更新复用，`cancelInterruptedTools` 增加可选 `targetMessageId` 参数，按 ID 在全部节点与分支中定位目标消息并原地更新（不改 `selectIndex`），跳过已终结且非生成中的失败/中断消息，未传时仍处理末尾节点当前分支；`recoverInterruptedTool` 与 `recoverStoppedTool` 跳过 `!tool.callComplete` 的半截未闭合调用，`stepCloseStatus` 与 `retryTarget` 同步按 `callComplete && isExecuted` 判定。`ChatService.kt` 的 `runTurn` 在 `finally` 结算 `INTERRUPTED` 时按 `session.replyMessageId.value` 预先调用 `cancelInterruptedTools`，`finishInterruptedPendingTools` 同步传入 `session.replyMessageId.value`。
+- 理由：原 `cancelInterruptedTools` 只看最后节点当前分支，重新生成中间节点或生成期间切分支后停止生成时，实际回复的 `steps.last()` 会永久停在 `RUNNING (start == end)` 且未执行工具未结算，后续请求投影会静默丢弃整段回复；半截未闭合工具若被写入恢复 `output`，会误阻断用户手动重试 step；已终结失败消息若被二次改写同样会破坏可重试性。
+- 合并注意：保持不修改 `core/ai/` 中的 `finishPendingTools` 签名，半截工具过滤在 `app/` 恢复函数与 `retryTarget` 中收口；原地更新分支不得调用 `upsertMessage`，避免把用户切走的分支强行切回。不涉及 Room、Settings 或文案变更。
+- 测试：`ConversationMessagesTest` 新增 4 条用例（中间节点重生成停止、切分支后停止不切回、半截未闭合工具不写 output 且不阻断重试、已终结失败消息不被二次改写）；`:app:testGithubDebugUnitTest` 定向测试、`spotlessCheck`、markdownlint 通过。

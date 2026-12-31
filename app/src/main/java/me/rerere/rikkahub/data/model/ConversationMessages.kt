@@ -227,25 +227,53 @@ internal fun Conversation.recoverAbandonedGeneration(): Conversation? {
 }
 
 /**
- * 生成被停止时，最后一条消息里还没执行的工具补上恢复结果，否则 tool call 没有结果、之后无法发给模型。
- * 没有需要补的工具时返回 null。
+ * 生成被停止时，给目标消息里还没执行的完整工具补上恢复结果并关闭未终结 step，
+ * 否则 tool call 没有结果、或 step 永久停在 RUNNING 导致后续请求投影静默丢弃整段回复。
+ * 传入 [targetMessageId] 时按 id 定位（覆盖中间节点重生成与生成期间切分支）；不传时处理最后节点当前分支。
+ * 已终结的失败/中断消息不再二次改写，原地更新目标消息且不强行切回已切走的分支。没有变更时返回 null。
  */
-internal fun Conversation.cancelInterruptedTools(): Conversation? {
-    val lastNode = messageNodes.lastOrNull() ?: return null
-    val before = lastNode.currentMessage
+internal fun Conversation.cancelInterruptedTools(targetMessageId: Uuid? = null): Conversation? {
+    val targetNode = if (targetMessageId != null) {
+        messageNodes.lastOrNull { node -> node.messages.any { it.id == targetMessageId } }
+    } else {
+        messageNodes.lastOrNull()
+    } ?: return null
+    val before = if (targetMessageId != null) {
+        targetNode.messages.firstOrNull { it.id == targetMessageId }
+    } else {
+        targetNode.currentMessage
+    } ?: return null
     val closeStatus = before.stepCloseStatus()
+    if (before.status != MessageStatus.COMPLETE && !before.isGenerating && closeStatus == null) {
+        return null
+    }
     // stop 后没有入口再执行这些工具，一律补恢复结果；startedAt 区分未开始和执行中
     val updatedMessage = before.finishPendingTools(::recoverStoppedTool)
     val closedMessage = updatedMessage.closeLastStep(closeStatus)
-    if (closedMessage === lastNode.currentMessage) return null
-    return upsertMessage(lastNode.id, closedMessage)
+    if (closedMessage === before) return null
+    return replaceMessageInPlace(targetNode.id, before.id, closedMessage)
 }
+
+/** 原地替换节点中的单条消息，不改变节点选中的分支下标。 */
+internal fun Conversation.replaceMessageInPlace(
+    nodeId: Uuid,
+    messageId: Uuid,
+    replacement: UIMessage,
+): Conversation = copy(
+    messageNodes = messageNodes.map { node ->
+        if (node.id != nodeId) {
+            node
+        } else {
+            node.copy(messages = node.messages.map { if (it.id == messageId) replacement else it })
+        }
+    }
+)
 
 /** 结算前先按真实执行状态决定 step 终态，避免补结果后把 CANCELLED 误判成 SUCCEEDED。 */
 internal fun UIMessage.stepCloseStatus(): StepStatus? {
     val last = steps.lastOrNull() ?: return null
     if (last.status != StepStatus.RUNNING && last.status != StepStatus.TOOLS) return null
-    return if (last.status == StepStatus.TOOLS && getTools().all { it.isExecuted }) {
+    return if (last.status == StepStatus.TOOLS && getTools().all { it.callComplete && it.isExecuted }) {
         StepStatus.SUCCEEDED
     } else {
         StepStatus.CANCELLED
@@ -276,12 +304,7 @@ internal fun Conversation.settleUnavailableTools(messageId: Uuid? = null): Conve
         .closeLastStep(StepStatus.SUCCEEDED)
         .copy(status = MessageStatus.COMPLETE, isGenerating = false)
     if (settled == message) return null
-    val messages = targetNode.messages.map { if (it.id == message.id) settled else it }
-    return copy(
-        messageNodes = messageNodes.map { node ->
-            if (node.id == targetNode.id) node.copy(messages = messages) else node
-        }
-    )
+    return replaceMessageInPlace(targetNode.id, message.id, settled)
 }
 
 /** 手动重试的目标：截断到失败的 step，或保留所有已完成 step 从末尾继续。 */
@@ -309,8 +332,9 @@ internal fun UIMessage.retryTarget(): MessageRetryTarget? {
         val step = steps[index]
         val start = step.startPartIndex.coerceIn(0, parts.size)
         val end = step.endPartIndex.coerceIn(start, parts.size)
-        // 已经执行过的工具结果不能被截掉重放，否则模型看不到已发生的事实，可能有副作用
-        if (parts.subList(start, end).any { it is UIMessagePart.Tool && it.isExecuted }) return null
+        // 已经执行过的完整工具结果不能被截掉重放，否则模型看不到已发生的事实，可能有副作用；
+        // 半截未闭合调用不会进入请求投影，也不应阻断用户重试。
+        if (parts.subList(start, end).any { it is UIMessagePart.Tool && it.callComplete && it.isExecuted }) return null
         return MessageRetryTarget.Step(index)
     }
     if (steps.isEmpty() || parts.isEmpty()) return null
@@ -388,8 +412,9 @@ internal fun UIMessage.closeLastStep(status: StepStatus? = null): UIMessage {
     return copy(steps = steps.dropLast(1) + closed)
 }
 
-/** 给被停止/无法继续的工具补一个模型能读的恢复结果，并保留是否真正开始过的区别。 */
+/** 给被停止/无法继续的完整工具调用补一个模型能读的恢复结果；半截未闭合调用保持未执行。 */
 internal fun recoverInterruptedTool(tool: UIMessagePart.Tool): UIMessagePart.Tool {
+    if (!tool.callComplete) return tool
     val started = tool.startedAt != null
     val status = if (started) "outcome_unknown" else "not_started"
     val error = if (started) {
@@ -408,10 +433,11 @@ internal fun recoverInterruptedTool(tool: UIMessagePart.Tool): UIMessagePart.Too
 
 /**
  * 停止或不可审批时结算工具：用户已经做出的拒绝和回答保留原输出形状，
- * 只有未决定或已批准但未执行的调用才补 not_started/outcome_unknown。
+ * 只有未决定或已批准但未执行的完整调用才补 not_started/outcome_unknown；半截未闭合调用保持原样。
  */
-internal fun recoverStoppedTool(tool: UIMessagePart.Tool): UIMessagePart.Tool =
-    when (val state = tool.approvalState) {
+internal fun recoverStoppedTool(tool: UIMessagePart.Tool): UIMessagePart.Tool {
+    if (!tool.callComplete) return tool
+    return when (val state = tool.approvalState) {
         is ToolApprovalState.Denied -> tool.copy(
             output = listOf(
                 UIMessagePart.Text(
@@ -433,6 +459,7 @@ internal fun recoverStoppedTool(tool: UIMessagePart.Tool): UIMessagePart.Tool =
 
         else -> recoverInterruptedTool(tool)
     }
+}
 
 /**
  * 去掉整段会话里所选协议的思考签名。

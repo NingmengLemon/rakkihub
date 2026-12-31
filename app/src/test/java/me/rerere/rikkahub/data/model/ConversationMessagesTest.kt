@@ -387,6 +387,122 @@ class ConversationMessagesTest {
     }
 
     @Test
+    fun `stopping a regenerated middle node closes its running step by message id`() {
+        val original = UIMessage.assistant("old answer")
+        val regenerated = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Text("partial"),
+                UIMessagePart.Tool(
+                    toolCallId = "call-1",
+                    toolName = "workspace_shell",
+                    input = "{}",
+                    approvalState = ToolApprovalState.Approved,
+                ),
+            ),
+            steps = listOf(MessageStep(StepStatus.RUNNING, 0, 0, Clock.System.now())),
+        )
+        val conversation = conversationOf(
+            UIMessage.user("first").toMessageNode(),
+            MessageNode(messages = listOf(original, regenerated), selectIndex = 1),
+            UIMessage.user("follow up").toMessageNode(),
+        )
+
+        val updated = conversation.cancelInterruptedTools(regenerated.id)!!
+        val middleNode = updated.messageNodes[1]
+        val settled = middleNode.messages[1]
+
+        assertEquals(1, middleNode.selectIndex)
+        assertEquals(StepStatus.CANCELLED, settled.steps.single().status)
+        assertEquals(2, settled.steps.single().endPartIndex)
+        assertTrue(settled.getTools().single().isExecuted)
+    }
+
+    @Test
+    fun `stopping after switching branch settles target branch without switching back`() {
+        val selected = UIMessage.assistant("selected branch")
+        val generating = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Text("partial")),
+            steps = listOf(MessageStep(StepStatus.RUNNING, 0, 0, Clock.System.now())),
+        )
+        val conversation = conversationOf(
+            UIMessage.user("first").toMessageNode(),
+            MessageNode(messages = listOf(selected, generating), selectIndex = 0),
+        )
+
+        val updated = conversation.cancelInterruptedTools(generating.id)!!
+        val lastNode = updated.messageNodes.last()
+        val settled = lastNode.messages[1]
+
+        assertEquals(0, lastNode.selectIndex)
+        assertEquals(StepStatus.CANCELLED, settled.steps.single().status)
+        assertEquals(1, settled.steps.single().endPartIndex)
+    }
+
+    @Test
+    fun `incomplete tool call stays unexecuted on stop and does not block step retry`() {
+        val halfTool = UIMessagePart.Tool(
+            toolCallId = "half",
+            toolName = "workspace_shell",
+            input = "{\"cmd\":",
+            callComplete = false,
+        )
+        val reply = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(UIMessagePart.Text("partial"), halfTool),
+            status = MessageStatus.INTERRUPTED,
+            steps = listOf(MessageStep(StepStatus.RUNNING, 0, 0, Clock.System.now())),
+        )
+        val conversation = conversationOf(
+            UIMessage.user("run it").toMessageNode(),
+            reply.toMessageNode(),
+        )
+
+        val settled = conversation.cancelInterruptedTools(reply.id)!!.currentMessages.last()
+
+        assertEquals(StepStatus.CANCELLED, settled.steps.single().status)
+        assertEquals(2, settled.steps.single().endPartIndex)
+        assertFalse(settled.getTools().single().isExecuted)
+        assertEquals(MessageRetryTarget.Step(0), settled.retryTarget())
+
+        // 即使历史脏数据里半截调用带了 output，也不应阻断重试
+        val legacyDirty = settled.copy(
+            parts = listOf(
+                UIMessagePart.Text("partial"),
+                halfTool.copy(output = listOf(UIMessagePart.Text("stale"))),
+            )
+        )
+        assertEquals(MessageRetryTarget.Step(0), legacyDirty.retryTarget())
+    }
+
+    @Test
+    fun `cancelInterruptedTools does not rewrite an already settled failed message`() {
+        val failedWithTool = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Tool(
+                    toolCallId = "unexecuted",
+                    toolName = "workspace_shell",
+                    input = "{}",
+                    callComplete = true,
+                )
+            ),
+            status = MessageStatus.FAILED,
+            isGenerating = false,
+            steps = listOf(MessageStep(StepStatus.FAILED, 0, 1, Clock.System.now())),
+        )
+        val conversation = conversationOf(
+            UIMessage.user("run it").toMessageNode(),
+            failedWithTool.toMessageNode(),
+        )
+
+        assertNull(conversation.cancelInterruptedTools(failedWithTool.id))
+        assertNull(conversation.cancelInterruptedTools())
+        assertEquals(MessageRetryTarget.Step(0), failedWithTool.retryTarget())
+    }
+
+    @Test
     fun `stopping keeps an already executed tool step succeeded`() {
         val reply = UIMessage(
             role = MessageRole.ASSISTANT,
