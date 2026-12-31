@@ -33,6 +33,35 @@ enum class BackupOperation {
     WEBDAV_RESTORE,
 }
 
+/** 互斥占用与进度状态机；仅当前持有者释放成功时才清空进度，避免错位释放抹掉活跃操作的进度。 */
+internal class BackupOperationGate {
+    private val _exportProgress = MutableStateFlow<BackupProgress?>(null)
+    val exportProgress: StateFlow<BackupProgress?> = _exportProgress.asStateFlow()
+
+    private val _restoreProgress = MutableStateFlow<BackupProgress?>(null)
+    val restoreProgress: StateFlow<BackupProgress?> = _restoreProgress.asStateFlow()
+
+    private val _operation = MutableStateFlow<BackupOperation?>(null)
+    val operation: StateFlow<BackupOperation?> = _operation.asStateFlow()
+
+    fun claim(operation: BackupOperation): Boolean = _operation.compareAndSet(null, operation)
+
+    fun release(operation: BackupOperation): Boolean {
+        if (!_operation.compareAndSet(operation, null)) return false
+        _exportProgress.value = null
+        _restoreProgress.value = null
+        return true
+    }
+
+    fun setExportProgress(progress: BackupProgress?) {
+        _exportProgress.value = progress
+    }
+
+    fun setRestoreProgress(progress: BackupProgress?) {
+        _restoreProgress.value = progress
+    }
+}
+
 class BackupVM(
     private val settingsStore: SettingsStore,
     private val webDavSync: WebDavSync,
@@ -61,17 +90,13 @@ class BackupVM(
     /** 本地导出勾选的工作区 id；null 表示全部。工作区删除后由导出侧按现存 id 过滤。 */
     val localWorkspaceIds = MutableStateFlow<List<String>?>(null)
 
-    private val _exportProgress = MutableStateFlow<BackupProgress?>(null)
+    private val operationGate = BackupOperationGate()
 
     /** 打包进度；为 null 表示当前不在打包（可能在写目标文件）。 */
-    val exportProgress: StateFlow<BackupProgress?> = _exportProgress.asStateFlow()
-
-    private val _restoreProgress = MutableStateFlow<BackupProgress?>(null)
+    val exportProgress: StateFlow<BackupProgress?> = operationGate.exportProgress
 
     /** 导入进度；为 null 表示当前不在暂存（可能在读源文件）。 */
-    val restoreProgress: StateFlow<BackupProgress?> = _restoreProgress.asStateFlow()
-
-    private val _operation = MutableStateFlow<BackupOperation?>(null)
+    val restoreProgress: StateFlow<BackupProgress?> = operationGate.restoreProgress
 
     /**
      * 正在进行的操作，非空时全部入口禁用。
@@ -79,21 +104,17 @@ class BackupVM(
      * 除了真正在跑的备份与恢复，选文件的系统面板打开期间也算占用：那段时间还没有开始写，
      * 但再开第二个只会让两个 picker 互抢结果。
      */
-    val operation: StateFlow<BackupOperation?> = _operation.asStateFlow()
+    val operation: StateFlow<BackupOperation?> = operationGate.operation
 
     init {
         loadBackupFileItems()
     }
 
     /** 抢占一次操作。已经有一个在进行时返回 false，调用方不要启动。 */
-    fun claim(operation: BackupOperation): Boolean = _operation.compareAndSet(null, operation)
+    fun claim(operation: BackupOperation): Boolean = operationGate.claim(operation)
 
-    /** 释放抢占，并清掉进度，避免下一次操作闪一下上一份进度。 */
-    fun release(operation: BackupOperation) {
-        _operation.compareAndSet(operation, null)
-        _exportProgress.value = null
-        _restoreProgress.value = null
-    }
+    /** 释放抢占，并仅在释放成功时清掉进度，避免错位释放抹掉活跃操作的进度。 */
+    fun release(operation: BackupOperation): Boolean = operationGate.release(operation)
 
     fun updateSettings(fn: (Settings) -> Settings) {
         viewModelScope.launch {
@@ -162,7 +183,7 @@ class BackupVM(
      * 只有自家备份更新备份提醒的时间戳，官方兼容那份是用来交还数据的，不计入提醒。
      */
     suspend fun exportToFile(target: BackupTarget): File {
-        _exportProgress.value = BackupProgress(BackupStage.PREPARING)
+        operationGate.setExportProgress(BackupProgress(BackupStage.PREPARING))
         try {
             val file = webDavSync.prepareBackupFile(
                 config = settings.value.webDavConfig.copy(
@@ -170,12 +191,12 @@ class BackupVM(
                     workspaceIds = localWorkspaceIds.value,
                 ),
                 target = target,
-                onProgress = { _exportProgress.value = it },
+                onProgress = { operationGate.setExportProgress(it) },
             )
             if (target == BackupTarget.SELF) recordBackupTime()
             return file
         } finally {
-            _exportProgress.value = null
+            operationGate.setExportProgress(null)
         }
     }
 
@@ -184,10 +205,10 @@ class BackupVM(
             return webDavSync.restoreFromLocalFile(
                 file,
                 settings.value.webDavConfig.copy(items = localBackupItems.value),
-                onProgress = { _restoreProgress.value = it },
+                onProgress = { operationGate.setRestoreProgress(it) },
             )
         } finally {
-            _restoreProgress.value = null
+            operationGate.setRestoreProgress(null)
         }
     }
 

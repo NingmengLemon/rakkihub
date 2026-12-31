@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.datastore.Settings
@@ -124,7 +125,9 @@ class SafeModeActivity : ComponentActivity() {
                                     output.use { archive.inputStream().use { input -> input.copyTo(it) } }
                                 }
                             } finally {
-                                archive.delete()
+                                withContext(NonCancellable + Dispatchers.IO) {
+                                    archive.delete()
+                                }
                             }
                             Toast.makeText(
                                 context,
@@ -132,10 +135,15 @@ class SafeModeActivity : ComponentActivity() {
                                 Toast.LENGTH_SHORT
                             ).show()
                         } catch (e: CancellationException) {
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                runCatching { contentResolver.delete(uri, null, null) }
+                            }
                             throw e
                         } catch (e: Throwable) {
                             Log.e(TAG, "Failed to export backup", e)
-                            runCatching { contentResolver.delete(uri, null, null) }
+                            withContext(NonCancellable + Dispatchers.IO) {
+                                runCatching { contentResolver.delete(uri, null, null) }
+                            }
                             Toast.makeText(
                                 context,
                                 getString(R.string.safe_mode_export_failed),
@@ -170,7 +178,9 @@ class SafeModeActivity : ComponentActivity() {
                             val staged = try {
                                 backupManager.stageRestore(archive, includeFiles = true, includeWorkspaceFiles = true)
                             } finally {
-                                archive.delete()
+                                withContext(NonCancellable + Dispatchers.IO) {
+                                    archive.delete()
+                                }
                             }
                             missingWorkspaceNames = staged.missingWorkspaceNames
                             restoreStaged = true
@@ -236,7 +246,16 @@ class SafeModeActivity : ComponentActivity() {
                             onClick = {
                                 val timestamp = LocalDateTime.now()
                                     .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-                                exportLauncher.launch("rikkahub_backup_$timestamp.zip")
+                                try {
+                                    exportLauncher.launch("rikkahub_backup_$timestamp.zip")
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "Failed to launch export picker", e)
+                                    Toast.makeText(
+                                        context,
+                                        getString(R.string.safe_mode_export_failed),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             },
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
@@ -335,7 +354,16 @@ class SafeModeActivity : ComponentActivity() {
                             TextButton(
                                 onClick = {
                                     showImportConfirm = false
-                                    importLauncher.launch(arrayOf("application/zip"))
+                                    try {
+                                        importLauncher.launch(arrayOf("application/zip"))
+                                    } catch (e: Exception) {
+                                        Log.e(TAG, "Failed to launch import picker", e)
+                                        Toast.makeText(
+                                            context,
+                                            getString(R.string.safe_mode_import_failed),
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
                                 }
                             ) {
                                 Text(stringResource(R.string.confirm))

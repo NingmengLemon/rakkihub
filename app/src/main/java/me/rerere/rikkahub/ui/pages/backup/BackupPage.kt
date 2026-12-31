@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -53,6 +54,8 @@ private enum class BackupTab(
 @Composable
 fun BackupPage(vm: BackupVM = koinViewModel()) {
     val pagerState = rememberPagerState { BackupTab.entries.size }
+    // 操作协程归页面而非单个标签页，避免左右滑过 HorizontalPager 时把正在跑的备份/恢复取消
+    val operationScope = rememberCoroutineScope()
     var showRestartDialog by remember { mutableStateOf(false) }
     var missingWorkspaceNames by remember { mutableStateOf(emptyList<String>()) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -96,6 +99,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                     BackupTab.LOCAL -> {
                         ImportExportTab(
                             vm = vm,
+                            operationScope = operationScope,
                             onShowRestartDialog = { missing ->
                                 missingWorkspaceNames = missing
                                 showRestartDialog = true
@@ -106,6 +110,7 @@ fun BackupPage(vm: BackupVM = koinViewModel()) {
                     BackupTab.WEBDAV -> {
                         WebDavTab(
                             vm = vm,
+                            operationScope = operationScope,
                             onShowRestartDialog = { missing ->
                                 missingWorkspaceNames = missing
                                 showRestartDialog = true

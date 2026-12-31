@@ -9,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +17,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.View
@@ -41,6 +41,7 @@ import me.rerere.ui.toast.ToastType
 @Composable
 fun WebDavTab(
     vm: BackupVM,
+    operationScope: CoroutineScope,
     onShowRestartDialog: (List<String>) -> Unit
 ) {
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -49,8 +50,7 @@ fun WebDavTab(
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val operation by vm.operation.collectAsStateWithLifecycle()
     val toaster = LocalToaster.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current.applicationContext
     var showBackupFiles by remember { mutableStateOf(false) }
     var restoringItemId by remember { mutableStateOf<String?>(null) }
     val isBackingUp = operation == BackupOperation.WEBDAV_BACKUP
@@ -64,17 +64,19 @@ fun WebDavTab(
         isBackingUp = isBackingUp,
         enabled = !busy,
         onTestConnection = {
-            scope.launch {
+            operationScope.launch {
                 try {
                     vm.testWebDav()
                     toaster.show(
-                        context.getString(R.string.backup_page_connection_success),
+                        appContext.getString(R.string.backup_page_connection_success),
                         type = ToastType.Success
                     )
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                     toaster.show(
-                        context.getString(
+                        appContext.getString(
                             R.string.backup_page_connection_failed,
                             e.message ?: ""
                         ),
@@ -85,12 +87,12 @@ fun WebDavTab(
         },
         onBackup = {
             if (vm.claim(BackupOperation.WEBDAV_BACKUP)) {
-                scope.launch {
+                operationScope.launch {
                     try {
                         vm.backup()
                         vm.loadBackupFileItems()
                         toaster.show(
-                            context.getString(R.string.backup_page_backup_success),
+                            appContext.getString(R.string.backup_page_backup_success),
                             type = ToastType.Success
                         )
                     } catch (e: CancellationException) {
@@ -98,7 +100,7 @@ fun WebDavTab(
                     } catch (e: Exception) {
                         e.printStackTrace()
                         toaster.show(
-                            e.message ?: context.getString(R.string.backup_page_unknown_error),
+                            e.message ?: appContext.getString(R.string.backup_page_unknown_error),
                             type = ToastType.Error
                         )
                     } finally {
@@ -221,18 +223,20 @@ fun WebDavTab(
             enabled = !busy,
             info = { BackupFileInfo(name = it.displayName, size = it.size, lastModified = it.lastModified) },
             onDelete = { item ->
-                scope.launch {
-                    runCatching {
+                operationScope.launch {
+                    try {
                         vm.deleteWebDavBackupFile(item)
                         toaster.show(
-                            context.getString(R.string.backup_page_delete_success),
+                            appContext.getString(R.string.backup_page_delete_success),
                             type = ToastType.Success
                         )
                         vm.loadBackupFileItems()
-                    }.onFailure { err ->
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (err: Exception) {
                         err.printStackTrace()
                         toaster.show(
-                            context.getString(
+                            appContext.getString(
                                 R.string.backup_page_delete_failed,
                                 err.message ?: ""
                             ),
@@ -243,12 +247,12 @@ fun WebDavTab(
             },
             onRestore = { item ->
                 if (vm.claim(BackupOperation.WEBDAV_RESTORE)) {
-                    scope.launch {
+                    operationScope.launch {
                         restoringItemId = item.displayName
                         try {
                             val restoreInfo = vm.restore(item = item)
                             toaster.show(
-                                context.getString(R.string.backup_page_restore_success),
+                                appContext.getString(R.string.backup_page_restore_success),
                                 type = ToastType.Success
                             )
                             showBackupFiles = false
@@ -257,7 +261,7 @@ fun WebDavTab(
                             throw e
                         } catch (err: Exception) {
                             err.printStackTrace()
-                            toaster.show(restoreErrorMessage(context, err), type = ToastType.Error)
+                            toaster.show(restoreErrorMessage(appContext, err), type = ToastType.Error)
                         } finally {
                             restoringItemId = null
                             vm.release(BackupOperation.WEBDAV_RESTORE)

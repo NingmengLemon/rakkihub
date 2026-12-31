@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226。
 
 <a id="c10"></a>
 
@@ -315,3 +315,13 @@
 - 理由：官方 3.1.1（v32 兼容基线）的 `SearchServiceOptions` 不含 3.4.0 才加入的 `@SerialName("kimi")` 多态子类；未知多态子类无法靠 `ignoreUnknownKeys` 忽略，含 Kimi 配置的官方兼容归档会导致官方客户端恢复时反序列化失败。
 - 合并注意：后续每新增一个官方 3.1.1 不存在的 `SearchServiceOptions` 子类，都要在 `isUnsupportedByOfficialExport()` 中登记过滤，避免破坏官方兼容出口；自家备份导出仍保留完整 `searchServices`。不涉及 Room、Settings 持久化形状或文案变更。
 - 测试：`OfficialSettingsCompatibilityTest` 4 条、`:search:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；未连设备在官方 RikkaHub 3.1.1 上复跑带 Kimi 配置的手动恢复。
+
+<a id="c226"></a>
+
+## C226 备份页切标签保活、SAF 启动异常释放锁与清理 IO 移出主线程
+
+- 来源：本分支审计，修复 C41 备份互斥锁与界面协程/IO 清理边界，不是上游提交。
+- 落点：`BackupVM.kt` 抽出 `BackupOperationGate`，使 `release(operation)` 仅在 `compareAndSet` 成功时清空 `exportProgress`/`restoreProgress` 并返回是否释放成功；`BackupPage.kt` 将操作协程作用域提升到 `HorizontalPager` 外部并下传给 `ImportExportTab` 与 `WebDavTab`，避免切换标签页离开组合时取消进行中的本地/WebDAV 备份恢复；`ImportExportTab.kt` 为 `createDocumentLauncher.launch` 与 `openDocumentLauncher.launch` 增加异常捕获并在失败时立即 `vm.release(kind)`，将临时文件删除与 SAF `contentResolver.delete` 统一放进 `withContext(NonCancellable + Dispatchers.IO)`；`WebDavTab.kt` 同步改用页面级 `operationScope` 并在测试连接与删除操作中重抛 `CancellationException`；`SafeModeActivity.kt` 同步保护 SAF `launch()` 并将归档删除与 SAF 清理移入 `withContext(NonCancellable + Dispatchers.IO)`。新增 `BackupOperationGateTest`（2 条）。
+- 理由：`HorizontalPager` 默认不保留离屏标签，导出/导入途中切到提醒或 WebDAV 标签会销毁标签级 `rememberCoroutineScope` 并中止任务；SAF 面板启动异常（如系统无 DocumentsUI）会在 `vm.claim` 后永久锁死 6 个入口；`BackupVM.release` 在 CAS 失败时仍清空进度可能抹掉其他活跃操作进度；清理路径直接在主线程执行磁盘/ContentResolver 删除，且安全模式导出取消路径未清理半截目标文档。
+- 合并注意：页面级 `operationScope` 仍绑定在 `BackupPage` 生命周期内，离开整个备份页时依然取消并经 `NonCancellable + Dispatchers.IO` 清理半截目标文档；不改变备份归档格式、Room 或 Settings 结构，也不新增文案。
+- 测试：`BackupOperationGateTest`（2 条，覆盖错位释放不解锁不清进度、匹配释放解锁并清进度）与 `:app:compileGithubDebugKotlin` 通过；真机切标签导出与无 DocumentsUI 场景未单独实测。

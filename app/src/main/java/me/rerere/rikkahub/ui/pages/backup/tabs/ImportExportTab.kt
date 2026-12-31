@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -61,11 +61,12 @@ private fun exportOperation(target: BackupTarget): BackupOperation =
 @Composable
 fun ImportExportTab(
     vm: BackupVM,
+    operationScope: CoroutineScope,
     onShowRestartDialog: (List<String>) -> Unit
 ) {
     val toaster = LocalToaster.current
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val appContext = context.applicationContext
     val selectedBackupItems by vm.localBackupItems.collectAsStateWithLifecycle()
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
     val localWorkspaceIds by vm.localWorkspaceIds.collectAsStateWithLifecycle()
@@ -90,7 +91,7 @@ fun ImportExportTab(
         }
         // 进程在 picker 打开期间被回收时，重建的 VM 里没有这次操作的占用，这里补上
         if (vm.operation.value == null) vm.claim(kind)
-        scope.launch {
+        operationScope.launch {
             try {
                 // 打包成临时文件，期间 exportProgress 给出打包进度
                 val exportFile = vm.exportToFile(target)
@@ -98,7 +99,7 @@ fun ImportExportTab(
                 // 复制到用户选择的位置，这一段按字节走，没有逐项进度；包可能几百 MB，放 IO 上
                 try {
                     withContext(Dispatchers.IO) {
-                        val outputStream = context.contentResolver.openOutputStream(uri)
+                        val outputStream = appContext.contentResolver.openOutputStream(uri)
                             ?: error("Cannot open the target document")
                         outputStream.use { stream ->
                             FileInputStream(exportFile).use { inputStream ->
@@ -107,27 +108,31 @@ fun ImportExportTab(
                         }
                     }
                 } finally {
-                    exportFile.delete()
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        exportFile.delete()
+                    }
                 }
 
                 toaster.show(
-                    context.getString(R.string.backup_page_backup_success),
+                    appContext.getString(R.string.backup_page_backup_success),
                     type = ToastType.Success
                 )
             } catch (e: CancellationException) {
                 // 复制没走完，目标文档留着也是半个包；静默删掉，不弹失败
-                withContext(NonCancellable) {
-                    runCatching { context.contentResolver.delete(uri, null, null) }
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { appContext.contentResolver.delete(uri, null, null) }
                 }
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 // 目标文档在选择位置时就已经建出来了，失败时删掉，别留一个 0 字节的 zip
-                runCatching { context.contentResolver.delete(uri, null, null) }
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { appContext.contentResolver.delete(uri, null, null) }
+                }
                 val message = if (e is OfficialExportUnsupportedException) {
-                    context.getString(R.string.backup_page_export_schema_diverged)
+                    appContext.getString(R.string.backup_page_export_schema_diverged)
                 } else {
-                    context.getString(R.string.backup_page_export_failed)
+                    appContext.getString(R.string.backup_page_export_failed)
                 }
                 toaster.show(message, type = ToastType.Error)
             } finally {
@@ -147,13 +152,13 @@ fun ImportExportTab(
         }
         // 进程在 picker 打开期间被回收时，重建的 VM 里没有这次操作的占用，这里补上
         if (vm.operation.value == null) vm.claim(kind)
-        scope.launch {
+        operationScope.launch {
             try {
                 // 本应用备份与官方 RikkaHub 备份是同一个归档格式，恢复流程一致
-                val tempFile = File(context.cacheDir, "temp_restore_${System.currentTimeMillis()}.zip")
+                val tempFile = File(appContext.cacheDir, "temp_restore_${System.currentTimeMillis()}.zip")
                 val restoreInfo = try {
                     withContext(Dispatchers.IO) {
-                        val inputStream = context.contentResolver.openInputStream(uri)
+                        val inputStream = appContext.contentResolver.openInputStream(uri)
                             ?: error("Cannot read the selected backup")
                         inputStream.use { stream ->
                             FileOutputStream(tempFile).use { outputStream ->
@@ -163,11 +168,13 @@ fun ImportExportTab(
                         vm.restoreFromLocalFile(tempFile)
                     }
                 } finally {
-                    tempFile.delete()
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        tempFile.delete()
+                    }
                 }
 
                 toaster.show(
-                    context.getString(R.string.backup_page_restore_success),
+                    appContext.getString(R.string.backup_page_restore_success),
                     type = ToastType.Success
                 )
                 onShowRestartDialog(restoreInfo.missingWorkspaceNames)
@@ -175,7 +182,7 @@ fun ImportExportTab(
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                toaster.show(restoreErrorMessage(context, e), type = ToastType.Error)
+                toaster.show(restoreErrorMessage(appContext, e), type = ToastType.Error)
             } finally {
                 vm.release(kind)
             }
@@ -183,7 +190,8 @@ fun ImportExportTab(
     }
 
     fun startExport(target: BackupTarget) {
-        if (!vm.claim(exportOperation(target))) return
+        val targetOperation = exportOperation(target)
+        if (!vm.claim(targetOperation)) return
         pendingExportTarget = target
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
         val name = if (target == BackupTarget.SELF) {
@@ -191,7 +199,16 @@ fun ImportExportTab(
         } else {
             "rikkahub_backup_official_$timestamp.zip"
         }
-        createDocumentLauncher.launch(name)
+        try {
+            createDocumentLauncher.launch(name)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            vm.release(targetOperation)
+            toaster.show(
+                appContext.getString(R.string.backup_page_export_failed),
+                type = ToastType.Error,
+            )
+        }
     }
 
     fun startImport(operation: BackupOperation) {
@@ -369,7 +386,13 @@ fun ImportExportTab(
                         showImportConfirmDialog = false
                         val kind = pendingImportOperation
                         if (vm.claim(kind)) {
-                            openDocumentLauncher.launch(arrayOf("application/zip"))
+                            try {
+                                openDocumentLauncher.launch(arrayOf("application/zip"))
+                            } catch (e: Exception) {
+                                e.printStackTrace()
+                                vm.release(kind)
+                                toaster.show(restoreErrorMessage(appContext, e), type = ToastType.Error)
+                            }
                         }
                     }
                 ) {
