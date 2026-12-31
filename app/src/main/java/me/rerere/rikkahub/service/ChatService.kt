@@ -500,14 +500,19 @@ class ChatService(
     }
 
     /**
-     * 加载会话后在最新状态上修改并落库。
+     * 加载会话后在 session 锁内原子校验非生成态并修改落库，避免检查与修改之间被并发启动生成。
      * 删除消息或切换分支也可能解除工具审批阻塞，落库后重新检查队列。
      */
-    private suspend fun mutate(conversationId: Uuid, transform: (Conversation) -> Conversation): Conversation =
-        withLoadedSession(conversationId) { session ->
+    private suspend fun mutateWhenIdle(
+        conversationId: Uuid,
+        transform: (Conversation) -> Conversation,
+    ): Conversation = withLoadedSession(conversationId) { session ->
+        synchronized(session) {
+            session.ensureNotGenerating()
             session.update(transform)
-            session.flush().also { dispatchNextQueuedMessage(conversationId) }
         }
+        session.flush().also { dispatchNextQueuedMessage(conversationId) }
+    }
 
     // ---- 发送消息 ----
 
@@ -1734,13 +1739,12 @@ class ChatService(
         protocols: Set<ThoughtSignatureProtocol>,
     ) {
         if (protocols.isEmpty()) return
-        withLoadedSession<Unit>(conversationId) { it.ensureNotGenerating() }
-        mutate(conversationId) { it.stripThoughtSignatures(protocols) }
+        mutateWhenIdle(conversationId) { it.stripThoughtSignatures(protocols) }
     }
 
-    /** 结构性编辑在生成中或等待工具审批时拒绝，避免和正在增长的回复节点交错 */
+    /** 结构性编辑在生成中、压缩中或等待/恢复工具审批时拒绝，避免和正在增长的回复节点交错 */
     private fun ConversationSession.ensureNotGenerating() {
-        if (getJob() != null || state.value.isAwaitingToolApproval) {
+        if (getJob() != null || isCompressing || state.value.isAwaitingToolApproval || pendingApprovalTurn != null) {
             throw ConflictException("Conversation is generating")
         }
     }
@@ -1751,10 +1755,9 @@ class ChatService(
         parts: List<UIMessagePart>
     ) {
         if (parts.isEmptyInputMessage()) return
-        withLoadedSession<Unit>(conversationId) { it.ensureNotGenerating() }
         val settings = settingsStore.awaitLoaded()
 
-        mutate(conversationId) { conversation ->
+        mutateWhenIdle(conversationId) { conversation ->
             conversation.editMessage(messageId, parts.replaceUserRegexes(settings.getStoredAssistantOf(conversation)))
         }
     }
@@ -1823,8 +1826,7 @@ class ChatService(
         messageId: Uuid,
         failIfMissing: Boolean = true,
     ) {
-        withLoadedSession<Unit>(conversationId) { it.ensureNotGenerating() }
-        mutate(conversationId) { conversation ->
+        mutateWhenIdle(conversationId) { conversation ->
             conversation.deleteMessage(messageId)
                 ?: if (failIfMissing) throw NotFoundException("Message not found") else conversation
         }

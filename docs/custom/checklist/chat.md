@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C217。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C218。
 
 <a id="c35"></a>
 
@@ -960,3 +960,13 @@
 - 理由：Anthropic Messages API 严格拒绝缺 `signature` 的 `thinking` 块（400），跨协议切模型或清除签名后会稳定报错；原 `addSteppedAssistantMessage` 用未过滤的 `message.steps.lastIndex` 判断，末尾存在投影后为空的 `FAILED` step 时会误丢弃前一个有效的无工具正文 step。
 - 合并注意：`core/ai/` 仍参考上游，移植上游对 `ClaudeProvider.kt` 的改动时保留本项两处行为；本项仅收口 Claude 目标侧的无签名跳过，完整的跨协议签名重放门禁（含 OpenAI Responses / OpenRouter 与工具轮）仍见 `design/thinking-signature-replay.md`。不涉及 Room、Settings 或文案变更。
 - 测试：`ClaudeThinkingReplayTest` 新增 2 条用例（无签名与空白签名推理跳过、末尾空 `FAILED` step 时保留前一个正文 step），`ClaudeRequestMessageTest` 同步通过；`:ai:testDebugUnitTest` 全量与 `spotlessCheck`、markdownlint 通过。
+
+<a id="c218"></a>
+
+## C218 结构性编辑原子校验非生成态
+
+- 来源：本分支代码审计，不是上游提交。
+- 落点：`ChatService.kt` 将 `mutate` 替换为 `mutateWhenIdle`，在单次 `withLoadedSession` 与 `synchronized(session)` 内原子完成 `ensureNotGenerating()`（补齐 `isCompressing` 与 `pendingApprovalTurn` 判定）和 `session.update`；`editMessage`、`deleteMessage` 与 `stripThoughtSignatures` 统一改走 `mutateWhenIdle`，且 `editMessage` 在加锁前完成 `settingsStore.awaitLoaded()`。
+- 理由：原实现先在一次 `withLoadedSession` 中调用 `ensureNotGenerating()` 并释放会话，再单独进入 `mutate()`（`editMessage` 中间还夹了挂起点），窗口内若队列或并发请求启动生成，会与正在增长的回复交错并全量 `flush()`。
+- 合并注意：保持挂起操作 `settingsStore.awaitLoaded()` 位于 `synchronized(session)` 之外，避免锁内挂起；不涉及 Room、Settings 或文案变更。
+- 测试：`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.service.*"`、`spotlessCheck`、markdownlint 通过。
