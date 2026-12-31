@@ -18,14 +18,10 @@ internal object OfficialForeignAttachmentPaths {
      * @param ourPrefix 当前安装的 files 目录 URI 前缀，以 `/` 结尾
      */
     fun hasForeign(database: SQLiteDatabase, ourPrefix: String): Boolean {
-        val version = database.version
-        val tables = OfficialSnapshots.forVersion(version)?.tables
-            ?: if (version == OfficialDatabaseSchema.ROOM_VERSION) {
-                OfficialSnapshots.forVersion(OfficialDatabaseSchema.VERSION)?.tables
-            } else {
-                null
-            }
-            ?: return false
+        val tables = OfficialSnapshots.forReading(
+            version = database.version,
+            identityHash = OfficialDatabaseHeaders.readIdentityHash(database),
+        )?.tables ?: return false
         for ((table, definition) in tables) {
             val columns = definition.columns
                 .filter { it.affinity == "TEXT" }

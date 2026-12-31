@@ -22,6 +22,24 @@ internal object OfficialSnapshots {
     ).associateBy { it.version }
 
     fun forVersion(version: Int): OfficialSnapshot? = BY_VERSION[version]
+
+    /**
+     * 为给定库版本选择读取快照：
+     * - 已知官方版本（v31/v32）直接返回对应官方快照；
+     * - 本分支分叉后的自家版本（`VERSION + 1 .. ROOM_VERSION`）仅在 [identityHash] 匹配
+     *   [OfficialDatabaseSchema.KNOWN_OUR_IDENTITIES] 时复用官方基线快照，避免把未知结构的同版本外部库
+     *   当成自家旧库读取。
+     */
+    fun forReading(version: Int, identityHash: String?): OfficialSnapshot? =
+        forVersion(version) ?: if (
+            version in (OfficialDatabaseSchema.VERSION + 1)..OfficialDatabaseSchema.ROOM_VERSION &&
+            identityHash != null &&
+            OfficialDatabaseSchema.KNOWN_OUR_IDENTITIES[version] == identityHash
+        ) {
+            forVersion(OfficialDatabaseSchema.VERSION)
+        } else {
+            null
+        }
 }
 
 /**

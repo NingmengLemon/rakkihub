@@ -19,6 +19,16 @@ internal object OfficialDatabaseSchema {
     /** 当前 Room schema（v35）的 identity hash，供恢复判定使用。 */
     const val ROOM_IDENTITY_HASH = "562fa049f32d658f59fe4df3d5f85dfa"
 
+    /**
+     * 本分支自官方 [VERSION] 分叉后每个自家 Room 版本的 schema 指纹。
+     * 跨安装恢复自家历史备份（如 v33/v34）时据此确认来源并复用官方基线快照读取、重写附件路径。
+     */
+    val KNOWN_OUR_IDENTITIES: Map<Int, String> = mapOf(
+        33 to "c2a1c2309d6c698bf341e66b843053b5",
+        34 to "d766edcc0373886887c73b9e3869be11",
+        ROOM_VERSION to ROOM_IDENTITY_HASH,
+    )
+
     /** 官方快照里没有、但我们后加的自定义列；官方兼容导出前会裁掉。 */
     val KNOWN_EXTRA_COLUMNS: Map<String, Set<String>> = mapOf(
         "usage_record" to setOf("outcome"),

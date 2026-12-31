@@ -132,12 +132,8 @@ internal class OfficialDatabaseReader private constructor(
             // 校验失败时要把刚打开的库关掉，否则 fd 要等 finalize 才释放
             return try {
                 val version = database.version
-                val snapshot = OfficialSnapshots.forVersion(version)
-                    ?: if (version == OfficialDatabaseSchema.ROOM_VERSION) {
-                        OfficialSnapshots.forVersion(OfficialDatabaseSchema.VERSION)
-                    } else {
-                        null
-                    }
+                val identityHash = OfficialDatabaseHeaders.readIdentityHash(database)
+                val snapshot = OfficialSnapshots.forReading(version, identityHash)
                 requireNotNull(snapshot) {
                     "未知的官方版本 v$version，已知：${OfficialSnapshots.BY_VERSION.keys.sorted()}"
                 }

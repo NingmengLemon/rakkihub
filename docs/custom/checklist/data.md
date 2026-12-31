@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226 至 C227。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226 至 C228。
 
 <a id="c10"></a>
 
@@ -335,3 +335,13 @@
 - 理由：原 `WebDavSync.backup()` 在 `prepareBackupFile()` 产出 `cacheDir` 临时压缩包后未用 `try/finally` 清理，`ensureCollectionExists()` 或 `put()` 失败或取消时会把几百 MB 的备份 zip 永久残留在缓存目录里。
 - 合并注意：保持与 `WebDavSync.restore()` 相同的 `finally` 清理语义；不改变 WebDAV 协议、备份格式或文案。
 - 测试：`WebDavSyncTempFileTest`（3 条，覆盖 IOException、CancellationException 与成功路径删除临时 zip）通过。
+
+<a id="c228"></a>
+
+## C228 自家历史版本 v33/v34 备份跨包名外来附件路径探测与转换
+
+- 来源：本分支审计，补齐 C25/C80/C87 在 Room 升至 v35 后的历史版本回归，不是上游提交。
+- 落点：`OfficialDatabaseSchema.kt` 新增 `KNOWN_OUR_IDENTITIES` 登记分叉后自家各 Room 版本（v33、v34、v35）的 schema 指纹；`OfficialSnapshots.kt` 新增 `forReading(version, identityHash)`，在已知官方版本直接取对应快照，在 `VERSION + 1 .. ROOM_VERSION` 范围内仅当 `identityHash` 匹配 `KNOWN_OUR_IDENTITIES` 时复用官方 v32 基线快照；`OfficialForeignAttachmentPaths.kt` 与 `OfficialDatabaseReader.kt` 统一改用 `OfficialSnapshots.forReading`；`OfficialDatabaseConverter.kt` 同步说明其已保留自家历史库的 `usage_record.outcome` 与手改 `file_derivations`；`OfficialDatabaseSchemaTest.kt` 校验 `KNOWN_OUR_IDENTITIES` 与 `schemas/.../<version>.json` 逐版本对账；新增 `OfficialSnapshotsReadingTest`（4 条）。
+- 理由：`OfficialForeignAttachmentPaths` 与 `OfficialDatabaseReader` 原先只认官方快照（v31/v32）和 `version == ROOM_VERSION`（当前 35），Room 升到 35 后，自家旧构建产出的 v33/v34 备份在跨包名（如 debug 与 release 之间）恢复时会跳过外来附件路径探测，直接走迁移链导致旧绝对 `file://` 附件引用断链；同时按 `KNOWN_OUR_IDENTITIES` 校对指纹可防止未来外部未知结构的 v33/v34 库被误按自家旧库读取。
+- 合并注意：今后每次升级 Room 版本时，除更新 `ROOM_VERSION` 与 `ROOM_IDENTITY_HASH` 外，保留既有历史版本在 `KNOWN_OUR_IDENTITIES` 中的条目并追加新版本（`OfficialDatabaseSchemaTest` 会强制校验）；若未来自家迁移对官方原有表新增自定义列或破坏性改动，需确认 `OfficialDatabaseConverter` 同步补回数据后再纳入 `KNOWN_OUR_IDENTITIES`。不改变 Room schema、Settings 或文案。
+- 测试：`OfficialDatabaseSchemaTest`、`OfficialSnapshotsReadingTest`（4 条）、`OfficialRestorePlannerTest` 与 `:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.sync.*"` 通过；真机 `data.sync` androidTest 回归尚未重跑。

@@ -53,6 +53,20 @@ class OfficialDatabaseSchemaTest {
                 OfficialDatabaseSchema.ROOM_IDENTITY_HASH,
                 latest.getValue("identityHash").jsonPrimitive.content
             )
+            assertEquals(
+                "分叉后每个自家 Room 版本都必须在 KNOWN_OUR_IDENTITIES 登记指纹",
+                ((OfficialDatabaseSchema.VERSION + 1)..highest).toSet(),
+                OfficialDatabaseSchema.KNOWN_OUR_IDENTITIES.keys,
+            )
+            for (version in (OfficialDatabaseSchema.VERSION + 1)..highest) {
+                val versionSchema = Json.parseToJsonElement(File(schemaDir, "$version.json").readText())
+                    .jsonObject.getValue("database").jsonObject
+                assertEquals(
+                    "v$version 的 schema 指纹与 KNOWN_OUR_IDENTITIES 不一致",
+                    versionSchema.getValue("identityHash").jsonPrimitive.content,
+                    OfficialDatabaseSchema.KNOWN_OUR_IDENTITIES[version],
+                )
+            }
             for (table in officialColumns.keys) {
                 assertEquals(
                     "表 $table 的额外列没有登记到 KNOWN_EXTRA_COLUMNS",
