@@ -579,6 +579,13 @@ class ClaudeProvider(private val client: OkHttpClient, context: Context? = null)
                         }
                     }
                 }
+                val hasCustomToolChoice = params.customBody.any { it.key == "tool_choice" }
+                if (!params.allowParallelToolCalls && !hasCustomToolChoice) {
+                    put("tool_choice", buildJsonObject {
+                        put("type", "auto")
+                        put("disable_parallel_tool_use", true)
+                    })
+                }
             }
         }.mergeCustomBody(params.customBody).limitCacheControl()
     }

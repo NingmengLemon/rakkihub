@@ -1161,6 +1161,12 @@
   <string name="setting_page_preferences_agent">ツール</string>
   <string name="setting_page_preferences_agent_desc">ツール実行のタイムアウトとワークスペースコマンドの上限</string>
   <string name="setting_page_agent_tool_group">ツール実行</string>
+  <string name="setting_page_agent_parallel_tool_calls">並列ツール呼び出しを許可</string>
+  <string name="setting_page_agent_parallel_tool_calls_desc">オフにすると、対応プロバイダー（OpenAI、Responses、Claude）に1ステップあたり最大1つのツール呼び出しを指示します。</string>
+  <string name="setting_page_agent_max_steps">最大ステップ数を制限</string>
+  <string name="setting_page_agent_max_steps_desc">ツールループ中に1ターンあたりモデルへリクエストできる最大回数です。オフの場合は無制限です。</string>
+  <string name="setting_page_agent_max_steps_value">最大ステップ数</string>
+  <string name="setting_page_agent_steps">%1$d ステップ</string>
   <string name="setting_page_agent_tool_timeout">ツール実行時間の制限</string>
   <string name="setting_page_agent_tool_timeout_desc">ツール呼び出しは通常この時間で停止します。実効的な上限は、ツール自体が宣言するタイムアウトより短くなることはありません。</string>
   <string name="setting_page_agent_tool_timeout_value">タイムアウト</string>

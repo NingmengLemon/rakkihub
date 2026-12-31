@@ -36,6 +36,8 @@ fun SettingPreferencesAgentPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val agent = settings.agentSetting.normalized()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val maxSteps = agent.maxSteps.coerceIn(AgentSetting.MIN_MAX_STEPS, AgentSetting.MAX_MAX_STEPS)
+    val maxStepsRange = AgentSetting.MIN_MAX_STEPS.toFloat()..AgentSetting.MAX_MAX_STEPS.toFloat()
     val toolTimeoutMinutes = agent.toolTimeoutSeconds / AgentSetting.TOOL_TIMEOUT_STEP_SECONDS
     val toolMinutes = toolTimeoutMinutes.coerceIn(TOOL_TIMEOUT_MIN_MINUTES, TOOL_TIMEOUT_MAX_MINUTES)
     val shellMaxSeconds = agent.shellMaxTimeoutSeconds
@@ -44,6 +46,14 @@ fun SettingPreferencesAgentPage(vm: SettingVM = koinViewModel()) {
         AgentSetting.MIN_SHELL_DEFAULT_TIMEOUT_SECONDS.toFloat()..shellMaxSeconds.toFloat()
     val shellMaxRange =
         AgentSetting.MIN_SHELL_TIMEOUT_SECONDS.toFloat()..AgentSetting.MAX_SHELL_TIMEOUT_SECONDS.toFloat()
+
+    fun updateAllowParallelToolCalls(allow: Boolean) = vm.updateSettings {
+        it.copy(agentSetting = it.agentSetting.copy(allowParallelToolCalls = allow))
+    }
+
+    fun updateMaxSteps(steps: Int) = vm.updateSettings {
+        it.copy(agentSetting = it.agentSetting.copy(maxSteps = steps))
+    }
 
     fun updateToolTimeout(seconds: Int) = vm.updateSettings {
         it.copy(agentSetting = it.agentSetting.copy(toolTimeoutSeconds = seconds))
@@ -94,6 +104,53 @@ fun SettingPreferencesAgentPage(vm: SettingVM = koinViewModel()) {
         ) {
             item {
                 CardGroup(title = { Text(stringResource(R.string.setting_page_agent_tool_group)) }) {
+                    switchItem(
+                        checked = agent.allowParallelToolCalls,
+                        onCheckedChange = ::updateAllowParallelToolCalls,
+                        supportingContent = {
+                            Text(stringResource(R.string.setting_page_agent_parallel_tool_calls_desc))
+                        },
+                        headlineContent = {
+                            Text(stringResource(R.string.setting_page_agent_parallel_tool_calls))
+                        },
+                    )
+                    switchItem(
+                        checked = agent.maxSteps > 0,
+                        onCheckedChange = { enabled ->
+                            updateMaxSteps(if (enabled) AgentSetting.DEFAULT_LIMITED_MAX_STEPS else 0)
+                        },
+                        supportingContent = {
+                            Text(stringResource(R.string.setting_page_agent_max_steps_desc))
+                        },
+                        headlineContent = {
+                            Text(stringResource(R.string.setting_page_agent_max_steps))
+                        },
+                    )
+                    if (agent.maxSteps > 0) {
+                        formItem(
+                            headlineContent = {
+                                Text(stringResource(R.string.setting_page_agent_max_steps_value))
+                            },
+                            trailingContent = {
+                                CardGroupValue(
+                                    stringResource(R.string.setting_page_agent_steps, maxSteps)
+                                )
+                            },
+                        ) {
+                            Slider(
+                                value = maxSteps.toFloat(),
+                                onValueChange = { value ->
+                                    val steps = value.roundToInt()
+                                        .coerceIn(AgentSetting.MIN_MAX_STEPS, AgentSetting.MAX_MAX_STEPS)
+                                    if (steps != agent.maxSteps) {
+                                        updateMaxSteps(steps)
+                                    }
+                                },
+                                valueRange = maxStepsRange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                     switchItem(
                         checked = agent.toolTimeoutSeconds > 0,
                         onCheckedChange = { enabled ->

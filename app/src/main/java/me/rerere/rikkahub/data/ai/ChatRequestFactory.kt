@@ -166,6 +166,7 @@ class ChatRequestFactory(
             messages = messages,
             tools = turn.tools,
             stream = turn.assistant.streamOutput,
+            maxSteps = turn.settings.maxAgentSteps(),
             retry = turn.settings.retryPolicy(),
             toolTimeout = turn.settings.toolExecutionTimeout(),
             streamIdleTimeout = turn.settings.streamIdleWatchdog(),
@@ -304,6 +305,7 @@ class ChatRequestFactory(
             topP = assistant.topP,
             maxTokens = assistant.maxTokens,
             tools = turn.tools,
+            allowParallelToolCalls = turn.settings.agentSetting.allowParallelToolCalls,
             reasoningLevel = assistant.reasoningLevel,
             customHeaders = buildList {
                 addAll(assistant.customHeaders)
@@ -382,6 +384,10 @@ internal fun Settings.streamIdleWatchdog(): Duration? =
 /** 工具外层超时；设置里 0 表示不限制。 */
 internal fun Settings.toolExecutionTimeout(): Duration? =
     agentSetting.toolTimeoutSeconds.takeIf { it > 0 }?.seconds
+
+/** 单轮对话工具循环最多请求模型的次数；设置里 0 表示不限制（返回 null）。 */
+internal fun Settings.maxAgentSteps(): Int? =
+    agentSetting.normalized().maxSteps.takeIf { it > 0 }
 
 /** 临时换模型时本次请求不带 Claude 的 cache_control；缓存前缀已经对不上，写缓存没有意义。 */
 internal fun ProviderSetting.withoutClaudePromptCache(): ProviderSetting = when (this) {

@@ -50,7 +50,7 @@ class AgentLoopTest {
         messages: List<UIMessage> = listOf(UIMessage.user("hi")),
         tools: List<Tool> = emptyList(),
         stream: Boolean = true,
-        maxSteps: Int = 256,
+        maxSteps: Int? = null,
         retry: RetryPolicy = RetryPolicy.NONE,
         streamIdleTimeout: Duration? = 90.seconds,
         toolTimeout: Duration? = 5.minutes,
@@ -652,6 +652,35 @@ class AgentLoopTest {
         assertEquals(AgentFinishReason.StepLimitReached, finished.reason)
         assertTrue(finished.message.tool("call-1").isExecuted)
         assertEquals(1, provider.requests.size)
+    }
+
+    @Test
+    fun `null maxSteps allows unbounded tool steps until model finishes`() = runTest {
+        repeat(4) { step ->
+            provider.stream {
+                toolCall("call-$step", "search")
+                finish()
+            }
+        }
+        provider.stream {
+            text("done")
+            finish()
+        }
+
+        val finished = runToEnd(request(tools = listOf(tool("search")), maxSteps = null)).finished()
+
+        assertEquals(AgentFinishReason.Completed, finished.reason)
+        assertEquals(listOf("done"), finished.message.texts())
+        assertEquals(5, provider.requests.size)
+    }
+
+    @Test
+    fun `non-positive maxSteps is rejected`() = runTest {
+        val zeroError = runCatching { runToEnd(request(maxSteps = 0)) }.exceptionOrNull()
+        val negativeError = runCatching { runToEnd(request(maxSteps = -1)) }.exceptionOrNull()
+
+        assertTrue(zeroError is IllegalArgumentException)
+        assertTrue(negativeError is IllegalArgumentException)
     }
 
     @Test

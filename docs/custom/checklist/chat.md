@@ -641,3 +641,13 @@
 - 理由：原实现截断 step 0 后立刻把 `parts`/`steps` 均为空的消息落库，若请求在收到首包前失败或取消，会留下不可再触发 `retryTarget()` 的空白 `FAILED` 气泡；单独先读原消息再 `tryUpdate` 还会与并发切分支产生 TOCTOU 竞态；回滚后若不清空 `replyMessageId`，后续停止收尾可能误改写原消息中未执行的工具。
 - 合并注意：`restoreMessageIfEmpty` 仅在目标消息 `parts.isEmpty()` 时触发，收到首包后不干涉新内容；配合 C216 对已终结失败消息的守卫，确保回滚后仍保留 `retryTarget()`。不涉及 Room、Settings 或文案变更。
 - 测试：`ConversationMessagesTest` 新增 step 0 空消息还原、保留未执行工具与 `retryTarget()`、不被 `cancelInterruptedTools` 改写以及收到新 chunk 不还原用例；`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.model.*"`、`spotlessCheck`、markdownlint 通过。
+
+<a id="c231"></a>
+
+## C231 开放并行工具调用协议开关与单轮最大步数设置（默认不限）
+
+- 来源：本分支个人定制，不是上游提交。
+- 落点：`core/ai/.../Provider.kt` 的 `TextGenerationParams` 增加 `allowParallelToolCalls: Boolean = true`；`ChatCompletionsAPI.kt`、`ResponseAPI.kt`（含 ChatGPT/Grok 复用路径）在带工具且 `allowParallelToolCalls == false` 时下发 `parallel_tool_calls: false`（`ResponseAPI` 同步收敛仅在实际产出工具定义时才写 `tools`），`ClaudeProvider.kt` 在带工具且关闭并行时下发 `tool_choice: {"type": "auto", "disable_parallel_tool_use": true}`，默认开启时省略字段以兼容第三方网关；`Agent.kt` / `AgentLoop.kt` 将 `AgentRequest.maxSteps` 改为可空 `Int? = null`（`null` 表示不限，非空须为正整数）；`Settings.kt` 的 `AgentSetting` 新增 `allowParallelToolCalls = true` 与 `maxSteps = 0`（`0` 表示不限，`normalized()` 收口至 `0` 或 `1..256`）；`ChatRequestFactory.kt` 将两者分别接入 `TextGenerationParams.allowParallelToolCalls` 与 `AgentRequest.maxSteps`（`MemoryConsolidator` 保持独立 `MAX_STEPS`）；`SettingPreferencesAgentPage.kt` 与四份 `values*/strings.xml`（`setting_page_agent_parallel_tool_calls*`、`setting_page_agent_max_steps*`、`setting_page_agent_steps`）补齐设置项与滑块。新增 `ParallelToolCallsRequestTest`，补充 `AgentLoopTest`、`AgentSettingTest`、`SettingsFieldsTest` 与 `SettingsTimeoutsTest`。
+- 理由：原 `AgentRequest.maxSteps` 硬编码为 256 且无界面入口，同时缺少在协议层禁止模型单步发起并行工具调用的开关；改为默认不限制且按需在「工具」偏好页可调。
+- 合并注意：默认允许并行时不写额外协议字段，避免破坏不支持 `parallel_tool_calls`/`tool_choice` 的兼容网关；`ResponseAPI` 与 `ClaudeProvider` 仅在确实携带工具定义时附带禁用参数，且保持 `.mergeCustomBody(params.customBody)` 在后以便用户自定义请求体覆盖。`AgentSetting` 新增字段均带默认值，旧配置与官方兼容导出行为不变。
+- 测试：`:ai:testDebugUnitTest`（含 `ParallelToolCallsRequestTest` 3 条与 `AgentLoopTest` 新增 2 条）、`:app:testGithubDebugUnitTest`（`AgentSettingTest`、`SettingsFieldsTest`、`SettingsTimeoutsTest`、`OfficialSettingsCompatibilityTest`）、`spotlessCheck` 与 markdownlint 通过。

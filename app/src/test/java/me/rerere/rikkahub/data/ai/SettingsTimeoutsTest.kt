@@ -32,4 +32,26 @@ class SettingsTimeoutsTest {
             ).toolExecutionTimeout(),
         )
     }
+
+    @Test
+    fun `max agent steps defaults to unlimited and clamps positive bounds`() {
+        assertNull(Settings.dummy().maxAgentSteps())
+        assertEquals(
+            24,
+            Settings.dummy().copy(
+                agentSetting = AgentSetting(maxSteps = 24),
+            ).maxAgentSteps(),
+        )
+        assertEquals(
+            AgentSetting.MAX_MAX_STEPS,
+            Settings.dummy().copy(
+                agentSetting = AgentSetting(maxSteps = 999),
+            ).maxAgentSteps(),
+        )
+        assertNull(
+            Settings.dummy().copy(
+                agentSetting = AgentSetting(maxSteps = -3),
+            ).maxAgentSteps(),
+        )
+    }
 }

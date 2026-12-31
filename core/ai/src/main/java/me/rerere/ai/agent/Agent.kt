@@ -23,8 +23,8 @@ data class AgentRequest(
     val messages: List<UIMessage>,
     val tools: List<Tool> = emptyList(),
     val stream: Boolean = true,
-    /** 最多请求模型的次数 */
-    val maxSteps: Int = 256,
+    /** 最多请求模型的次数；null 表示不限制 */
+    val maxSteps: Int? = null,
     val retry: RetryPolicy = RetryPolicy.NONE,
     /** 流式相邻 chunk 的最长等待；null 关闭 watchdog */
     val streamIdleTimeout: Duration? = DEFAULT_STREAM_IDLE_TIMEOUT,
@@ -103,6 +103,6 @@ sealed interface AgentFinishReason {
  * 取消时直接抛出，最后一个 [AgentEvent.MessageUpdated] 就是取消前的状态，已经执行完的工具结果都在里面。
  */
 fun runAgent(request: AgentRequest, hooks: AgentHooks): Flow<AgentEvent> = flow {
-    require(request.maxSteps > 0) { "maxSteps must be positive" }
+    require(request.maxSteps == null || request.maxSteps > 0) { "maxSteps must be positive" }
     AgentLoop(request, hooks, this).run()
 }

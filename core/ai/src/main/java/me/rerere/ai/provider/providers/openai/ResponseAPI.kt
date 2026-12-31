@@ -309,7 +309,21 @@ class ResponseAPI(
             // 否则后写入的会覆盖前者
             val useFunctionTools =
                 params.model.abilities.contains(ModelAbility.TOOL) && params.tools.isNotEmpty()
-            if (useFunctionTools || params.model.tools.isNotEmpty()) {
+            val builtInToolDefs = params.model.tools.mapNotNull { builtInTool ->
+                when (builtInTool) {
+                    BuiltInTools.Search -> buildJsonObject {
+                        put("type", "web_search")
+                    }
+
+                    BuiltInTools.UrlContext -> null // not supported
+
+                    BuiltInTools.ImageGeneration -> buildJsonObject {
+                        put("type", "image_generation")
+                        put("model", "gpt-image-2.5-sunburst")
+                    }
+                }
+            }
+            if (useFunctionTools || builtInToolDefs.isNotEmpty()) {
                 putJsonArray("tools") {
                     if (useFunctionTools) {
                         params.tools.forEach { tool ->
@@ -330,24 +344,10 @@ class ResponseAPI(
                         }
                     }
                     // built-in tools
-                    params.model.tools.forEach { builtInTool ->
-                        when (builtInTool) {
-                            BuiltInTools.Search -> {
-                                add(buildJsonObject {
-                                    put("type", "web_search")
-                                })
-                            }
-
-                            BuiltInTools.UrlContext -> {} // not supported
-
-                            BuiltInTools.ImageGeneration -> {
-                                add(buildJsonObject {
-                                    put("type", "image_generation")
-                                    put("model", "gpt-image-2.5-sunburst")
-                                })
-                            }
-                        }
-                    }
+                    builtInToolDefs.forEach(::add)
+                }
+                if (!params.allowParallelToolCalls) {
+                    put("parallel_tool_calls", false)
                 }
             }
         }.mergeCustomBody(params.customBody)

@@ -494,6 +494,9 @@ class ChatCompletionsAPI(
                         })
                     }
                 }
+                if (!params.allowParallelToolCalls) {
+                    put("parallel_tool_calls", false)
+                }
             }
         }.mergeCustomBody(params.customBody)
     }

@@ -97,7 +97,9 @@ internal class AgentLoop(
             } else if (current != null && steps > 0) {
                 return finish(AgentFinishReason.Completed)
             }
-            if (steps == request.maxSteps) return finish(AgentFinishReason.StepLimitReached)
+            if (request.maxSteps != null && steps == request.maxSteps) {
+                return finish(AgentFinishReason.StepLimitReached)
+            }
             generateStep()
             steps++
         }

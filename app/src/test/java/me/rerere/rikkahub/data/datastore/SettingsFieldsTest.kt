@@ -185,6 +185,8 @@ private val SAMPLE = Settings(
     displaySetting = DisplaySetting(userNickname = "me", terminalImeToggleVisible = false),
     networkSetting = NetworkSetting(userAgent = "agent"),
     agentSetting = AgentSetting(
+        allowParallelToolCalls = false,
+        maxSteps = 16,
         toolTimeoutSeconds = 0,
         shellDefaultTimeoutSeconds = 45,
         shellMaxTimeoutSeconds = 1200,

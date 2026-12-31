@@ -10,14 +10,18 @@ class AgentSettingTest {
     fun `old settings without the section use the defaults`() {
         val decoded = JsonInstant.decodeFromString<Settings>("""{"init":true}""")
 
+        assertTrue(decoded.agentSetting.allowParallelToolCalls)
+        assertEquals(0, decoded.agentSetting.maxSteps)
         assertEquals(300, decoded.agentSetting.toolTimeoutSeconds)
         assertEquals(30, decoded.agentSetting.shellDefaultTimeoutSeconds)
         assertEquals(600, decoded.agentSetting.shellMaxTimeoutSeconds)
     }
 
     @Test
-    fun `timeouts survive a serialization round trip`() {
+    fun `timeouts and tool call limits survive a serialization round trip`() {
         val original = AgentSetting(
+            allowParallelToolCalls = false,
+            maxSteps = 48,
             toolTimeoutSeconds = 0,
             shellDefaultTimeoutSeconds = 45,
             shellMaxTimeoutSeconds = 1200,
@@ -33,14 +37,19 @@ class AgentSettingTest {
     @Test
     fun `values are clamped to their valid ranges`() {
         val normalized = AgentSetting(
+            maxSteps = -5,
             toolTimeoutSeconds = -5,
             shellDefaultTimeoutSeconds = 9_000,
             shellMaxTimeoutSeconds = 1,
         ).normalized()
 
+        assertEquals(0, normalized.maxSteps)
         assertEquals(0, normalized.toolTimeoutSeconds)
         assertEquals(AgentSetting.MIN_SHELL_TIMEOUT_SECONDS, normalized.shellMaxTimeoutSeconds)
         assertEquals(AgentSetting.MIN_SHELL_TIMEOUT_SECONDS, normalized.shellDefaultTimeoutSeconds)
+
+        val clampedMax = AgentSetting(maxSteps = 999).normalized()
+        assertEquals(AgentSetting.MAX_MAX_STEPS, clampedMax.maxSteps)
     }
 
     @Test

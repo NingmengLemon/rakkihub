@@ -1168,6 +1168,12 @@
   <string name="setting_page_preferences_agent">工具</string>
   <string name="setting_page_preferences_agent_desc">工具执行超时与工作区命令上限</string>
   <string name="setting_page_agent_tool_group">工具执行</string>
+  <string name="setting_page_agent_parallel_tool_calls">允许并行工具调用</string>
+  <string name="setting_page_agent_parallel_tool_calls_desc">关闭后将通过协议参数要求支持的提供商（OpenAI、Responses、Claude）每步最多调用一个工具</string>
+  <string name="setting_page_agent_max_steps">限制单轮最大步数</string>
+  <string name="setting_page_agent_max_steps_desc">单轮对话在工具循环中最多请求模型的次数，关闭时不限制</string>
+  <string name="setting_page_agent_max_steps_value">最大步数</string>
+  <string name="setting_page_agent_steps">%1$d 步</string>
   <string name="setting_page_agent_tool_timeout">限制工具执行时间</string>
   <string name="setting_page_agent_tool_timeout_desc">工具调用通常在此时间后停止；实际生效的上限绝不会短于工具自身声明的超时时间</string>
   <string name="setting_page_agent_tool_timeout_value">超时时间</string>

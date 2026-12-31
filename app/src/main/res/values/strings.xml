@@ -793,6 +793,12 @@
   <string name="setting_page_preferences_agent">Tools</string>
   <string name="setting_page_preferences_agent_desc">Tool execution timeouts and workspace command limits</string>
   <string name="setting_page_agent_tool_group">Tool execution</string>
+  <string name="setting_page_agent_parallel_tool_calls">Allow parallel tool calls</string>
+  <string name="setting_page_agent_parallel_tool_calls_desc">When off, instructs supported providers (OpenAI, Responses, Claude) to issue at most one tool call per step.</string>
+  <string name="setting_page_agent_max_steps">Limit agent steps</string>
+  <string name="setting_page_agent_max_steps_desc">Maximum number of model requests per turn during tool loops. Unlimited when off.</string>
+  <string name="setting_page_agent_max_steps_value">Maximum steps</string>
+  <string name="setting_page_agent_steps">%1$d steps</string>
   <string name="setting_page_agent_tool_timeout">Limit tool execution time</string>
   <string name="setting_page_agent_tool_timeout_desc">A tool call normally stops after this time; the effective limit is never shorter than the timeout the tool itself declares.</string>
   <string name="setting_page_agent_tool_timeout_value">Timeout</string>

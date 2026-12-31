@@ -144,6 +144,10 @@ data class NetworkSetting(
 
 @Serializable
 data class AgentSetting(
+    // 是否允许模型在单步内发起并行工具调用；关闭时按协议下发禁用参数（OpenAI/Responses parallel_tool_calls=false，Claude disable_parallel_tool_use=true）
+    val allowParallelToolCalls: Boolean = true,
+    // 单轮对话最多请求模型的次数（含工具循环）；0 表示不限制
+    val maxSteps: Int = DEFAULT_MAX_STEPS,
     // 单个工具调用的外层超时（秒）；0 表示不限制。实际生效取它与工具自身声明超时的较大值
     val toolTimeoutSeconds: Int = DEFAULT_TOOL_TIMEOUT_SECONDS,
     // workspace_shell 的默认命令超时（秒）
@@ -152,6 +156,10 @@ data class AgentSetting(
     val shellMaxTimeoutSeconds: Int = DEFAULT_SHELL_MAX_TIMEOUT_SECONDS,
 ) {
     companion object {
+        const val DEFAULT_MAX_STEPS = 0
+        const val DEFAULT_LIMITED_MAX_STEPS = 32
+        const val MIN_MAX_STEPS = 1
+        const val MAX_MAX_STEPS = 256
         const val DEFAULT_TOOL_TIMEOUT_SECONDS = 300
         const val DEFAULT_SHELL_DEFAULT_TIMEOUT_SECONDS = 30
         const val DEFAULT_SHELL_MAX_TIMEOUT_SECONDS = 600
@@ -164,10 +172,15 @@ data class AgentSetting(
     }
 
     /**
-     * 读盘与修改后统一收口：工具超时对齐到分钟（0 保持关闭），shell 上限不小于 60 秒，
-     * shell 默认值落在页面默认滑块的下限与上限之间。
+     * 读盘与修改后统一收口：最大步数收进合法范围（0 保持不限），工具超时对齐到分钟（0 保持关闭），
+     * shell 上限不小于 60 秒，shell 默认值落在页面默认滑块的下限与上限之间。
      */
     fun normalized(): AgentSetting {
+        val normalizedMaxSteps = if (maxSteps <= 0) {
+            0
+        } else {
+            maxSteps.coerceIn(MIN_MAX_STEPS, MAX_MAX_STEPS)
+        }
         val maxSeconds = shellMaxTimeoutSeconds.coerceIn(
             MIN_SHELL_TIMEOUT_SECONDS,
             MAX_SHELL_TIMEOUT_SECONDS,
@@ -182,6 +195,7 @@ data class AgentSetting(
                 ) * TOOL_TIMEOUT_STEP_SECONDS
         }
         return copy(
+            maxSteps = normalizedMaxSteps,
             toolTimeoutSeconds = toolSeconds,
             shellMaxTimeoutSeconds = maxSeconds,
             shellDefaultTimeoutSeconds = shellDefaultTimeoutSeconds.coerceIn(

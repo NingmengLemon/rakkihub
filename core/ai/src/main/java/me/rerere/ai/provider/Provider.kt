@@ -70,6 +70,8 @@ data class TextGenerationParams(
     val topP: Float? = null,
     val maxTokens: Int? = null,
     val tools: List<Tool> = emptyList(),
+    /** 是否允许模型在单步内发起并行工具调用；为 false 时由支持的协议下发禁用参数。 */
+    val allowParallelToolCalls: Boolean = true,
     val reasoningLevel: ReasoningLevel = ReasoningLevel.NOTSET,
     val customHeaders: List<CustomHeader> = emptyList(),
     val customBody: List<CustomBody> = emptyList(),
