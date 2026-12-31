@@ -42,7 +42,7 @@ $env:JAVA_HOME='E:\WorkBench\Java\jdk-23.0.2'; $env:PATH="$env:JAVA_HOME\bin;$en
 
 workspace 模块另有 `workspace.ExampleUnitTest`（5/12，4 条硬编码执行 `/bin/sh`，Windows 上 `CreateProcess error=2`；1 条粘滞位测试读取 `unix:mode` 报 `View 'unix' not available`）、`workspace.RootfsInstallerTest`（1/3，软链断言期望 `/bin/busybox`）与 `workspace.SshWorkspaceBackendTest`（21/24，原有 20 条路径断言加新增的 `createDirectory` 用例，Windows 上都报 `Path must be absolute: C:\…`）失败，合计 27 条。
 
-CI 的 checks workflow 在 Linux 上跑 app、ai、workspace、provider-mock 的 JVM 测试，判据是全绿；上面这张表是本机 Windows 的判据。Linux 上那批文件占用失败预期不再出现，首次跑批确认。
+CI 的 checks workflow 在 Linux 上跑 `web-ui` 的 `pnpm typecheck` 与 `pnpm check:markdown`，以及全部 14 个含单测模块的 JVM 测试（`app`、`ai`、`common`、`document`、`material3`、`ui`、`mediagen`、`oauth`、`search`、`speech`、`terminal`、`web`、`workspace`、`tools:provider-mock`），判据是全绿；上面这张表是本机 Windows 的判据。
 
 ## 格式检查
 

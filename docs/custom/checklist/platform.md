@@ -1,6 +1,6 @@
 # 明细：平台、构建与品牌
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210、C214。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210、C214、C221。
 
 <a id="c7"></a>
 
@@ -24,7 +24,7 @@
 
 - 落点：新增 `.github/workflows/checks.yml`（push 到 `main`、PR、手动触发）：环境与每日构建一致（JDK 21、pnpm 11、Node 22、web-ui 依赖、submodules），跑 `spotlessCheck` 与 `:app:testGithubDebugUnitTest`、`:ai:testDebugUnitTest`、`:workspace:testDebugUnitTest`，失败时上传测试报告。push 时把 `origin/main` 指到 `github.event.before` 再跑格式检查（首次推送、强推后基点不可达时跳过并打 notice），PR 用基线的 `origin/main`，手动触发没有可靠基点也跳过；测试是全绿判据。`docs/custom/roadmap.md` 的 2.2 与 `docs/custom/build.md` 同步。
 - 理由：仓库原来只有每日构建，格式与测试靠人工；这两类检查反复出现（Windows 固定失败、spotless 的 ratchet 基点），把它们做成自动闸门。app、ai 与 workspace 是定制最集中的三个模块，其余模块的测试本轮不跑，边际收益低。
-- 合并注意：环境版本（JDK/pnpm/Node）与 `daily-build.yml` 两处维护，上游改其中之一时两边一起更新；`spotlessCheck` 的基点在 push 时由 workflow 改写，本地仍按 `origin/main`，build.md 有说明。CI 在 Linux 上跑，Windows 本机那批文件占用失败预期不再出现，首次跑批确认；若红了先看平台差异。`checks.yml` 是相对上游新增的文件，上游若加同名 workflow 时按本行核对（不会自动合并）。
+- 合并注意：环境版本（JDK/pnpm/Node）与 `daily-build.yml` 两处维护，上游改其中之一时两边一起更新；`spotlessCheck` 的基点在 push 时由 workflow 改写，本地仍按 `origin/main`，build.md 有说明。CI 覆盖范围已由 [C221](#c221) 扩展至全部 14 个有单测的模块及 `web-ui` 检查。`checks.yml` 是相对上游新增的文件，上游若加同名 workflow 时按本行核对（不会自动合并）。
 
 <a id="c38"></a>
 
@@ -297,3 +297,13 @@
 - 理由：原 `/api/files/path/{path...}` 暴露整个 `filesDir`（包括 `datastore/settings.preferences_pb` 明文凭据、工作区文件与工具输出）且缺少目录分隔符校验，HTML/SVG 附件同源内联返回构成存储型 XSS；配合 `CORS anyHost()`，即使开启仅本机监听也可被浏览器中任意第三方网页跨站读取凭据与调用 Web API。Web UI 生产态由同源 Ktor 托管，本地开发由 Vite `/api` 代理转发，均不依赖跨域 CORS。
 - 合并注意：若后续 Web UI 真的需要访问新增公开目录，只往 `ALLOWED_WEB_FILE_FOLDERS` 显式添加，不得放回整个 `filesDir`；`datastore`、`workspaces`、`skills`、`tool_outputs` 不得进入白名单。若 `<img>` 引用 SVG 附件，浏览器在 `<img>` 上下文仍可渲染，但顶层打开会以附件下载并在沙箱隔离。不涉及 Room、Settings 或文案变更。
 - 测试：新增 `FilesRoutesSecurityTest`（2 条，覆盖白名单目录放行、敏感目录/兄弟目录/路径穿越拒绝、活跃文档 MIME 与扩展名判定）；`:web:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；未连设备实测 Web UI 附件/头像加载。
+
+<a id="c221"></a>
+
+## C221 CI 补齐全部 14 个模块单测与 web-ui 检查
+
+- 来源：本分支工程审计，扩展 C37，不是上游提交。
+- 落点：`.github/workflows/checks.yml` 在 `Install web-ui dependencies` 之后新增 `Web UI checks` 步骤运行 `pnpm typecheck` 与 `pnpm check:markdown`，并将 `JVM tests` 扩展至全部 14 个含单测模块（补入 `:common`、`:document`、`:material3`、`:ui`、`:mediagen`、`:oauth`、`:search`、`:speech`、`:terminal`、`:web` 的 `testDebugUnitTest`）；同步更新 `docs/custom/roadmap.md`、`docs/custom/build.md` 与 C37 交叉引用。
+- 理由：原 `checks.yml` 仅跑 4 个模块单测，漏掉了其余 10 个模块的 56 个测试文件（包含持久化序列化兼容、DiffView、OAuth、终端、搜索与文档解析测试），也未运行已装好依赖的 `web-ui` 类型检查和 C82 Markdown/SVG 清洗回归脚本。
+- 合并注意：新增模块若包含 `src/test`，同步加入 `checks.yml` 的 `JVM tests` 任务列表；`web-ui` 的 `fmt:check` 因上游历史文件格式差异暂不作为门禁，仍只跑 `typecheck` 与 `check:markdown`。不涉及应用源码或持久化数据结构。
+- 测试：本地运行 10 个新增模块 + `:tools:provider-mock:test` 全量单测（`BUILD SUCCESSFUL`）、`web-ui` 的 `pnpm typecheck` 与 `pnpm check:markdown`（39 项清洗断言全部通过）、`markdownlint-cli2` 0 error；CI 远端 Linux 跑批随推送验证。

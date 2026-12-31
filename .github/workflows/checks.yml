@@ -52,6 +52,12 @@ jobs:
         working-directory: web-ui
         run: pnpm install --frozen-lockfile
 
+      - name: Web UI checks
+        working-directory: web-ui
+        run: |
+          pnpm typecheck
+          pnpm check:markdown
+
       - name: Gradle cache
         uses: actions/cache@v6
         with:
@@ -81,7 +87,23 @@ jobs:
           ./gradlew spotlessCheck
 
       - name: JVM tests
-        run: ./gradlew :app:testGithubDebugUnitTest :ai:testDebugUnitTest :workspace:testDebugUnitTest :tools:provider-mock:test --continue --stacktrace
+        run: >-
+          ./gradlew
+          :app:testGithubDebugUnitTest
+          :ai:testDebugUnitTest
+          :common:testDebugUnitTest
+          :document:testDebugUnitTest
+          :material3:testDebugUnitTest
+          :ui:testDebugUnitTest
+          :mediagen:testDebugUnitTest
+          :oauth:testDebugUnitTest
+          :search:testDebugUnitTest
+          :speech:testDebugUnitTest
+          :terminal:testDebugUnitTest
+          :web:testDebugUnitTest
+          :workspace:testDebugUnitTest
+          :tools:provider-mock:test
+          --continue --stacktrace
 
       - name: Upload test reports
         if: failure()
