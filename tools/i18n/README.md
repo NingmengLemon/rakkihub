@@ -4,7 +4,7 @@
 
 ## 准备
 
-需要 `uv`（本机已装）。首次运行会自动创建 `tools/i18n/.venv`：
+需要 `uv`。首次运行会自动创建 `tools/i18n/.venv`：
 
 ```bash
 uv run --project tools/i18n i18n --help

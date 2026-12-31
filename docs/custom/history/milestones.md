@@ -7,14 +7,14 @@
 - `#12`：ink `1.1.0-alpha11` 升到 `1.1.0-alpha12`，只改版本目录，保留当前 main 上更新的 bettertext `v0.1.8`；app 编译、单测与 debug assemble 通过。
 - `#21`：web-ui 19 项升级，包含 katex `0.19.1` 与 oxfmt `0.84.0`。rehype-katex 7.0.1 原本依赖 katex 0.16，通过 `web-ui/pnpm-workspace.yaml` 的 override 把 katex 统一到 0.19.1；`check-markdown-sanitize.ts` 导入 mhchem 并增加 `\ce` 渲染检查。`pnpm install --frozen-lockfile`、`pnpm typecheck`、`pnpm check:markdown`、`pnpm build` 通过，oxlint 0 errors；`fmt:check` 仍报告 16 个既有文件差异。rehype-katex 7.0.1 声明的是 katex `^0.16.0`，override 到 0.19.1 超出声明范围，本轮只覆盖了 `\ce` 回归，保留为兼容性风险；`tools/mark-assets/package.json` 仍固定 katex `0.16.47`（带 GHSA-238p-pmpm-9mq7 报告），它只打进 app 的 `mark.html`，不受 web-ui override 影响，后续单独升级。
 - `#22`：Gradle 49 项更新实际涉及 18 个版本条目，包含 Gradle 9.9.4、Kotlin 2.5.0、AGP 9.5.3、Compose BOM 2026.12.00、material3 1.6.0-alpha03、Coil 3.7.0、quickjs 1.1.4、kotlinx-datetime 0.9.1、KSP 2.3.16、Ktor 3.6.3、haze 2.3.0、jsch 2.28.10、apache-sshd 2.21.0、xz 1.13 等。库模块 compileSdk 升到 37.2 以匹配新 Compose 产物；Gradle 9.9.4 校验出 Spotless 与 `:web:buildWebUi` 的隐式依赖，增加 `mustRunAfter` 排序。
-- 验证：`:app:testGithubDebugUnitTest` 924、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13、`:search:testDebugUnitTest` 28 全过；`:workspace:testDebugUnitTest` 60 条中 27 条既有 Windows 环境失败不变；debug、AndroidTest 与 release assemble、`spotlessCheck` 通过；K60 安装 debug 包后启动到 New Chat 界面正常。历史上首次 `:app:testGithubDebugUnitTest` 曾出现一次 `ConversationSessionTest` 偶发失败，孤立重跑与完整重跑均通过，未修改测试。UI 仅做启动冒烟，Material3/Haze 的其余界面、草图的墨迹绘制与应用内 Web Server 未逐项复验。
+- 验证：`:app:testGithubDebugUnitTest` 924、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13、`:search:testDebugUnitTest` 28 全过；`:workspace:testDebugUnitTest` 60 条中 27 条既有 Windows 环境失败不变；debug、AndroidTest 与 release assemble、`spotlessCheck` 通过；测试机安装 debug 包后启动到 New Chat 界面正常。历史上首次 `:app:testGithubDebugUnitTest` 曾出现一次 `ConversationSessionTest` 偶发失败，孤立重跑与完整重跑均通过，未修改测试。UI 仅做启动冒烟，Material3/Haze 的其余界面、草图的墨迹绘制与应用内 Web Server 未逐项复验。
 
 ## 2026-12-30 延后项第一批次（C207-C211）
 
 - 完成用户选定的五项上游移植：C207 记忆导出与导入、C208 DeepSeek 置顶、C209 提供商类别筛选、C210 MCP 标题改为连接器、C211 AnySearch。
 - C208 只取 `87a191901` 的排序部分，保留 RikkaHub 搜索与添加入口；C209 按本地 16 个内置提供商裁剪分类表，不带回已删除赞助商；C211 过滤官方兼容导出中的 AnySearch 子类并重映射选择下标。
 - 其余延后项全部暂缓搁置：ChatGPT 与 Grok 登录精简、长附件按需读取、多工作区绑定及后台 shell/共享存储、MCP 其余更新、上游依赖批次与未选中的可选功能；快速模型自动审批不做。
-- 测试：`:app:testGithubDebugUnitTest` 924、`:search:testDebugUnitTest` 28、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13，debug APK 与 AndroidTest 编译、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；K60 上设备 `data.sync` 的 10 个测试类共 60 条全部通过，含 v32/v31 官方样本、整份归档恢复、applied outcome 与 schema 裁剪；未逐项点验新增设置界面。
+- 测试：`:app:testGithubDebugUnitTest` 924、`:search:testDebugUnitTest` 28、`:ai:testDebugUnitTest` 466、`:ui:testDebugUnitTest` 13，debug APK 与 AndroidTest 编译、spotless、markdownlint、`i18n list --missing`（app 0/1633）通过；测试机上设备 `data.sync` 的 10 个测试类共 60 条全部通过，含 v32/v31 官方样本、整份归档恢复、applied outcome 与 schema 裁剪；未逐项点验新增设置界面。
 
 ## 2026-12-29 Diff 视图 VS Code 风格行号与自动换行（C206）
 
@@ -65,7 +65,7 @@
 ## 2026-12-12 工作区文件元数据不被长路径挤掉（C185）
 
 - `WorkspaceFileItem` 第二行拆成路径和文件大小两个 Text，路径用 weight + Ellipsis，大小固定在右侧，不再被长路径挤成省略号。
-- 测试：app 904、compile/assemble/spotless/markdownlint 通过；K60 上用长文件名确认路径省略后 `· 2.00 KB` 仍完整显示。
+- 测试：app 904、compile/assemble/spotless/markdownlint 通过；测试机上用长文件名确认路径省略后 `· 2.00 KB` 仍完整显示。
 
 ## 2026-12-06 新增 Kimi 搜索服务（C184）
 
@@ -91,7 +91,7 @@
 
 - 移植上游 `716288868`：写库前替换落单 UTF-16 代理字符，读取失败时尝试修复被 SQLite 吞掉的 JSON 引号/反斜杠，仍失败则跳过节点；FTS 索引和收藏预览同步处理。
 - 适配本分支的 `AttachmentUrlStorage` 包装和仓储构造函数；新增 5 条工具测试和已编译的 instrumented test。
-- 测试：app 900、ai 460、compile/androidTest compile/assemble/spotless/markdownlint 通过；K60 上 `ConversationRepositoryLoneSurrogateTest` 5/5 通过。
+- 测试：app 900、ai 460、compile/androidTest compile/assemble/spotless/markdownlint 通过；测试机上 `ConversationRepositoryLoneSurrogateTest` 5/5 通过。
 
 ## 2026-12-06 发布版不再输出对话内容日志（C179）
 
@@ -102,7 +102,7 @@
 
 - 在上游 `6a903da37` 只移除 `battery_level` 的基础上，同时移除 `cur_date` 和 `timezone`；保留静态或配置型占位符。
 - `PlaceholderCtx.context` 和日期/电量辅助一起删除，三个字符串从所有 locale 移除；新增 key 集合测试。时间/日期/时区改由 `get_time_info` 工具提供，为后续上下文注入改进留空间。
-- 测试：app 895、ai 460、compile/assemble/spotless/markdownlint 通过；K60 上助手提示词页确认三个变量已消失，TimeInfo 工具未单独触发。
+- 测试：app 895、ai 460、compile/assemble/spotless/markdownlint 通过；测试机上助手提示词页确认三个变量已消失，TimeInfo 工具未单独触发。
 
 ## 2026-12-06 Gemini XHIGH 默认跟随模型能力，可手动覆盖（C177）
 
@@ -217,14 +217,14 @@
 - 本地导出与 WebDAV 配置都支持多选工作区，默认全部；`WebDavConfig.workspaceIds` 为 null 表示全部，旧设置照旧解码。
 - `BackupManager` 按选择过滤工作区文件；恢复暂存后列出备份里没有文件的本机工作区，显示在重启提示里。
 - S3 备份已在 C9 移除，本项只覆盖本地与 WebDAV；数据库和设置始终全量导出，未选中的工作区恢复后仍在，文件区不一定为空，本机已有文件保留。
-- 测试：新增 11 条单测与 4 条 `BackupManagerTest` 用例，设备用例在 K60 上通过；设备上确认本地与 WebDAV 页默认全选、取消到零时的警告与全选按钮正常；官方 RikkaHub 3.1.1 手动恢复通过（22 会话 / 59 节点 / 3 个 managed file 与 3 个 upload 文件，图片正常显示）。
+- 测试：新增 11 条单测与 4 条 `BackupManagerTest` 用例，设备用例在测试机上通过；设备上确认本地与 WebDAV 页默认全选、取消到零时的警告与全选按钮正常；官方 RikkaHub 3.1.1 手动恢复通过（22 会话 / 59 节点 / 3 个 managed file 与 3 个 upload 文件，图片正常显示）。
 
 ## 2026-11-22 移除模式注入与世界书（C157）
 
 - 整体删掉 `PromptInjection`/`ModeInjection`/`RegexInjection`/`Lorebook` 与 `PromptInjectionTransformer`，以及设置字段、助手/会话绑定、扩展页与聊天扩展面板入口、`PromptPage`、单条导出与 SillyTavern 世界书导入；Web 端删掉两个 injections 端点，补了快捷消息专用的 `settings/assistant/quick-messages`。
 - `conversation` 表的 `mode_injection_ids`/`lorebook_ids` 保留为官方兼容垫片，仓库层固定写 `"[]"`；旧备份与官方备份 settings.json 里的 `mode_injections`/`lorebooks` 由 `ignoreUnknownKeys` 忽略，官方兼容导出不再写这两个键。
 - 删掉四份 locale 里 57 条注入/世界书文案；新增旧备份 settings.json 解码测试。
-- 测试：app 单测、ai 单测、`spotlessCheck`、`pnpm typecheck`、markdownlint 通过；K60 上确认扩展页与聊天扩展面板不再出现注入/世界书入口，并新建、开关、删除一条快捷消息验证了快捷消息链路。
+- 测试：app 单测、ai 单测、`spotlessCheck`、`pnpm typecheck`、markdownlint 通过；测试机上确认扩展页与聊天扩展面板不再出现注入/世界书入口，并新建、开关、删除一条快捷消息验证了快捷消息链路。
 
 ## 2026-11-22 月之暗面思考参数按模型分派（C156）
 
@@ -235,7 +235,7 @@
 ## 2026-11-22 conversation_search 按助手过滤（C154）
 
 - 上游 `#2372`：`ConversationTools.kt` 构造 `conversation_search` 时没有传 `assistantId`，当前助手能搜到其它助手的对话。现在把当前助手传给 `searchMessagesForModel`，查询路径与结果投影不变，后台记忆用的多助手搜索路径也不受影响。
-- 测试：新增 `ConversationToolsTest`（真机、临时 Room 库）建两个不同助手的会话，执行工具后只返回当前助手的会话，K60 上 1 test / 0 failures；CI 只跑 JVM，androidTest 需手动跑。FTS 层过滤由既有 `MessageFtsManagerTest` 覆盖。app 单测 910 条、`spotlessCheck` 通过。
+- 测试：新增 `ConversationToolsTest`（真机、临时 Room 库）建两个不同助手的会话，执行工具后只返回当前助手的会话，测试机上 1 test / 0 failures；CI 只跑 JVM，androidTest 需手动跑。FTS 层过滤由既有 `MessageFtsManagerTest` 覆盖。app 单测 910 条、`spotlessCheck` 通过。
 
 ## 2026-11-22 中文标点与省略号统一（C155）
 
@@ -249,7 +249,7 @@
 - Web 的 Mermaid 渲染五条硬编码英文（空图、渲染失败、加载中、图表 `aria-label`，含 `markdown.tsx` 的 Suspense 兜底）移入 `web-ui/app/locales/{en-US,zh-CN}/markdown.json` 的 `mermaid` 分组，加载态抽成 `mermaid-loading.tsx` 的 `MermaidLoading` 两处共用；空图与渲染失败共用一个判断，渲染失败仍显示原始代码块。
 - 聊天多选的 Clear selection / Select all / Confirm、搜索框 Clear 与 MCP OAuth 的状态、按钮共 8 条改走 `stringResource`，`values`、`values-zh`、`values-zh-rTW`、`values-ja` 四份用 `i18n add` 生成并逐条核对，日文 OAuth 四条统一用「認可」。
 - `locale.md` 的 Compose 欠账核对后过期：附件清理与扫描自 C149 起已全部走资源。按 `ref..main` 逐文件比对，本分支新增的界面硬编码只剩聊天多选三条、搜索框 Clear 与 Web Mermaid 五条；剩余硬编码在上游文件（工作区文件管理页、WebView 与日志页等）和调试页，按 C151 的口径不在范围。
-- 测试：app 单测 910 条、`spotlessCheck`、`i18n list --missing` 为 0、`pnpm typecheck`、markdownlint 通过；K60（en-US）上截图核对了本批直接改到的可见界面（聊天多选 tooltip、MCP 列表与 stdio 详情），搜索框 Clear 只有无障碍文案，设置与备份等页面只是顺带复核资源没有受影响。MCP OAuth 四条没有可触发的服务器，未截图。
+- 测试：app 单测 910 条、`spotlessCheck`、`i18n list --missing` 为 0、`pnpm typecheck`、markdownlint 通过；测试机（en-US）上截图核对了本批直接改到的可见界面（聊天多选 tooltip、MCP 列表与 stdio 详情），搜索框 Clear 只有无障碍文案，设置与备份等页面只是顺带复核资源没有受影响。MCP OAuth 四条没有可触发的服务器，未截图。
 
 ## 2026-11-22 聊天页文案打磨（第四批）
 
@@ -279,7 +279,7 @@
 
 - `DisplaySetting.terminalTwoRowKeys` 默认开启；设置 → 通用增加开关，可退回原来的单行横向滚动。
 - 终端功能键栏改成两行等宽：第一行 IME/ESC/TAB/CTRL/ALT/`-`/`/`/`|`，第二行方向键与 HOME/END/PGUP/PGDN；IME 开关隐藏时第一行 7 个键仍铺满。横向分支键序不变。
-- 测试：`DisplaySettingTest` 增加默认值与往返 2 条；app 单测 910 条、`spotlessCheck` 通过。K60 上弹出键盘时两行按键等宽、无横向滚动、终端区域未被遮挡。
+- 测试：`DisplaySettingTest` 增加默认值与往返 2 条；app 单测 910 条、`spotlessCheck` 通过。测试机上弹出键盘时两行按键等宽、无横向滚动、终端区域未被遮挡。
 
 ## 2026-11-22 Markdown 导出工具详情开关
 
@@ -292,28 +292,28 @@
 - 3.3.1 从 `358e2931` 到 `2435dbdf` 共 7 个提交。移植三个小修正为 C145：Google 模型列表 `displayName` 缺失时回退 `modelId`、模型选择列表名称最多两行、Markdown 导出在角色后写消息时间。
 - 移植安全模式的导出与导入备份为 C146：崩溃后进不去主界面时也能导出 SELF 归档（设置、数据库、附件；不带工作区文件）；数据库迁移失败或降级安装导致 Room 打不开库时，导出回退到只读库文件快照；导入接受归档里的工作区条目，沿用 staged restore，重启后生效。
 - 跳过 `2435dbdf`（只是版本号）、`b7cf74dd`（Phone Use 无障碍修复，本分支不做 Phone Use）与 `a2479770`（tag 发布工作流；本分支没有 tag 驱动的 Play 上传，发布走 Daily Build）。
-- 测试：`ai` 420 条、`app` 906 条、`spotlessCheck` 通过。K60 上完整导入一个由旧构建导出的 282,506 字节、含 `workspaces/...` 条目的归档后，导入前放进 `upload/` 的标记文件消失，库回到 22 个会话、59 个节点；把库的 `user_version` 改成 999 后，安全模式导出回退到文件快照，生成 280,100 字节归档，库仍是 999、22 个会话，归档不含工作区条目；随后用安全快照恢复，主界面正常。
+- 测试：`ai` 420 条、`app` 906 条、`spotlessCheck` 通过。测试机上完整导入一个由旧构建导出的 282,506 字节、含 `workspaces/...` 条目的归档后，导入前放进 `upload/` 的标记文件消失，库回到 22 个会话、59 个节点；把库的 `user_version` 改成 999 后，安全模式导出回退到文件快照，生成 280,100 字节归档，库仍是 999、22 个会话，归档不含工作区条目；随后用安全快照恢复，主界面正常。
 
 ## 2026-11-22 安全模式清理超大设置
 
 - 移植上游 `27976e4d`：`SettingsStore.largeStoredFieldsFlow` 只按盘上字符串长度列出达到 5,000,000 字符的字段，`resetStoredField` 经 `SettingsField.reset` 恢复默认值并落盘；安全模式新增「数据过大」分组与确认对话框。
 - 同批调整安全模式的按钮顺序（进入应用主按钮在前，切换助手描边在后）与说明文案，不再暗示切换助手能解决问题。
 - 上游硬编码英文改为 4 个 locale 的字符串资源；清理经 `normalized()`，引用该字段的关联值会一起收敛，并不是只改一个 key。单字段是本次修复的目标；同时存在多个超大字段时，第一次写盘仍可能因为重新编码其余字段而 OOM，这一限制已写进 C144。
-- 测试：`SettingsStoreTest` 15 条全过；app 单测 906 条；K60 上注入 5.1M 字符 lorebooks 后安全模式列出并清除，设置文件 5,121,043 字节降到 20,931 字节，除 `launch_count` 外与恢复后的设置一致。
+- 测试：`SettingsStoreTest` 15 条全过；app 单测 906 条；测试机上注入 5.1M 字符 lorebooks 后安全模式列出并清除，设置文件 5,121,043 字节降到 20,931 字节，除 `launch_count` 外与恢复后的设置一致。
 
 ## 2026-11-22 WebUI 图标裁切统一
 
 - `web-ui/public/icon.png` 与 favicon 由 `tools/gen-icons.py` 的 `visible_canvas()` 生成：先按 adaptive 72/108 安全区裁切，缩放与裁切对齐 launcher 的可视区；Web PNG 仍用 legacy 的 20.8% 圆角，adaptive 的遮罩由 OEM 决定，两者轮廓不完全相同。favicon 从 48/64/128/256 扩到 16/32/48/64/128/256 六帧。
 - 新增 `web-ui/public/apple-touch-icon.png`（180，不透明方图，圆角交给 iOS），`root.tsx` 增加 PNG icon 与 apple-touch-icon 链接。
 - 透明背景方案没有采用：插画本身带不透明品牌底色，去掉圆角裁切得不到透明底，要抠图；16px 下浅色头发与浅色主题对比也不足，所以保留 `#F4EEEF` 底色。
-- 测试：icon 256 RGBA 四角透明，apple-touch 180 全不透明，favicon 六帧尺寸正确；launcher、`docs/icon.png`、`docs/readme-icon.png` 重跑后无 diff；`pnpm typecheck`、`pnpm build`、markdownlint 通过。K60 上重建 release 后启动 Web Server，三个文件都返回 200 且哈希与仓库文件一致，页面生成三条图标链接，空状态 logo 正常。
+- 测试：icon 256 RGBA 四角透明，apple-touch 180 全不透明，favicon 六帧尺寸正确；launcher、`docs/icon.png`、`docs/readme-icon.png` 重跑后无 diff；`pnpm typecheck`、`pnpm build`、markdownlint 通过。测试机上重建 release 后启动 Web Server，三个文件都返回 200 且哈希与仓库文件一致，页面生成三条图标链接，空状态 logo 正常。
 
 ## 2026-11-21 B2 消费方收尾
 
 - `projectForRequest` 与 `projectForSummary` 之前对非 FAILED 消息原样返回，`IN_PROGRESS` 的 ServerTool 仍可能进请求或摘要；现在带 steps 的消息按 step 状态投影并重映射范围，未完成的 ServerTool 一律丢弃；没有 steps 的旧消息只经 `withoutUnfinishedServerTools` 兜底。失败消息的请求投影也保留已完成的 ServerTool 与成功 step 的正文。
 - Web 聊天页开始消费 DTO 里已有的 `status` 与 `steps`：assistant 消息显示「生成失败」/「已中断」标签，assistant 消息带 attempts 时按 step 显示历史重试摘要（次数、原因、等待秒数）；补了 `MessageAttemptDto`、`MessageStepDto` 的 `attempts`/`failureCode`/`id` 与中英文案。
 - 错误卡片原计划的 retry 目标字段随 C77 永久取消而作废，B2 设计文档与路线图同步收口。
-- 测试：ai 417 条、app 905 条全过，`spotlessCheck` 通过；设备上把 Web Server 指向 K60，用构造的失败与中断消息确认两种标签、attempt 摘要与原因显示正常。
+- 测试：ai 417 条、app 905 条全过，`spotlessCheck` 通过；设备上把 Web Server 指向测试机，用构造的失败与中断消息确认两种标签、attempt 摘要与原因显示正常。
 
 ## 2026-11-21 U+FFFD 边界实验
 
@@ -324,20 +324,20 @@
 ## 2026-11-21 Compose material3 与 ink 批次
 
 - `material3` 1.5.0-beta02 → 1.5.0-rc01，`androidx.ink` 1.1.0-alpha10 → 1.1.0-alpha11；两处只改 `gradle/libs.versions.toml`，没有源码适配。
-- 验证：JBR 21 下 app 905、ai 408、provider-mock 24 条全过；workspace 56 条里 25 条既有 Windows 失败不变；`spotlessCheck` 通过；release assemble 后装到 K60，设置页、模型选择、附件面板与对话框等 Material 3 界面正常；草图的墨迹绘制、画纸下方的工具栏（含画笔粗细）与确认后落成 `sketch.png` 附件都正常，没有崩溃。撤销重做、多指绘制与导出格式没有单独验。
+- 验证：JBR 21 下 app 905、ai 408、provider-mock 24 条全过；workspace 56 条里 25 条既有 Windows 失败不变；`spotlessCheck` 通过；release assemble 后装到测试机，设置页、模型选择、附件面板与对话框等 Material 3 界面正常；草图的墨迹绘制、画纸下方的工具栏（含画笔粗细）与确认后落成 `sketch.png` 附件都正常，没有崩溃。撤销重做、多指绘制与导出格式没有单独验。
 
 ## 2026-11-21 Gradle 依赖批次
 
 - Gradle wrapper 9.6.0 → 9.9.1（`gradlew`、`gradlew.bat` 与 wrapper jar 一并重新生成；两个脚本的 diff 来自 9.9 的 wrapper 模板换代，不是手写），AGP 9.4.0 → 9.5.2、KSP 2.3.10 → 2.3.14、Ktor 3.5.2 → 3.6.1、spotless 8.10.3 → 8.11.0、kotlinx-serialization-json 1.12.0 → 1.13.0、haze 2.0.1 → 2.1.0、image-viewer 1.1.0-alpha.7 → 1.1.1-beta.3。
 - haze 2.1.0 删掉了 `GlassStyle.Material3` 与 `GlassDefaults.optics`：`ChatInputHaze` 改成先 `GlassStyle.material3(containerColor, tint)`，再用 `then { }` 叠加外观、光学与形状，optics 用 `optics { copy(...) }` 从当前值变换，不再从已删除的默认值复制。
-- 验证：app 905、ai 408、provider-mock 24 条全过；workspace 56 条里 25 条既有 Windows 失败不变；`spotlessCheck` 通过；release assemble 后装到 K60，开启输入栏背景效果（Blur 与 Glass 两条路径）聊天页正常渲染、无崩溃；应用内 Web Server（Ktor 3.6.1）首页、会话列表、SSE 流与消息加载正常；`image-viewer` 1.1.1-beta.3 的图片查看器能打开测试图片并正常返回，没有崩溃。
+- 验证：app 905、ai 408、provider-mock 24 条全过；workspace 56 条里 25 条既有 Windows 失败不变；`spotlessCheck` 通过；release assemble 后装到测试机，开启输入栏背景效果（Blur 与 Glass 两条路径）聊天页正常渲染、无崩溃；应用内 Web Server（Ktor 3.6.1）首页、会话列表、SSE 流与消息加载正常；`image-viewer` 1.1.1-beta.3 的图片查看器能打开测试图片并正常返回，没有崩溃。
 
 ## 2026-11-21 web-ui 依赖批次
 
 - web-ui 升到本轮 Dependabot 目标的大部分：react/react-dom 19.3.1、streamdown 2.8、zod 4.6、zustand 5.1、radix-ui 1.8、react-resizable-panels 4.24、tailwindcss 4.3、@types/react 19.3，以及 ky 2.2、i18next 27、react-i18next 17、file-type 22。katex 仍留在 0.16：rehype-katex 7.0.1 依赖 katex ^0.16，单独升到 0.19 会让 `\ce` 静默失效，等 rehype-katex 支持后再动。0.16.47 带着 GHSA-238p-pmpm-9mq7（低危，0.18.2 已修），origin/main 也是同一状态，不是这批引入的；如果确认 rehype-katex 的 `renderToString` 与 0.19 兼容，可以用 pnpm override 把它的 katex 也指到 0.19.1 再升。
 - 三处破坏性改动按新 API 改写：ky 2 的 `prefixUrl` 换成 `prefix`，`beforeRequest` 钩子改成从状态对象取 `request`；ky 2 的 `HTTPError` 会读掉响应体，错误处理改用 `error.data`，否则服务端的错误文案会静默丢失；react-i18next 17 的 `TFunction` 签名收紧，三个只接受 `(key, options?)` 的辅助函数改成 `TFunction` / `TFunction<"message">` / `TFunction<"page">`。
 - oxfmt 留在 0.32：新版格式化会重排大约 60 个文件，与依赖升级分开处理。oxlint 的 spec 没改，但锁文件解析到 1.94，`oxlint app` 仍是 0 个错误。
-- 验证：`pnpm typecheck`、`pnpm build`、`pnpm check:markdown`、`pnpm install --frozen-lockfile` 通过。release assemble 后装到 K60，在应用内的 Web Server 上验了首页与会话列表、中英语言切换、Markdown（KaTeX 0.16、表格、代码高亮、Mermaid）与图片上传（`/api/files/upload` 201）；打开鉴权后用错误密码登录会显示服务端的 `Invalid password`，正确密码可以解锁并继续加载，走的就是 `error.data` 这条路径。`fmt:check` 在 origin/main 上有 16 个文件不通过，本批把动过的那两个文件格式化后仍是 16 个。上传与导航同时进行时见过一次指向 Mermaid chunk 的 console error，干净重载后不再出现。
+- 验证：`pnpm typecheck`、`pnpm build`、`pnpm check:markdown`、`pnpm install --frozen-lockfile` 通过。release assemble 后装到测试机，在应用内的 Web Server 上验了首页与会话列表、中英语言切换、Markdown（KaTeX 0.16、表格、代码高亮、Mermaid）与图片上传（`/api/files/upload` 201）；打开鉴权后用错误密码登录会显示服务端的 `Invalid password`，正确密码可以解锁并继续加载，走的就是 `error.data` 这条路径。`fmt:check` 在 origin/main 上有 16 个文件不通过，本批把动过的那两个文件格式化后仍是 16 个。上传与导航同时进行时见过一次指向 Mermaid chunk 的 console error，干净重载后不再出现。
 
 ## 2026-11-21 provider mock server
 

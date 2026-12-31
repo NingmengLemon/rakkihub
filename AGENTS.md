@@ -2,8 +2,8 @@
 
 ## Project Overview
 
-RikkaHub is a native Android LLM chat client that supports switching between different AI providers
-for conversations.
+RakkiHub is a native Android LLM chat client (forked from RikkaHub) that supports switching between different AI
+providers for conversations.
 Built with Jetpack Compose, Kotlin, and follows Material 3 Expressive (MD3 Expressive) design language.
 
 ## Design Language
@@ -23,36 +23,31 @@ Material 3 look (cards with dividers, plain forms).
 ```bash
 ./gradlew assembleGithubDebug    # 构建 GitHub 渠道的 Debug APK
 ./gradlew assembleGithubRelease  # 构建 GitHub Release / 每日构建用的 APK
-./gradlew bundlePlayRelease      # 构建上架 Google Play 的 AAB
 ./gradlew test                   # 运行所有模块的 JVM 单元测试
 ./gradlew lint                   # 运行 Android Lint
 ./gradlew spotlessApply          # 用 ktlint 格式化相对 origin/main 改动过的 Kotlin 文件
 ./gradlew spotlessCheck          # 只检查格式不改文件
 ```
 
-App 有一个 `distribution` 维度的 product flavor：`github`（默认）和 `play`，共用同一个 applicationId。
-`BuildConfig.IS_PLAY_STORE` 仍在；更新检查移除后曾无人读取，C166 起通知设置用它区分 GitHub/Play 的电池优化跳转。
+App 有一个 `distribution` 维度的 product flavor：`github`（默认）与 `play`，共用同一个 applicationId；本分支日常只构建 `github` 渠道。`BuildConfig.IS_PLAY_STORE` 用于通知设置区分 GitHub/Play 的电池优化跳转。
 
 ## Module Structure
 
 - **app**: Main application module with UI, ViewModels, and core logic
-- **core/ai**: AI SDK abstraction layer for different providers (OpenAI, Google, Anthropic)
+- **app/baselineprofile**: Baseline Profile generator module for startup/runtime optimization
+- **core/ai**: AI SDK abstraction layer for different providers (OpenAI, Google, Anthropic) and `AgentLoop`
 - **core/common**: Common utilities and extensions
 - **core/document**: Document parsing module for handling PDF, DOCX, PPTX, and EPUB files
 - **core/material3**: Material color utility extensions used by the app UI
 - **core/ui**: Reusable Compose UI components that do not depend on app logic
-- **integrations/search**: Search functionality SDK for multiple providers (Exa, Tavily, Zhipu, Bing, Brave, SearXNG, and others)
-- **integrations/speech**: Only the serialized `TTSProviderSetting` and `ASRProviderSetting` data classes remain (kept so persisted
-  settings still decode). The TTS and ASR runtime implementations were removed on this branch, see C5 in
-  `docs/custom/checklist/removals.md`.
-- **platform/web**: Embedded web server module that provides Ktor server startup function and hosts static frontend build files (
-  built from web-ui/ React project)
-- **platform/workspace**: Sandboxed per-workspace file system and shell execution environment exposed to the AI as tools.
-- **platform/terminal**: Terminal emulator core taken from termux-app's `terminal-emulator` (package `com.termux.terminal`, kept
-  binary compatible with the `terminal-view` aar). `TerminalSession` runs over a `TerminalTransport`: local PRoot
-  terminals use `LocalPtyTransport`, SSH workspaces use the app's `SshTerminalTransport`. Origin and local changes are
-  listed in platform/terminal/README.md.
-- **tools/provider-mock**: JVM-only tool module providing a mock HTTP server for the four streaming protocols; used by provider tests and local integration, not part of the app build or any release artifact.
+- **integrations/mediagen**: Media generation data models kept for persisted-settings compatibility (UI/runtime entry points removed, see C1)
+- **integrations/oauth**: Loopback OAuth 2.0 client, foreground callback service, and Custom Tabs launcher (used by MCP and provider OAuth)
+- **integrations/search**: Search functionality SDK for multiple providers (Exa, Tavily, Zhipu, Bing, Brave, SearXNG, Kimi, AnySearch, and others)
+- **integrations/speech**: Serialized `TTSProviderSetting` and `ASRProviderSetting` data classes kept for persisted-settings compatibility (runtime removed, see C5)
+- **platform/web**: Embedded web server module that provides Ktor server startup function and hosts static frontend build files (built from `web-ui/`)
+- **platform/workspace**: Sandboxed per-workspace file system and shell execution environment exposed to the AI as tools
+- **platform/terminal**: Terminal emulator core taken from termux-app's `terminal-emulator` (package `com.termux.terminal`, kept binary compatible with `terminal-view`). `TerminalSession` runs over `TerminalTransport` (`LocalPtyTransport` for local PRoot, `SshTerminalTransport` for SSH); origin and local changes live in `platform/terminal/README.md`
+- **tools/provider-mock**: JVM-only tool module providing a mock HTTP server for the four streaming protocols; used by provider tests and local integration, not part of the app build or release artifacts
 
 ## Concepts
 
@@ -114,33 +109,13 @@ App 有一个 `distribution` 维度的 product flavor：`github`（默认）和 
 
 This repository carries personal customizations on top of upstream `rikkahub/rikkahub`.
 
-- Work on `main`. `ref` only follows upstream and must stay fast-forwardable; never commit to it.
-- Read `docs/custom/README.md` before adding or removing a feature. It holds the branch model, the upstream sync
-  procedure, and the customization principles. `docs/custom/checklist.md` is the customization register index;
-  per-item details live in the matching file under `docs/custom/checklist/`. `docs/custom/roadmap.md` is the long-term
-  plan (stage split, easy-migration target, dependency index of the customizations, independent-update direction,
-  distribution/compliance), `docs/custom/backup/` the backup import/export chain with its acceptance procedure, and
-  `docs/custom/build.md` / `docs/custom/locale.md` the build and string-resource operations.
-- Commit messages follow Conventional Commits; the `custom` scope is optional now that the branch is on independent
-  updates. Every customization gets an index row in `docs/custom/checklist.md` and a detail section in the matching
-  file under `docs/custom/checklist/`, so a later upstream port can be checked against it.
-- The persisted-data freeze is lifted: the official-backup importer exists, and the criteria verified on the real samples
-  are v32/v31 tables and converted output plus v32 attachments and settings. The freeze was about official backups
-  coming in, and that path works. The criteria that are untested or only partially tested are listed class by class in
-  `docs/custom/backup/acceptance.md`. Room schema changes and `Settings` structure changes are allowed. What still
-  holds is backwards compatibility with our own past builds: a Room change ships with its migration, new serialized
-  fields carry a default, existing field and DataStore key meanings do not change, and the acceptance samples are
-  re-run afterwards. Changing a meaning would first need a field-mapping table, which does not exist yet. The
-  data-structure section of `docs/custom/README.md` lists the constraints.
-- A Room schema change also makes the official-compatible export fail until its trimming logic exists. C80 implemented
-  the known `usage_record.outcome` trim (see C18/C80); other schema divergences still fail deliberately.
-- The branch is on independent updates: upstream is read, not merged. Read its commits, port feature or bugfix ideas
-  by hand, and keep the C3 and C96 deletions in `core/ai/util/Request.kt` whenever upstream changes to that file are ported. The
-  module reference table and the porting procedure live in the independent-update section of
-  `docs/custom/roadmap.md`.
-- The merge-cost concessions are gone now that the branch is on independent updates: inside `app/`, delete
-  implementations outright instead of leaving entry-point shells, and edit the hot files freely. Keep changes small
-  inside `core/ai/`, which is still read against upstream (C3's and C96's deletions, C52's standard cache breakpoints, C53's per-provider cache strategy, C59's terminal-event guard, C61's typed failures/retry policy, C62's stream idle watchdog with heartbeat reset, C65's tool-error summary and declared timeouts, C67's `isGenerating` recovery flag, C68's `withoutCompressionScratch`, C85's Claude thinking-signature replay, C86's NOTSET/OFF split and official-export normalization, C217's Claude unsigned-thinking skip and empty trailing step guard, and the C47/C51/C58/C122 `core/ai/ui/Message.kt` additions are the behavior changes there; C35's `filterByKeywords` matches upstream).
-- Before pushing a batch of customizations, run an independent review: dispatch a fresh-context `subagent` (not
-  `subagent_fork`) and have it load the `code-review` skill, reviewing `origin/main..main` (the batch; use `ref..main`
-  to audit every customization). Fix what it finds and re-run until it passes; only then `git push origin main`.
+- Work on `main`. `ref` only tracks upstream and must stay fast-forwardable; never commit to it.
+- Read `docs/custom/README.md` before adding or removing a feature (branch model, porting procedure, data compatibility rules, and doc map).
+  - `docs/custom/checklist.md` is the customization register index; per-item details live under `docs/custom/checklist/`.
+  - `docs/custom/roadmap.md` tracks the independent-update strategy, module porting policy, and open backlog.
+  - `docs/custom/backup/` documents the backup import/export architecture and acceptance criteria.
+  - `docs/custom/build.md` and `docs/custom/locale.md` document local build/test rules and string-resource conventions.
+- Commit messages follow Conventional Commits. Every customization gets an index row in `docs/custom/checklist.md` and a detail section in the matching file under `docs/custom/checklist/`.
+- Room schema and `Settings` changes are allowed, subject to backwards compatibility with our own past builds: ship a Room migration, give new serialized fields defaults, keep existing field/DataStore key semantics intact, update `OfficialDatabaseSchema` / `OfficialSchemaTrimmer` / `OfficialSettings` when official export compatibility is affected, and re-run backup acceptance checks. See `docs/custom/README.md` and `docs/custom/backup/README.md` for details.
+- The branch is on independent updates: upstream is read, not merged. Inside `app/`, edit freely and remove unused code outright; inside `core/ai/`, keep changes focused and preserve the C3/C96 removals in `Request.kt` when porting upstream changes (see `docs/custom/checklist/` for full `core/ai/` history).
+- Before pushing a batch of customizations, run an independent review: dispatch a fresh-context `subagent` (not `subagent_fork`) and have it load the `code-review` skill, reviewing `origin/main..main` (or `ref..main` for a full audit). Fix what it finds and re-run until it passes; only then `git push origin main`.

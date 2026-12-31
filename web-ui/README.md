@@ -1,88 +1,15 @@
-# Welcome to React Router!
+# RakkiHub Web UI
 
-A modern, production-ready template for building full-stack React applications using React Router.
+`web-ui/` 是嵌入式 Web 前端（React Router 7 SPA），通过 `pnpm run build` 构建并由 `copy.ts` 复制到 `../platform/web/src/main/resources/static/`，由 App 内的 Ktor 服务器提供静态文件与 `/api/*` 服务。
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
-
-## Features
-
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-
-## Getting Started
-
-### Installation
-
-Install the dependencies:
+## 常用命令
 
 ```bash
-npm install
+pnpm install
+pnpm run dev            # 本地开发（API 代理到 http://localhost:8080）
+pnpm run typecheck      # 路由类型生成 + TypeScript 类型检查
+pnpm run check:markdown # Markdown/SVG 清洗回归检查
+pnpm run build          # 生产构建并同步到 platform/web 静态资源目录
 ```
 
-### Development
-
-Start the development server with HMR:
-
-```bash
-npm run dev
-```
-
-Your application will be available at `http://localhost:5173`.
-
-## Building for Production
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
-
-```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
-```
-
-The containerized application can be deployed to any platform that supports Docker, including:
-
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting
-experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+架构、前后端类型映射与开发规范见 [CLAUDE.md](CLAUDE.md)。
