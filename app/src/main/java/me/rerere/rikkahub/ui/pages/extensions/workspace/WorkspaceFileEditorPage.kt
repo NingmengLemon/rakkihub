@@ -63,6 +63,7 @@ import me.rerere.ui.webview.WebView
 import me.rerere.ui.webview.rememberWebViewState
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
+import java.io.File
 
 /**
  * 工作区文本文件编辑/预览页.
@@ -86,13 +87,20 @@ fun WorkspaceFileEditorPage(
     val supportsPreview = supportsMarkdownPreview || isSvg || extension in setOf("html", "htm")
     var showPreview by rememberSaveable(id, area, path) { mutableStateOf(supportsPreview) }
 
-    // SVG 预览里可能引用同目录的图片, 把 WebView 的 base 指向文件所在目录才能解析相对路径;
-    // 远程工作区没有本地目录, 保持假 base。仅在预览时解析, 源码模式不需要。
-    val previewBaseUrl by produceState<String?>(null, id, area, path, isSvg, showPreview) {
-        value = if (isSvg && showPreview) {
-            repository.resolveAreaDirectory(id, area, path)?.let { it.toURI().toString() }
+    // SVG 预览通过虚拟域名拦截器解析工作区存储区内的相对图片，不开 file:// 访问权限；
+    // 远程工作区没有本地目录，拦截器会拒绝全部外部与本地子资源请求。
+    val previewRootState by produceState<PreviewRootState>(
+        initialValue = PreviewRootState.Loading,
+        id,
+        area,
+        isSvg,
+        showPreview,
+    ) {
+        if (isSvg && showPreview) {
+            value = PreviewRootState.Loading
+            value = PreviewRootState.Ready(id, area, repository.resolveAreaRootDirectory(id, area))
         } else {
-            null
+            value = PreviewRootState.Loading
         }
     }
 
@@ -285,9 +293,12 @@ fun WorkspaceFileEditorPage(
                 }
 
                 else -> WorkspaceWebPreview(
+                    workspaceId = id,
+                    area = area,
                     content = currentText,
                     isSvg = isSvg,
-                    previewBaseUrl = previewBaseUrl,
+                    relativePath = path,
+                    previewRootState = previewRootState,
                     modifier = Modifier.fillMaxSize().padding(innerPadding),
                 )
             }
@@ -350,11 +361,23 @@ fun WorkspaceFileEditorPage(
     }
 }
 
+private sealed interface PreviewRootState {
+    data object Loading : PreviewRootState
+    data class Ready(
+        val workspaceId: String,
+        val area: WorkspaceStorageArea,
+        val dir: File?,
+    ) : PreviewRootState
+}
+
 @Composable
 private fun WorkspaceWebPreview(
+    workspaceId: String,
+    area: WorkspaceStorageArea,
     content: String,
     isSvg: Boolean,
-    previewBaseUrl: String?,
+    relativePath: String,
+    previewRootState: PreviewRootState,
     modifier: Modifier = Modifier,
 ) {
     // SVG 预览按静态图片看待：工作区文件是模型可写的，不能当可执行文档加载
@@ -370,28 +393,55 @@ private fun WorkspaceWebPreview(
         return
     }
 
-    // SVG 用所在目录做 base 才能解析相对 <image href>；只有拿到本地目录时才开文件访问，
-    // 远程工作区回退到假 base。JS 仍然关闭，SVG 只当静态图片看。
-    val canLoadLocalResources = isSvg && previewBaseUrl != null
-    val state = rememberWebViewState(
-        data = content,
-        baseUrl = previewBaseUrl ?: "https://workspace-preview.invalid/",
-        mimeType = if (isSvg) "image/svg+xml" else "text/html",
-        settings = {
-            allowFileAccess = canLoadLocalResources
-            allowContentAccess = false
-            builtInZoomControls = true
-            displayZoomControls = false
-            useWideViewPort = true
-            loadWithOverviewMode = true
-        },
-    ).also { webViewState ->
-        // 必须在组合期间就定死：AndroidView 的 update 会同步读这个字段并立即加载内容，
-        // 放到 SideEffect 里就晚了一步，首帧仍可能执行 SVG 里的脚本
-        if (isSvg) webViewState.javaScriptEnabled = false
+    val readyRoot = (previewRootState as? PreviewRootState.Ready)
+        ?.takeIf { it.workspaceId == workspaceId && it.area == area }
+    if (isSvg && readyRoot == null) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
     }
-    // WebView 的 settings 只在创建时应用，目录解析完成后必须重建，否则 allowFileAccess 仍是最初的 false
-    key(previewBaseUrl) {
+
+    val allowedRootDir = readyRoot?.dir
+    val baseUrl = if (isSvg) {
+        WorkspacePreviewGuard.buildBaseUrl(relativePath)
+    } else {
+        WorkspacePreviewGuard.PREVIEW_ORIGIN
+    }
+
+    // 始终关闭 file:// 与 content:// 访问：SVG 通过虚拟域名拦截器严格限制在当前存储区根目录内，
+    // 并拒绝所有外部网络与导航跳转；HTML 保持脚本能力，但禁止访问本地文件与共享 domStorage。
+    key(isSvg, allowedRootDir, baseUrl) {
+        val state = rememberWebViewState(
+            data = content,
+            baseUrl = baseUrl,
+            mimeType = if (isSvg) "image/svg+xml" else "text/html",
+            settings = {
+                allowFileAccess = false
+                allowContentAccess = false
+                domStorageEnabled = false
+                builtInZoomControls = true
+                displayZoomControls = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
+            },
+            onInterceptRequest = { request ->
+                if (isSvg) {
+                    WorkspacePreviewGuard.interceptSvgRequest(allowedRootDir, request)
+                } else {
+                    WorkspacePreviewGuard.interceptHtmlRequest(request)
+                }
+            },
+            onShouldOverrideUrlLoading = if (isSvg) {
+                { true }
+            } else {
+                null
+            },
+        ).also { webViewState ->
+            // 必须在组合期间就定死：AndroidView 的 update 会同步读这个字段并立即加载内容，
+            // 放到 SideEffect 里就晚了一步，首帧仍可能执行 SVG 里的脚本
+            if (isSvg) webViewState.javaScriptEnabled = false
+        }
         WebView(state = state, modifier = modifier)
     }
 }

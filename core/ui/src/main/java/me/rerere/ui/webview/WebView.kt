@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,8 +86,19 @@ internal class MyWebViewClient(
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-        return WebViewLocalAssets.intercept(view.context.applicationContext, request.url)
+        return state.onInterceptRequest?.invoke(request)
+            ?: WebViewLocalAssets.intercept(view.context.applicationContext, request.url)
             ?: super.shouldInterceptRequest(view, request)
+    }
+
+    override fun shouldOverrideUrlLoading(
+        view: WebView,
+        request: WebResourceRequest
+    ): Boolean {
+        if (state.onShouldOverrideUrlLoading?.invoke(request) == true) {
+            return true
+        }
+        return super.shouldOverrideUrlLoading(view, request)
     }
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -170,6 +182,7 @@ fun WebView(
 
                             settings.javaScriptEnabled = true // Enable JavaScript
                             settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
                             settings.allowContentAccess = true
                             settings.apply(state.settings)
 
@@ -297,7 +310,9 @@ sealed class WebContent {
 class WebViewState(
     initialContent: WebContent = WebContent.NavigatorOnly,
     val interfaces: Map<String, Any> = emptyMap(),
-    val settings: WebSettings.() -> Unit = {}
+    val settings: WebSettings.() -> Unit = {},
+    val onInterceptRequest: ((WebResourceRequest) -> WebResourceResponse?)? = null,
+    val onShouldOverrideUrlLoading: ((WebResourceRequest) -> Boolean)? = null,
 ) {
     // --- Content State ---
     var content: WebContent by mutableStateOf(initialContent)
@@ -424,12 +439,20 @@ fun rememberWebViewState(
     additionalHttpHeaders: Map<String, String> = emptyMap(),
     interfaces: Map<String, Any> = emptyMap(),
     settings: WebSettings.() -> Unit = {},
-) = remember(url, additionalHttpHeaders) { // Use keys for better recomposition control
-    WebViewState(
-        initialContent = WebContent.Url(url, additionalHttpHeaders),
-        interfaces = interfaces,
-        settings = settings
-    )
+    onInterceptRequest: ((WebResourceRequest) -> WebResourceResponse?)? = null,
+    onShouldOverrideUrlLoading: ((WebResourceRequest) -> Boolean)? = null,
+): WebViewState {
+    val currentOnInterceptRequest by rememberUpdatedState(onInterceptRequest)
+    val currentOnShouldOverrideUrlLoading by rememberUpdatedState(onShouldOverrideUrlLoading)
+    return remember(url, additionalHttpHeaders) { // Use keys for better recomposition control
+        WebViewState(
+            initialContent = WebContent.Url(url, additionalHttpHeaders),
+            interfaces = interfaces,
+            settings = settings,
+            onInterceptRequest = { request -> currentOnInterceptRequest?.invoke(request) },
+            onShouldOverrideUrlLoading = { request -> currentOnShouldOverrideUrlLoading?.invoke(request) == true },
+        )
+    }
 }
 
 @Composable
@@ -441,10 +464,18 @@ fun rememberWebViewState(
     historyUrl: String? = null,
     interfaces: Map<String, Any> = emptyMap(),
     settings: WebSettings.() -> Unit = {},
-) = remember(data, baseUrl, encoding, mimeType, historyUrl) { // Use keys
-    WebViewState(
-        initialContent = WebContent.Data(data, baseUrl, encoding, mimeType, historyUrl),
-        interfaces = interfaces,
-        settings = settings
-    )
+    onInterceptRequest: ((WebResourceRequest) -> WebResourceResponse?)? = null,
+    onShouldOverrideUrlLoading: ((WebResourceRequest) -> Boolean)? = null,
+): WebViewState {
+    val currentOnInterceptRequest by rememberUpdatedState(onInterceptRequest)
+    val currentOnShouldOverrideUrlLoading by rememberUpdatedState(onShouldOverrideUrlLoading)
+    return remember(data, baseUrl, encoding, mimeType, historyUrl) { // Use keys
+        WebViewState(
+            initialContent = WebContent.Data(data, baseUrl, encoding, mimeType, historyUrl),
+            interfaces = interfaces,
+            settings = settings,
+            onInterceptRequest = { request -> currentOnInterceptRequest?.invoke(request) },
+            onShouldOverrideUrlLoading = { request -> currentOnShouldOverrideUrlLoading?.invoke(request) == true },
+        )
+    }
 }

@@ -306,20 +306,18 @@ class WorkspaceRepository(
     }
 
     /**
-     * 按存储区路径解析预览文件所在目录，供 WebView 解析相对资源。
-     * 路径先经 WorkspaceLayout.absolutePath 补成环境内绝对路径；远程工作区没有本地落点，返回 null。
+     * 解析存储区在宿主机上的根目录，供 SVG 预览拦截器将相对资源严格限制在当前存储区内；
+     * 远程工作区没有本地落点，返回 null。
      */
-    suspend fun resolveAreaDirectory(
+    suspend fun resolveAreaRootDirectory(
         id: String,
         area: WorkspaceStorageArea,
-        path: String,
     ): File? = withContext(Dispatchers.IO) {
         val workspace = dao.getById(id) ?: return@withContext null
         runCatching {
             val backend = backendOf(workspace)
-            val absolute = backend.layout.absolutePath(area, path)
-            val directory = absolute.substringBeforeLast('/', "").ifEmpty { "/" }
-            backend.localAbsoluteFile(directory)
+            val areaRoot = backend.layout.absolutePath(area, "")
+            backend.localAbsoluteFile(areaRoot)
         }
             .getOrNull()
             ?.takeIf { it.isDirectory }

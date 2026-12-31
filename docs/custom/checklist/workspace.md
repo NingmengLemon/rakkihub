@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213。
 
 <a id="c89"></a>
 
@@ -176,7 +176,7 @@
 
 - 落点：`WorkspaceRepository.resolveAreaDirectory` 用 `WorkspaceLayout.absolutePath` 把存储区内的相对路径补成环境内绝对路径（FILES 区拼 `workspaceDir`，LINUX 区补前导 `/`），取父目录后经 `localAbsoluteFile` 解析成本地目录；`WorkspaceFileEditorPage` 在 SVG 预览时把该目录的 `file://` URI 作为 WebView 的 `baseUrl`，并只在拿到本地目录时打开 `allowFileAccess`；`WebView` 外层加 `key(previewBaseUrl)`，目录解析完成后重建，让 settings 真正生效；远程工作区或拿不到目录时回退原来的假 base。
 - 理由：预览原来固定用 `https://workspace-preview.invalid/` 做 base 并关闭文件访问，SVG 里同目录的 `<image href="pic.png">` 解析不到，只能显示空白。存储区的相对路径必须按所在区换算，LINUX 区传进来的是 `root/demo.svg` 这类相对路径，直接当绝对路径用会解析失败。
-- 合并注意：`allowFileAccess` 是 WebView 全局开关，拿不到目录时保持 false；打开后模型写的 SVG 可以引用任意应用可读的 `file://` 路径，JS 仍关闭，因此只能渲染、无法读回内容外发，仍可能被用作探测或远程信标的触发点，这是本项接受的取舍；HTML 预览涉及脚本，不给文件访问，仍用假 base；`WebView` 的 settings 只在创建时应用，所以必须靠 `key` 重建，不能只改 state；Markdown 预览走 Compose 的 `MaterialMarkdown`，相对 `![]()` 仍未解析。
+- 合并注意：C213 已改为虚拟域名拦截方案，不再开启 `allowFileAccess`，详见 [C213](#c213)。Markdown 预览走 Compose 的 `MaterialMarkdown`，相对 `![]()` 仍未解析。
 - 测试：路径换算复用 `WorkspaceLayout.absolutePath`，已有 `LocalWorkspaceBackendTest` 覆盖两个存储区（含 LINUX 的相对路径补 `/`）；`:app:compileGithubDebugKotlin` 通过。2026-11-21 在 K60 上验过渲染：往 FILES 区放 `rel-pic.svg` 与同目录的 `pic.png`，预览里相对引用的图片正常显示。
 
 <a id="c148"></a>
@@ -261,3 +261,13 @@
 - 理由：原 `isWritable` 与 `absolutePath` 未折叠 `..`，模型传入 `/workspace/../etc/profile` 或 `/tmp/../root/.bashrc` 可绕过免审批检查并直接在 PRoot 内改写 Rootfs 系统文件。
 - 合并注意：移植上游对 `WorkspaceBackend.kt` 或 `WorkspaceTools.kt` 的改动时保留 `normalizeAbsolutePath` 调用；不要回退到仅做 `startsWith` 字符串前缀匹配。不涉及 Room、Settings 或文案变更。
 - 测试：`LocalWorkspaceBackendTest` 新增路径穿越与规范化断言，新增 `WorkspaceToolsPathTest`（2 条）；`:workspace:testDebugUnitTest --tests me.rerere.workspace.LocalWorkspaceBackendTest`、`:app:testGithubDebugUnitTest`（931 条，仅既有 Windows DataStore rename 失败）、`spotlessCheck`、markdownlint 通过。
+
+<a id="c213"></a>
+
+## C213 工作区预览 WebView 虚拟域名拦截与文件访问收敛
+
+- 来源：本分支安全审计，收紧 C132，不是上游提交。
+- 落点：`core/ui/.../WebView.kt` 默认显式设置 `settings.allowFileAccess = false`（修复 API 26–29 默认开启），并为 `WebViewState` / `rememberWebViewState` 增加可选的 `onInterceptRequest` 与 `onShouldOverrideUrlLoading` 回调（经 `rememberUpdatedState` 持有最新闭包）；`WorkspaceRepository` 将 `resolveAreaDirectory` 替换为 `resolveAreaRootDirectory`；新增 `WorkspacePreviewGuard.kt`，`WorkspaceFileEditorPage` 的 SVG 预览改用 `https://workspace-preview.invalid/<dir>/` 虚拟 `baseUrl` 且保持 `allowFileAccess = false`、`allowContentAccess = false`、`domStorageEnabled = false`、`javaScriptEnabled = false`，通过 `shouldInterceptRequest` 仅放行当前工作区存储区根目录内（经 `canonicalFile` 校验防越界与软链接逃逸）的图片/字体/CSS 静态资源与 `data:` URI，拒绝其余所有 `file://`、外网请求及导航跳转；`PreviewRootState.Ready` 绑定 `(workspaceId, area)` 避免切换预览或工作区时首帧使用旧目录；HTML 预览同样关闭 `allowFileAccess`、`allowContentAccess`、`domStorageEnabled` 并拦截 `file://` 与 `content://` 请求。
+- 理由：C132 开启 `allowFileAccess = true` 后，模型写入工作区的 SVG 可通过 `file://` 或 `../../../../` 读取工作区外的 App 私有文件或向外网发起请求；通用 `WebView` 在 Android 8–10 默认允许 `file://` 访问。
+- 合并注意：移植上游对 `WebView.kt` 或 `WorkspaceFileEditorPage.kt` 的改动时保留 `allowFileAccess = false` 与 `WorkspacePreviewGuard` 拦截器；SVG 的相对 `<image href>` 继续由虚拟域名按目录映射解析，远程工作区（根目录为 null）全部子资源返回 403。不涉及 Room、Settings 或文案变更。
+- 测试：新增 `WorkspacePreviewGuardTest`（3 条，覆盖虚拟 baseUrl 编码、存储区内静态资源放行、外部域名/`file://`/路径穿越/非允许类型拦截、HTML 协议拦截）；`:ui:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；未连设备复验 SVG 相对图片实际渲染。
