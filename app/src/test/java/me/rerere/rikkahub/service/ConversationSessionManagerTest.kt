@@ -98,6 +98,23 @@ class ConversationSessionManagerTest {
     }
 
     @Test
+    fun `withSession early return releases idle session reference`() = runBlocking {
+        val rig = Rig()
+        try {
+            val id = Uuid.random()
+            rig.manager.withSession(id) {
+                return@withSession
+            }
+            val session = requireNotNull(rig.manager.get(id))
+            assertFalse(session.isInUse)
+            rig.manager.removeIfIdle(session)
+            assertNull(rig.manager.get(id))
+        } finally {
+            rig.close()
+        }
+    }
+
+    @Test
     fun `generation and queued messages retain sessions after observers leave`() {
         val rig = Rig()
         try {

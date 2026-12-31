@@ -1840,26 +1840,28 @@ class ChatService(
     }
 
     // 停止当前会话生成任务（不清理会话缓存）。
-    // expectedJob 非空时只在它仍是当前 job 时执行，避免确认期间换轮后停到下一轮
+    // expectedJob 非空时只在它仍是当前 job 时执行，避免确认期间换轮后停到下一轮；
+    // 经 withSession 持有并在结束时释放引用，防止对未加载会话调用后永久滞留内存。
     suspend fun stopGeneration(conversationId: Uuid, expectedJob: Job? = null) {
-        val session = sessionManager.getOrCreate(conversationId)
-        val jobs = synchronized(session) {
-            if (expectedJob != null && session.getJob() !== expectedJob) return
-            session.messageQueue.pause()
-            session.cancelJobs()
-        }
-        withContext(NonCancellable) {
-            jobs.forEach { it.join() }
-            session.pendingApprovalTurn = null
-            if (!session.isInitialized) {
-                val loaded = loadConversation(conversationId) ?: return@withContext
-                session.initialize(load = { loaded }, create = { loaded })
+        sessionManager.withSession(conversationId) { session ->
+            val jobs = synchronized(session) {
+                if (expectedJob != null && session.getJob() !== expectedJob) return@withSession
+                session.messageQueue.pause()
+                session.cancelJobs()
             }
-            if (session.state.value.isAwaitingToolApproval) {
-                session.update { it.settleStoppedApproval() ?: it }
-                session.flush()
-            } else if (jobs.isNotEmpty()) {
-                finishInterruptedPendingTools(session)
+            withContext(NonCancellable) {
+                jobs.forEach { it.join() }
+                session.pendingApprovalTurn = null
+                if (!session.isInitialized) {
+                    val loaded = loadConversation(conversationId) ?: return@withContext
+                    session.initialize(load = { loaded }, create = { loaded })
+                }
+                if (session.state.value.isAwaitingToolApproval) {
+                    session.update { it.settleStoppedApproval() ?: it }
+                    session.flush()
+                } else if (jobs.isNotEmpty()) {
+                    finishInterruptedPendingTools(session)
+                }
             }
         }
     }
