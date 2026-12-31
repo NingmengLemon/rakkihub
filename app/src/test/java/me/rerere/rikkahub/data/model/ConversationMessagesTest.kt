@@ -149,6 +149,49 @@ class ConversationMessagesTest {
     }
 
     @Test
+    fun `retrying step 0 restores original failed message if still empty before first chunk`() {
+        val original = UIMessage(
+            role = MessageRole.ASSISTANT,
+            parts = listOf(
+                UIMessagePart.Text("failed partial"),
+                UIMessagePart.Tool(
+                    toolCallId = "unexecuted",
+                    toolName = "workspace_shell",
+                    input = "{}",
+                    callComplete = true,
+                ),
+            ),
+            status = MessageStatus.FAILED,
+            isGenerating = true,
+            steps = listOf(MessageStep(StepStatus.FAILED, 0, 2, Clock.System.now())),
+        )
+        val conversation = conversationOf(
+            UIMessage.user("run it").toMessageNode(),
+            original.toMessageNode(),
+        )
+
+        val cleared = conversation.prepareStepRetry(original.id)!!
+        assertTrue(cleared.currentMessages.last().parts.isEmpty())
+
+        val restoredConv = cleared.restoreMessageIfEmpty(original)!!
+        val restored = restoredConv.currentMessages.last()
+        assertEquals(MessageStatus.FAILED, restored.status)
+        assertFalse(restored.isGenerating)
+        assertEquals(listOf("failed partial"), restored.parts.filterIsInstance<UIMessagePart.Text>().map { it.text })
+        assertFalse(restored.getTools().single().isExecuted)
+        assertEquals(MessageRetryTarget.Step(0), restored.retryTarget())
+        // 停止收尾不会把还原后的历史失败消息改写成不可重试
+        assertNull(restoredConv.cancelInterruptedTools(restored.id))
+        assertNull(restoredConv.cancelInterruptedTools())
+
+        val receivedNewChunk = cleared.upsertMessage(
+            cleared.messageNodes.last().id,
+            cleared.currentMessages.last().copy(parts = listOf(UIMessagePart.Text("new chunk"))),
+        )
+        assertNull(receivedNewChunk.restoreMessageIfEmpty(original))
+    }
+
+    @Test
     fun `manual retry continues after all steps succeeded`() {
         val reply = UIMessage(
             role = MessageRole.ASSISTANT,

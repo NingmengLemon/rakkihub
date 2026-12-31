@@ -1,6 +1,6 @@
 # 明细：聊天、上下文与模型
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C219。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187 至 C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C220。
 
 <a id="c35"></a>
 
@@ -980,3 +980,13 @@
 - 理由：对未加载到内存的会话调用 `stopGeneration` 时，裸调 `getOrCreate` 既无 `acquire`/`release` 也无任务完成回调，永远不会触发 `scheduleIdleCheck()`，导致空 `ConversationSession` 永久滞留内存。
 - 合并注意：保持 `withContext(NonCancellable)` 在 `withSession` 内部，确保停止落库完成后再释放引用；不涉及 Room、Settings 或文案变更。
 - 测试：`ConversationSessionManagerTest` 新增 `withSession` 提前返回释放空闲会话用例；`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.service.*"`、`spotlessCheck`、markdownlint 通过。
+
+<a id="c220"></a>
+
+## C220 重试 step 0 首包前失败回滚原失败消息
+
+- 来源：本分支代码审计，不是上游提交。
+- 落点：`ConversationMessages.kt` 新增 `lastSelectedMessage` 与 `restoreMessageIfEmpty`（复用 `replaceMessageInPlace`）；`ChatService.retryMessageStep` 在单次 `session.tryUpdate` 回调内原子捕获 `originalMessage` 并截断目标 step，若截断 step 0 导致消息为空则先不将空气泡落库，并经 `runTurn(emptyRetryFallback)` 与外层 `finally` 在首包前失败或取消时还原原失败消息、同步清空 `session.replyMessageId`。
+- 理由：原实现截断 step 0 后立刻把 `parts`/`steps` 均为空的消息落库，若请求在收到首包前失败或取消，会留下不可再触发 `retryTarget()` 的空白 `FAILED` 气泡；单独先读原消息再 `tryUpdate` 还会与并发切分支产生 TOCTOU 竞态；回滚后若不清空 `replyMessageId`，后续停止收尾可能误改写原消息中未执行的工具。
+- 合并注意：`restoreMessageIfEmpty` 仅在目标消息 `parts.isEmpty()` 时触发，收到首包后不干涉新内容；配合 C216 对已终结失败消息的守卫，确保回滚后仍保留 `retryTarget()`。不涉及 Room、Settings 或文案变更。
+- 测试：`ConversationMessagesTest` 新增 step 0 空消息还原、保留未执行工具与 `retryTarget()`、不被 `cancelInterruptedTools` 改写以及收到新 chunk 不还原用例；`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.model.*"`、`spotlessCheck`、markdownlint 通过。

@@ -76,6 +76,7 @@ import me.rerere.rikkahub.data.model.getChatModelOf
 import me.rerere.rikkahub.data.model.getStoredAssistantOf
 import me.rerere.rikkahub.data.model.isAwaitingToolApproval
 import me.rerere.rikkahub.data.model.isTruncatedCompressionFinish
+import me.rerere.rikkahub.data.model.lastSelectedMessage
 import me.rerere.rikkahub.data.model.localFileUrls
 import me.rerere.rikkahub.data.model.pendingToolCalls
 import me.rerere.rikkahub.data.model.planCompressionFor
@@ -84,6 +85,7 @@ import me.rerere.rikkahub.data.model.prepareStepRetry
 import me.rerere.rikkahub.data.model.removeCompressionPair
 import me.rerere.rikkahub.data.model.removeCompressionPairs
 import me.rerere.rikkahub.data.model.replaceUserRegexes
+import me.rerere.rikkahub.data.model.restoreMessageIfEmpty
 import me.rerere.rikkahub.data.model.settleStoppedApproval
 import me.rerere.rikkahub.data.model.settleUnavailableTools
 import me.rerere.rikkahub.data.model.stripThoughtSignatures
@@ -722,11 +724,30 @@ class ChatService(
                         return@launchGenerationJob
                     }
                     val settings = settingsStore.awaitLoaded()
-                    session.tryUpdate {
-                        it.prepareStepRetry(messageId, settings.getChatModelOf(it))
+                    var originalMessage: UIMessage? = null
+                    val prepared = session.tryUpdate { current ->
+                        val before = current.lastSelectedMessage(messageId)
+                        val retried = current.prepareStepRetry(messageId, settings.getChatModelOf(current))
+                        if (retried != null) originalMessage = before
+                        retried
                     } ?: return@launchGenerationJob
-                    session.flush()
-                    runTurn(session)
+                    val clearedToEmpty = prepared.lastSelectedMessage(messageId)?.parts?.isEmpty() == true
+                    val emptyFallback = originalMessage.takeIf { clearedToEmpty }
+                    // 重试 step 0 清空整条消息时暂不把空气泡落库；首包前失败或取消时还原原失败消息
+                    if (!clearedToEmpty) {
+                        session.flush()
+                    }
+                    try {
+                        runTurn(session, emptyRetryFallback = emptyFallback)
+                    } finally {
+                        if (emptyFallback != null) {
+                            withContext(NonCancellable) {
+                                if (session.tryUpdate { it.restoreMessageIfEmpty(emptyFallback) } != null) {
+                                    session.replyMessageId.value = null
+                                }
+                            }
+                        }
+                    }
                 } catch (e: Exception) {
                     reportFailure(session, e, R.string.error_title_regenerate_message)
                 }
@@ -805,6 +826,7 @@ class ChatService(
         session: ConversationSession,
         regenerateNodeId: Uuid? = null,
         resumeApproval: Boolean = false,
+        emptyRetryFallback: UIMessage? = null,
     ): TurnResult {
         val conversationId = session.id
         // 先清理上一轮状态；确定历史后，仅为真正的续写恢复消息 ID。
@@ -932,14 +954,26 @@ class ChatService(
                         session.processingStatus.value = null
                         session.retrying.value = false
                         val settlementStatus = resolveSettlementStatus(failure, finishReason)
-                        if (settlementStatus == MessageStatus.INTERRUPTED) {
-                            val replyId = session.replyMessageId.value
-                            if (replyId != null) {
-                                session.tryUpdate { it.cancelInterruptedTools(replyId) }
-                            }
+                        val restoredFallback = if (emptyRetryFallback != null &&
+                            settlementStatus != MessageStatus.COMPLETE) {
+                            val restored = session.tryUpdate {
+                                it.restoreMessageIfEmpty(emptyRetryFallback)
+                            } != null
+                            if (restored) session.replyMessageId.value = null
+                            restored
+                        } else {
+                            false
                         }
-                        if (settlementStatus != MessageStatus.COMPLETE) {
-                            session.markReplyStatus(settlementStatus)
+                        if (!restoredFallback) {
+                            if (settlementStatus == MessageStatus.INTERRUPTED) {
+                                val replyId = session.replyMessageId.value
+                                if (replyId != null) {
+                                    session.tryUpdate { it.cancelInterruptedTools(replyId) }
+                                }
+                            }
+                            if (settlementStatus != MessageStatus.COMPLETE) {
+                                session.markReplyStatus(settlementStatus)
+                            }
                         }
                         session.pendingApprovalTurn = if (finishReason is AgentFinishReason.AwaitingApproval) {
                             turn

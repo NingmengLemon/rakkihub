@@ -379,6 +379,21 @@ internal fun Conversation.prepareStepRetry(
     )
 }
 
+/** 末节点当前选中的消息若恰好是 [messageId] 则返回它，否则返回 null。 */
+internal fun Conversation.lastSelectedMessage(messageId: Uuid): UIMessage? =
+    messageNodes.lastOrNull()?.currentMessage?.takeIf { it.id == messageId }
+
+/**
+ * 重试 step 0 把消息清空后，若在收到首包前就失败或被取消，还原回截断前的原失败消息，
+ * 避免留下空白且无法再次触发 [retryTarget] 的 FAILED 气泡。消息已收到新内容时返回 null。
+ */
+internal fun Conversation.restoreMessageIfEmpty(fallback: UIMessage): Conversation? {
+    val targetNode = messageNodes.lastOrNull { node -> node.messages.any { it.id == fallback.id } } ?: return null
+    val current = targetNode.messages.firstOrNull { it.id == fallback.id } ?: return null
+    if (current.parts.isNotEmpty()) return null
+    return replaceMessageInPlace(targetNode.id, fallback.id, fallback.copy(isGenerating = false))
+}
+
 /**
  * 停止等待审批的轮次：只处理存在 Pending 工具的会话，关闭最后节点里未终结的 step，
  * 给未执行工具补结果，再把最后一条 assistant 标成 INTERRUPTED。没有 Pending 时返回 null。
