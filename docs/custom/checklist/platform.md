@@ -1,6 +1,6 @@
 # 明细：平台、构建与品牌
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C166、C197、C210、C214、C221。
+本文件是 [checklist.md](../checklist.md) 的明细，覆盖包名品牌、图标文案、构建 CI、Web 服务、安全模式与系统集成。
 
 <a id="c7"></a>
 
@@ -73,7 +73,7 @@
 ## C56 文档 lint 配置
 
 - 落点：根目录 `.markdownlint-cli2.jsonc`，范围 `docs/**/*.md`、`AGENTS.md`、`README.md`、`platform/terminal/README.md`，忽略 `.agents/`、构建目录和 `node_modules`，关掉 `MD013`/`MD033`/`MD041`/`MD060`；`docs/custom/build.md` 加「文档检查」；`docs/references/chat-generation-pipeline.md` 修列表缩进和代码块语言；`docs/custom/backup/README.md` 补代码块语言。
-- 理由：文档一直没有 lint 入口，列表缩进、代码块语言这类结构问题只能靠平时看；用本机已装的 markdownlint-cli2，配置适配仓库的长行、README 的居中 HTML 和紧凑表格。
+- 理由：文档一直没有 lint 入口，列表缩进、代码块语言这类结构问题只能靠平时看；用全局安装的 `markdownlint-cli2`，配置适配仓库的长行、README 的居中 HTML 和紧凑表格。
 - 合并注意：这是本地检查，CI 没有跑；规则列表在配置和 `build.md` 两处，改规则时同步。MD060 关掉是因为参考文档的 CJK 表格按字符宽度对齐，默认风格过不了，别按 ASCII 宽度重排；其余结构规则保持开启。markdownlint-cli2 不在仓库依赖里，换机器要自己装。
 - 测试：仓库根目录 `markdownlint-cli2` 14 个文件 0 error；参考文档和备份文档的修改只动空白与代码块语言，内容未变。
 
@@ -120,7 +120,7 @@
 - 落点：`web-ui/public/favicon.ico` 用 16/32/48/64/128/256 六帧，全部取 launcher 的 72/108 安全区裁切；`web-ui/public/icon.png`（256）用同一裁切套 20.8% 圆角，另有不透明方图 `web-ui/public/apple-touch-icon.png`（180）；`web-ui/app/root.tsx` 同时声明 favicon.ico、256 PNG 与 apple-touch-icon；`web-ui/app/components/logo.tsx` 从内联的旧兔子线稿 SVG 改成渲染 `/icon.png`（`alt` 用品牌名，宽高属性是 256，显示尺寸由调用方的 `className` 决定），`web-ui/app/routes/conversations.tsx` 的新会话空状态去掉 `[&>svg]:size-16` 包裹与 `text-primary`；删除整个 `docs/img/`（海报 `poster.png` 与五张没有引用的界面截图，共约 4.2 MB）；生成脚本移到 `tools/gen-icons.py`，一次覆盖 launcher 图标、`docs/icon.png`、`docs/readme-icon.png`、`web-ui/public/icon.png`、`web-ui/public/favicon.ico` 与 `web-ui/public/apple-touch-icon.png`（在仓库根目录运行 `uv run --with pillow python -P tools/gen-icons.py`，Pillow 由 uv 临时安装；`build/` 被 gitignore，脚本放那里不可复现）
 - 理由：C90 只换了 launcher 与 README 图标，浏览器标签页、Web UI 新会话空状态、海报三处还是旧兔子；本分支对 `docs/img/` 没有任何引用（根 README 是 fork 说明，见 C39），五张截图连上游 README 都没用，留着只是几 MB 的旧素材
 - 合并注意：favicon 统一用插画，16/32 帧也从同一构图生成，不再为 16px 单独准备兔子头剪影；`web-ui/public/icon.png` 与 favicon 先按 adaptive 72/108 裁切，避免比 launcher 多一圈留白；圆角沿用 legacy PNG 的 20.8%，adaptive 图标的遮罩由 OEM 决定，两者轮廓不完全相同；透明背景没有采用：插画本身带不透明品牌底色，去掉圆角裁切得不到透明底，要抠图，且 16px 下浅色头发与浅色主题对比不足，所以保留 `#F4EEEF` 底色，`apple-touch-icon.png` 不透明、圆角交给 iOS 自己裁；`web-ui/public/` 由 `web` 模块 preBuild 的 `pnpm run build` 拷进 `platform/web/src/main/resources/static`（该目录 gitignored），只改 `web-ui/public` 而不重新构建 APK 不会生效；`docs/icon.png` 保持 512（通用），`docs/readme-icon.png` 也取 512 但按 adaptive 72/108 安全区裁切，README 用它显示 launcher 的真实裁切效果；`web-ui/public/icon.png` 取 256，够 64px 显示的四倍屏；通知栏小图标 `ic_stat_rikkahub` 的现状见 C197
-- 测试：六个尺寸逐帧导出核对，`web-ui/public/icon.png` 为 256 RGBA 透明圆角，`apple-touch-icon.png` 为 180 全不透明；`pnpm run typecheck`、`pnpm run build` 通过，oxfmt 对 `root.tsx` 的改动行无新增差异（整棵 `web-ui/app` 另有既有格式差异，CI 不跑这项）；Pillow 13.0.0（uv 临时安装，脚本未钉版本）；`:app:assembleGithubRelease` 通过，解包 APK 后 `static/favicon.ico`（95232 字节）、`static/icon.png`（54238 字节）、`static/apple-touch-icon.png`（33120 字节）与 `web-ui/public` 下的文件哈希一致；K60 上启动 Web Server 后三个文件都返回 200 且内容一致，页面运行时生成 favicon、256 PNG 与 apple-touch-icon 三条链接，新会话空状态 logo 在深色主题下显示正常。没有在桌面浏览器标签栏里做像素级核对
+- 测试：六个尺寸逐帧导出核对，`web-ui/public/icon.png` 为 256 RGBA 透明圆角，`apple-touch-icon.png` 为 180 全不透明；`pnpm run typecheck`、`pnpm run build` 通过，oxfmt 对 `root.tsx` 的改动行无新增差异（整棵 `web-ui/app` 另有既有格式差异，CI 不跑这项）；Pillow 13.0.0（uv 临时安装，脚本未钉版本）；`:app:assembleGithubRelease` 通过，解包 APK 后 `static/favicon.ico`（95232 字节）、`static/icon.png`（54238 字节）、`static/apple-touch-icon.png`（33120 字节）与 `web-ui/public` 下的文件哈希一致；测试机上启动 Web Server 后三个文件都返回 200 且内容一致，页面运行时生成 favicon、256 PNG 与 apple-touch-icon 三条链接，新会话空状态 logo 在深色主题下显示正常。没有在桌面浏览器标签栏里做像素级核对
 
 <a id="c101"></a>
 
@@ -202,7 +202,7 @@
 - 落点：`SettingsField` 增加 `reset()`，把字段恢复成 key 不存在时的默认值；`SettingsStore.largeStoredFieldsFlow(minChars)` 只读盘上原始字符串长度、不解码，列出达到阈值的字段并按字符数倒序；`resetStoredField(keyName)` 通过 `update` 把字段恢复默认值并落盘，认不出的 key 直接返回；C157 移除注入/世界书后，`mode_injections`/`lorebooks` 两个 legacy key 由单独的列表列出并用 `remove` 清除。`SafeModeActivity` 在存在超大字段时显示「数据过大」分组，每行是字段标签与本地化数字格式的字符数，点「清除」弹确认框；「进入应用」改为第一位主按钮，「切换助手」改为描边按钮，说明文案去掉「可以切换助手解决问题」。新增 5 条字符串并在 values、values-zh、values-zh-rTW、values-ja 同步。来源是上游 `27976e4d`。
 - 理由：导入超大世界书后，设置落盘时整份 JSON 编码会 OOM，而且每次启动后的第一次写入都会重现。安全模式原来只能切换助手，遇到这类数据没有出口；现在可以清掉撑爆内存的字段，先让应用能继续写盘。清理仍走 `update` 的 `normalized()`，引用该字段的关联值会一起收敛，例如清掉 `lorebooks` 会移除助手上指向它的 `lorebookIds`，清掉 `assistants` 可能改变当前助手。`largeStoredFieldsFlow` 只看盘上字符串长度，不触发 JSON 解码，避免在列表里再次分配大对象。
 - 合并注意：5,000,000 字符的阈值只针对 DataStore 里的 String 字段，布尔和数字不参与；字段名用 `Preferences.Key.name`，界面把 `assistants` 与 legacy 的 `mode_injections`/`lorebooks` 映射成可读标签，其余显示原始 key。`resetStoredField` 走 `update`，内存和盘上一起改；清完后 `largeStoredFieldsFlow` 会重新发射，卡片自动消失。上游的英文文案没有照搬成硬编码，已本地化；`safe_mode_description` 同步删除「切换助手可解决」的承诺。进入安全模式后不要先点「进入应用」，否则下一次写盘仍可能 OOM。上游只做单字段清理：启动后第一次写盘的 `persisted` 还是 null，会重新编码整份设置，如果同时存在两个超大字段，清掉一个时另一个仍可能把这次写盘撑爆，这种文件需要先手工清多个字段或恢复备份。
-- 测试：`SettingsStoreTest` 15 条（大字段时间距样本从 Lorebook 换成 QuickMessage：写入 20 万字符的 `QuickMessage`，`largeStoredFieldsFlow` 能列出 `quick_messages`，重启后 `resetStoredField` 把盘上字段缩回默认值且保留 `titlePrompt`；另有 1 条覆盖 legacy `lorebooks` key 的列出与清除）；`:app:testGithubDebugUnitTest` 906 条、`spotlessCheck` 通过。K60 上安装 release 后直接启动 `SafeModeActivity`：说明文案与按钮顺序正确；手工把 5.1M 字符的 `lorebooks` 注入 `settings.preferences_pb` 后，安全模式显示「Oversized data / Lorebook / 5.1 million characters / Clear」，确认清除后卡片消失，设置文件从 5,121,043 字节缩回 20,931 字节，其余字段与恢复后的设置只有 `launch_count` 差异；本次注入的样本没有被任何助手引用，归一化联动与多个超大字段、横屏布局都没有在设备上覆盖。
+- 测试：`SettingsStoreTest` 15 条（大字段时间距样本从 Lorebook 换成 QuickMessage：写入 20 万字符的 `QuickMessage`，`largeStoredFieldsFlow` 能列出 `quick_messages`，重启后 `resetStoredField` 把盘上字段缩回默认值且保留 `titlePrompt`；另有 1 条覆盖 legacy `lorebooks` key 的列出与清除）；`:app:testGithubDebugUnitTest` 906 条、`spotlessCheck` 通过。测试机上安装 release 后直接启动 `SafeModeActivity`：说明文案与按钮顺序正确；手工把 5.1M 字符的 `lorebooks` 注入 `settings.preferences_pb` 后，安全模式显示「Oversized data / Lorebook / 5.1 million characters / Clear」，确认清除后卡片消失，设置文件从 5,121,043 字节缩回 20,931 字节，其余字段与恢复后的设置只有 `launch_count` 差异；本次注入的样本没有被任何助手引用，归一化联动与多个超大字段、横屏布局都没有在设备上覆盖。
 
 <a id="c146"></a>
 
@@ -211,7 +211,7 @@
 - 落点：`SafeModeActivity` 增加「Export app data to a file」与「Import local backup file」两个描边按钮，导出走 `CreateDocument("application/zip")` 和 `BackupManager.createBackup(includeFiles = true)`（不带工作区文件），导入走 `OpenDocument`、确认框、`BackupManager.stageRestore(archive, includeFiles = true, includeWorkspaceFiles = true)`，完成后 `BackupDialog()` 提示重启；`DatabaseBackup.createFileSnapshot` 只读打开库文件后 `VACUUM main INTO` 拍快照，保留盘上 schema；`BackupManager.createDatabaseSnapshot` 先走 Room 快照，失败时回退到文件快照并记录警告。新增 `safe_mode_export_failed` / `safe_mode_import_failed` 两条字符串。来源 `2d93676e`。
 - 理由：崩溃后进不去主界面时，备份页也打不开；数据库迁移失败或降级安装时 Room 打不开库，但盘上数据完整，需要绕过 Room 直接导出。导入沿用备份页的 staged restore，下次启动在 Room 打开库之前替换，当前库坏了也能恢复。
 - 合并注意：安全模式导出固定 SELF 归档，包含设置、数据库与附件，不带工作区文件：工作区列表要从数据库读，放在快照前会让数据库打不开时的文件快照回退还没开始就失败，所以安全模式统一不导出工作区。导入仍接受归档里的工作区条目，归档带 workspace 时会一起恢复；正式备份页的官方出口与按工作区勾选不在这里；文件快照只读打开，不 checkpoint、不改 journal 模式；导出失败和导入失败用本地化 Toast 提示，异常细节只写日志；导入确认后只暂存，`BackupDialog` 的 Restart 会 `exitProcess(0)`，下次启动才真正替换；安全模式注入 `BackupManager` 不会提前打开 Room，数据库对象是懒打开的。上游没有给这两个入口写测试。
-- 测试：`:app:testGithubDebugUnitTest` 906 条、`spotlessCheck` 通过。K60 上安装 release 后直接启动 `SafeModeActivity`，两个按钮显示。完整导入：用一个 282,506 字节、含 `workspaces/...` 条目的归档走完确认、选择、暂存与重启（该归档由不含工作区裁剪的旧构建导出，用来验证导入侧仍接受工作区条目），导入前放进 `upload/` 的标记文件在重启后消失，库回到 22 个会话、59 个节点，主界面正常；没有逐项核对工作区文件内容。文件快照回退：把库的 `PRAGMA user_version` 改成 999 让 Room 打不开，安全模式导出仍成功，生成 280,100 字节归档，`unzip -l` 里是数据库、`settings.json` 与 `upload/`，数据库 `user_version` 仍是 999、22 个会话，日志有 `Room snapshot failed, falling back to the database file`，没有工作区条目；之后用开工前的安全快照恢复库、设置、附件与工作区文件，主界面正常。
+- 测试：`:app:testGithubDebugUnitTest` 906 条、`spotlessCheck` 通过。测试机上安装 release 后直接启动 `SafeModeActivity`，两个按钮显示。完整导入：用一个 282,506 字节、含 `workspaces/...` 条目的归档走完确认、选择、暂存与重启（该归档由不含工作区裁剪的旧构建导出，用来验证导入侧仍接受工作区条目），导入前放进 `upload/` 的标记文件在重启后消失，库回到 22 个会话、59 个节点，主界面正常；没有逐项核对工作区文件内容。文件快照回退：把库的 `PRAGMA user_version` 改成 999 让 Room 打不开，安全模式导出仍成功，生成 280,100 字节归档，`unzip -l` 里是数据库、`settings.json` 与 `upload/`，数据库 `user_version` 仍是 999、22 个会话，日志有 `Room snapshot failed, falling back to the database file`，没有工作区条目；之后用开工前的安全快照恢复库、设置、附件与工作区文件，主界面正常。
 
 <a id="c149"></a>
 
@@ -296,7 +296,7 @@
 - 落点：`FileFolders` 补 `IMAGES` 常量，`app/.../web/routes/FilesRoutes.kt` 新增 `resolvePublicFile` 白名单校验，将 `/api/files/path/{path...}` 与 `/api/files/id/{id}` 严格限制在 `filesDir` 下的 `upload`、`images`、`media_creation` 三个公开附件目录内，用带目录分隔符的 `canonicalFile` 前缀防止兄弟目录穿越与软链接逃逸；所有文件响应统一附带 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: default-src 'none'; sandbox`，对 HTML/SVG/XML/JS 等活跃文档（按 MIME、落盘扩展名与 `displayName` 扩展名联合判定）额外添加 `Content-Disposition: attachment`；`/api/assets/{path...}` 共用路径段校验并补 `nosniff` 头。`platform/web/.../Entry.kt` 移除 `install(CORS) { anyHost(); anyMethod() }`，同步移除 `platform/web/build.gradle.kts` 与 `gradle/libs.versions.toml` 中不再使用的 `ktor-server-cors` 依赖。
 - 理由：原 `/api/files/path/{path...}` 暴露整个 `filesDir`（包括 `datastore/settings.preferences_pb` 明文凭据、工作区文件与工具输出）且缺少目录分隔符校验，HTML/SVG 附件同源内联返回构成存储型 XSS；配合 `CORS anyHost()`，即使开启仅本机监听也可被浏览器中任意第三方网页跨站读取凭据与调用 Web API。Web UI 生产态由同源 Ktor 托管，本地开发由 Vite `/api` 代理转发，均不依赖跨域 CORS。
 - 合并注意：若后续 Web UI 真的需要访问新增公开目录，只往 `ALLOWED_WEB_FILE_FOLDERS` 显式添加，不得放回整个 `filesDir`；`datastore`、`workspaces`、`skills`、`tool_outputs` 不得进入白名单。若 `<img>` 引用 SVG 附件，浏览器在 `<img>` 上下文仍可渲染，但顶层打开会以附件下载并在沙箱隔离。不涉及 Room、Settings 或文案变更。
-- 测试：新增 `FilesRoutesSecurityTest`（2 条，覆盖白名单目录放行、敏感目录/兄弟目录/路径穿越拒绝、活跃文档 MIME 与扩展名判定）；`:web:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；未连设备实测 Web UI 附件/头像加载。
+- 测试：新增 `FilesRoutesSecurityTest`（2 条，覆盖白名单目录放行、敏感目录/兄弟目录/路径穿越拒绝、活跃文档 MIME 与扩展名判定）；`:web:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck` 通过；测试机启动内置 Web Server 经 `adb forward` 实测：`datastore/settings.preferences_pb`、`workspaces/...` 与 `upload/../datastore/...` 均返回 `400`，`upload/*.png` 返回 `200` 且带 `nosniff` 与沙箱 CSP、`upload/*.html` 额外带 `Content-Disposition: attachment`，`OPTIONS /api/conversations` 返回 `405` 且无 `Access-Control-Allow-Origin`。
 
 <a id="c221"></a>
 

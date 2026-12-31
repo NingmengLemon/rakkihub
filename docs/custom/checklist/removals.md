@@ -1,6 +1,6 @@
 # 明细：移除与清理
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C1 至 C6、C8 至 C9、C13 至 C16、C54、C64、C95 至 C96、C157、C159。
+本文件是 [checklist.md](../checklist.md) 的明细，覆盖相对上游移除的功能、推广入口与冗余代码。
 
 <a id="c1"></a>
 

@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C225。
+本文件是 [checklist.md](../checklist.md) 的明细，覆盖本地/SSH 工作区、终端、编辑器、预览安全与 MCP（含 stdio 与 OAuth）。
 
 <a id="c89"></a>
 
@@ -177,7 +177,7 @@
 - 落点：`WorkspaceRepository.resolveAreaDirectory` 用 `WorkspaceLayout.absolutePath` 把存储区内的相对路径补成环境内绝对路径（FILES 区拼 `workspaceDir`，LINUX 区补前导 `/`），取父目录后经 `localAbsoluteFile` 解析成本地目录；`WorkspaceFileEditorPage` 在 SVG 预览时把该目录的 `file://` URI 作为 WebView 的 `baseUrl`，并只在拿到本地目录时打开 `allowFileAccess`；`WebView` 外层加 `key(previewBaseUrl)`，目录解析完成后重建，让 settings 真正生效；远程工作区或拿不到目录时回退原来的假 base。
 - 理由：预览原来固定用 `https://workspace-preview.invalid/` 做 base 并关闭文件访问，SVG 里同目录的 `<image href="pic.png">` 解析不到，只能显示空白。存储区的相对路径必须按所在区换算，LINUX 区传进来的是 `root/demo.svg` 这类相对路径，直接当绝对路径用会解析失败。
 - 合并注意：C213 已改为虚拟域名拦截方案，不再开启 `allowFileAccess`，详见 [C213](#c213)。Markdown 预览走 Compose 的 `MaterialMarkdown`，相对 `![]()` 仍未解析。
-- 测试：路径换算复用 `WorkspaceLayout.absolutePath`，已有 `LocalWorkspaceBackendTest` 覆盖两个存储区（含 LINUX 的相对路径补 `/`）；`:app:compileGithubDebugKotlin` 通过。2026-11-21 在 K60 上验过渲染：往 FILES 区放 `rel-pic.svg` 与同目录的 `pic.png`，预览里相对引用的图片正常显示。
+- 测试：路径换算复用 `WorkspaceLayout.absolutePath`，已有 `LocalWorkspaceBackendTest` 覆盖两个存储区（含 LINUX 的相对路径补 `/`）；`:app:compileGithubDebugKotlin` 通过。2026-11-21 在测试机上验过渲染：往 FILES 区放 `rel-pic.svg` 与同目录的 `pic.png`，预览里相对引用的图片正常显示。
 
 <a id="c148"></a>
 
@@ -186,7 +186,7 @@
 - 落点：`DisplaySetting` 增加 `terminalTwoRowKeys`，默认 `true`；设置 → 通用加「两行终端按键」开关，两条字符串在 values、values-zh、values-zh-rTW、values-ja 同步。`WorkspaceTerminalPage` 把开关传进终端内容；`TerminalExtraKeysBar` 改成两种布局：开启时第一行 IME/ESC/TAB/CTRL/ALT/`-`/`/`/`|`、第二行方向键与 HOME/END/PGUP/PGDN，两行都用 `weight(1f)` 等宽、`labelSmall` 与单行省略；关闭时回到原来的单行横向滚动，键序不变。`TerminalExtraKey` 增加 `modifier`、`compact` 参数。
 - 理由：单行栏在窄屏上要横向滚动，最右边的 PGUP/PGDN 经常要点两下才能看到；Termux 式双排把常用控制键与导航键分成两行，等宽后每个键都有固定的触控面积。默认开启是因为双排不需要滚动；开关保留原来的横向布局。
 - 合并注意：两行的键位是固定分组，不要按数量简单对半分；IME 开关隐藏时第一行是 7 个键加 1 个空槽，两行仍按 8 列对齐。横向分支保留原先的键序（IME 在最前、导航键在最后），不要为了复用把两行顺序直接拼过去。`TerminalExtraKey` 的 `compact` 只用于双排，横向布局仍是原来的内边距与字号。终端的 IME 高度处理没有改动，双排只是多占一行高度。`terminalTwoRowKeys` 是新增的 DisplaySetting 字段，旧构建会忽略它，写回 displaySetting 时按默认值 true 重新编码；关掉开关后降级再回退，会回到开启状态。
-- 测试：`DisplaySettingTest` 增加 2 条，覆盖旧 JSON 默认 `true` 与关闭值的往返；`:app:testGithubDebugUnitTest` 910 条、`spotlessCheck` 通过。K60 上打开 TestWorkspace 的终端并弹出键盘：两行按键等宽、没有横向滚动，终端区域与键盘之间没有遮挡；设置页关闭后的单行横向布局没有在设备上单独切回验证。
+- 测试：`DisplaySettingTest` 增加 2 条，覆盖旧 JSON 默认 `true` 与关闭值的往返；`:app:testGithubDebugUnitTest` 910 条、`spotlessCheck` 通过。测试机上打开测试工作区的终端并弹出键盘：两行按键等宽、没有横向滚动，终端区域与键盘之间没有遮挡；设置页关闭后的单行横向布局没有在设备上单独切回验证。
 
 <a id="c167"></a>
 
@@ -196,7 +196,7 @@
 - 落点：`WorkspaceTerminalPage.kt` 的 `TerminalExtraKeySpec` 增加 `repeatable`；方向键、PgUp/PgDn、Home/End 标为可重复，Ctrl/Alt/IME 和 ESC/TAB/符号键保持单次。`TerminalExtraKey` 对可重复键改用 `pointerInput` 的按下/抬起手势：按下立即记 Press，350ms 后每 70ms 调用一次，抬手同步取消连发并只在不重复时补一次 click；滑出或触摸取消不补 click。保留 `LocalIndication` ripple，并补 `Role.Button` 语义。
 - 理由：Termux 式功能键栏的预期是按住方向/翻页键连续移动或翻页，之前只有短按，长按没有反馈；不能把连发加在系统 IME 或终端模拟器核心上，否则范围不可控。
 - 合并注意：只改额外功能键栏，不改 `TerminalView`、SoftKeyboard 或终端会话；短按仍是按下后抬起触发一次，Ctrl/Alt/IME 仍只切换状态。单排、双排共用同一按下手势，350ms 首发延迟一致；横向滚动仍由父级滚动处理，取消时连发 goroutine 会停止。没有新增字符串、持久化字段或公开 API；`repeatable` 是私有 UI 元数据，连发间隔和延迟集中在常量，避免输入洪水。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备上在 TestWorkspace 终端长按左方向键，观察到光标多步移动（命令从 `echo abc` 到错误行 `echoX`），连发基本生效；短按、滑出取消、单排/双排、Ctrl/Alt/IME 和 TalkBack 未逐项验。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；没有 Compose UI 自动化测试。设备上在测试工作区终端长按左方向键，观察到光标多步移动（命令从 `echo abc` 到错误行 `echoX`），连发基本生效；短按、滑出取消、单排/双排、Ctrl/Alt/IME 和 TalkBack 未逐项验。
 
 <a id="c176"></a>
 
@@ -216,7 +216,7 @@
 - 落点：`WorkspaceFileItem` 的第二行从单个 `Text("path · size")` 拆成 `Row`：路径 `Text` 用 `Modifier.weight(1f)` 和 `Ellipsis`，文件大小作为独立 `Text` 放在右侧，加 4dp 起始间距且 `softWrap = false`；目录仍只显示路径。
 - 理由：路径和文件大小共用一个 `maxLines = 1` 的 `Text` 时，长路径先把整行占满，末尾的 `· 12.3 MB` 会被省略号吞掉；拆开后路径先让位，大小始终可见。
 - 合并注意：只改文件行的第二行布局，不影响第一行文件名、选择态、菜单和复制路径；目录没有大小，保持单 Text。`fileSizeToString()` 的格式不变，没有新字符串或状态。
-- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；K60 上用长文件名确认路径按省略号收缩，右侧 `· 2.00 KB` 仍完整显示。
+- 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest` 904、`:app:assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；测试机上用长文件名确认路径按省略号收缩，右侧 `· 2.00 KB` 仍完整显示。
 
 <a id="c191"></a>
 
@@ -270,7 +270,7 @@
 - 落点：`core/ui/.../WebView.kt` 默认显式设置 `settings.allowFileAccess = false`（修复 API 26–29 默认开启），并为 `WebViewState` / `rememberWebViewState` 增加可选的 `onInterceptRequest` 与 `onShouldOverrideUrlLoading` 回调（经 `rememberUpdatedState` 持有最新闭包）；`WorkspaceRepository` 将 `resolveAreaDirectory` 替换为 `resolveAreaRootDirectory`；新增 `WorkspacePreviewGuard.kt`，`WorkspaceFileEditorPage` 的 SVG 预览改用 `https://workspace-preview.invalid/<dir>/` 虚拟 `baseUrl` 且保持 `allowFileAccess = false`、`allowContentAccess = false`、`domStorageEnabled = false`、`javaScriptEnabled = false`，通过 `shouldInterceptRequest` 仅放行当前工作区存储区根目录内（经 `canonicalFile` 校验防越界与软链接逃逸）的图片/字体/CSS 静态资源与 `data:` URI，拒绝其余所有 `file://`、外网请求及导航跳转；`PreviewRootState.Ready` 绑定 `(workspaceId, area)` 避免切换预览或工作区时首帧使用旧目录；HTML 预览同样关闭 `allowFileAccess`、`allowContentAccess`、`domStorageEnabled` 并拦截 `file://` 与 `content://` 请求。
 - 理由：C132 开启 `allowFileAccess = true` 后，模型写入工作区的 SVG 可通过 `file://` 或 `../../../../` 读取工作区外的 App 私有文件或向外网发起请求；通用 `WebView` 在 Android 8–10 默认允许 `file://` 访问。
 - 合并注意：移植上游对 `WebView.kt` 或 `WorkspaceFileEditorPage.kt` 的改动时保留 `allowFileAccess = false` 与 `WorkspacePreviewGuard` 拦截器；SVG 的相对 `<image href>` 继续由虚拟域名按目录映射解析，远程工作区（根目录为 null）全部子资源返回 403。不涉及 Room、Settings 或文案变更。
-- 测试：新增 `WorkspacePreviewGuardTest`（3 条，覆盖虚拟 baseUrl 编码、存储区内静态资源放行、外部域名/`file://`/路径穿越/非允许类型拦截、HTML 协议拦截）；`:ui:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；未连设备复验 SVG 相对图片实际渲染。
+- 测试：新增 `WorkspacePreviewGuardTest`（3 条，覆盖虚拟 baseUrl 编码、存储区内静态资源放行、外部域名/`file://`/路径穿越/非允许类型拦截、HTML 协议拦截）；`:ui:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；测试机实测 SVG 相对 `<image href>` 正常渲染，`file://` 与 `../../../../` 越界引用被拦截，源码/预览切换正常。
 
 <a id="c222"></a>
 

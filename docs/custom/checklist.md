@@ -44,7 +44,7 @@
 | C32 | [附件按内容去重，删除改为摘引用](checklist/data.md#c32) | 新增 |
 | C33 | [附件拷贝挪出主线程](checklist/data.md#c33) | 改造 |
 | C34 | [备份与工作区文件的拷贝挪出主线程](checklist/data.md#c34) | 改造 |
-| C35 | [模型选择支持多关键词搜索](checklist/chat.md#c35) | 改造 |
+| C35 | [模型选择支持多关键词搜索](checklist/providers.md#c35) | 改造 |
 | C36 | [消息附件引用按相对路径存储](checklist/data.md#c36) | 改造 |
 | C37 | [CI 跑格式检查与 JVM 测试](checklist/platform.md#c37) | 改造 |
 | C38 | [设置页提示授予本地网络权限](checklist/platform.md#c38) | 新增 |
@@ -61,20 +61,20 @@
 | C49 | [分支切换只写 select_index](checklist/chat.md#c49) | 改造 |
 | C50 | [生成中定期保存回复节点](checklist/chat.md#c50) | 改造 |
 | C51 | [压缩走可见生成轮次](checklist/chat.md#c51) | 改造 |
-| C52 | [Claude 缓存断点按官方标准收敛](checklist/chat.md#c52) | 改造 |
-| C53 | [Claude 缓存断点按提供商切换](checklist/chat.md#c53) | 改造 |
+| C52 | [Claude 缓存断点按官方标准收敛](checklist/providers.md#c52) | 改造 |
+| C53 | [Claude 缓存断点按提供商切换](checklist/providers.md#c53) | 改造 |
 | C54 | [移除关于页图标点击彩蛋并清理相关死代码](checklist/removals.md#c54) | 移除 |
 | C55 | [关于页独立图标](checklist/platform.md#c55) | 改造 |
 | C56 | [文档 lint 配置](checklist/platform.md#c56) | 改造 |
-| C57 | [请求日志开关持久化](checklist/chat.md#c57) | 改造 |
+| C57 | [请求日志开关持久化](checklist/providers.md#c57) | 改造 |
 | C58 | [失败与中断回复状态](checklist/chat.md#c58) | 改造 |
 | C59 | [截断流识别与停止结算](checklist/chat.md#c59) | 改造 |
 | C60 | [审批期间冻结 turn 上下文](checklist/chat.md#c60) | 改造 |
 | C61 | [结构化失败与重试策略](checklist/chat.md#c61) | 改造 |
-| C62 | [流式 idle watchdog（心跳与开关）](checklist/chat.md#c62) | 改造 |
+| C62 | [流式 idle watchdog](checklist/chat.md#c62) | 改造 |
 | C63 | [上下文超限自动缩窗](checklist/chat.md#c63) | 撤销 |
 | C64 | [移除设置页关于区域的社区与文档入口](checklist/removals.md#c64) | 移除 |
-| C65 | [工具中断恢复结果与超时设置](checklist/chat.md#c65) | 改造 |
+| C65 | [工具中断恢复结果](checklist/chat.md#c65) | 改造 |
 | C66 | [消息队列恢复与回插](checklist/chat.md#c66) | 改造 |
 | C67 | [进程死亡回复恢复](checklist/chat.md#c67) | 改造 |
 | C68 | [压缩孤儿对加载清理与过滤](checklist/chat.md#c68) | 改造 |
@@ -93,9 +93,9 @@
 | C81 | [压缩面板：高级设置、临时模型与思考继承](checklist/chat.md#c81) | 改造 |
 | C82 | [消息 HTML 清洗与 Mermaid 版本统一](checklist/chat.md#c82) | 改造 |
 | C83 | [超长 diff 行崩溃修复](checklist/chat.md#c83) | 改造 |
-| C84 | [Gemini 独立 thoughtSignature 兼容](checklist/chat.md#c84) | 改造 |
-| C85 | [Claude 思考块签名与 redacted_thinking 回放](checklist/chat.md#c85) | 改造 |
-| C86 | [思考强度 NOTSET 与 OFF 分离](checklist/chat.md#c86) | 改造 |
+| C84 | [Gemini 独立 thoughtSignature 兼容](checklist/providers.md#c84) | 改造 |
+| C85 | [Claude 思考块签名与 redacted_thinking 回放](checklist/providers.md#c85) | 改造 |
+| C86 | [思考强度 NOTSET 与 OFF 分离](checklist/providers.md#c86) | 改造 |
 | C87 | [OCR 结果按 managed file 持久化，历史图片不再重复识别](checklist/data.md#c87) | 改造 |
 | C88 | [Exa 搜索正文长度上限](checklist/data.md#c88) | 改造 |
 | C89 | [workspace 前台命令超时后的孤儿进程清理](checklist/workspace.md#c89) | 改造 |
@@ -108,8 +108,8 @@
 | C96 | [移除发给 OpenRouter 的来源标识头](checklist/removals.md#c96) | 移除 |
 | C97 | [Claude step 级请求投影与失败工具事实](checklist/chat.md#c97) | 改造 |
 | C98 | [消息操作手动重试失败 step](checklist/chat.md#c98) | 改造 |
-| C99 | [失败请求记录完整 provider 响应体](checklist/chat.md#c99) | 改造 |
-| C100 | [U+FFFD 替换字符与官方 Claude 行为对齐](checklist/chat.md#c100) | 待调研（低优先） |
+| C99 | [失败请求记录完整 provider 响应体](checklist/providers.md#c99) | 改造 |
+| C100 | [U+FFFD 替换字符与官方 Claude 行为对齐](checklist/providers.md#c100) | 待调研（低优先） |
 | C101 | [README 图标按 launcher 安全区裁切](checklist/platform.md#c101) | 改造 |
 | C102 | [工作区编辑器返回时恢复滚动并收起 IME](checklist/workspace.md#c102) | 改造 |
 | C103 | [工作区写/编辑文件显示运行状态](checklist/workspace.md#c103) | 改造 |
@@ -120,7 +120,7 @@
 | C108 | [C87 OCR producer 指纹失效](checklist/data.md#c108) | 改造 |
 | C109 | [C87 OCR 文本编辑入口](checklist/data.md#c109) | 新增 |
 | C110 | [C87 备份恢复保留手改 OCR](checklist/data.md#c110) | 改造 |
-| C111 | [stdio MCP 服务器（专用工作区 rootfs 子进程）](checklist/workspace.md#c111) | 新增 |
+| C111 | [stdio MCP 服务器](checklist/workspace.md#c111) | 新增 |
 | C120 | [MCP 工具失败重试元数据](checklist/workspace.md#c120) | 新增 |
 | C121 | [聊天正文的 SVG 内联预览](checklist/chat.md#c121) | 新增 |
 | C122 | [B2 标题与摘要的 step 级投影](checklist/chat.md#c122) | 改造 |
@@ -134,11 +134,11 @@
 | C130 | [相邻推理块重复显示为生成中](checklist/chat.md#c130) | 改造 |
 | C131 | [定期保存失败的用户提示](checklist/chat.md#c131) | 新增 |
 | C132 | [workspace SVG 预览的相对资源引用](checklist/workspace.md#c132) | 改造 |
-| C133 | [按协议清除历史思考签名](checklist/chat.md#c133) | 新增 |
+| C133 | [按协议清除历史思考签名](checklist/providers.md#c133) | 新增 |
 | C134 | [mark.html 离线渲染](checklist/chat.md#c134) | 改造 |
 | C135 | [Web 正文 Mermaid](checklist/chat.md#c135) | 新增 |
 | C136 | [Python 脚本 PEP 723 元数据](checklist/platform.md#c136) | 改造 |
-| C137 | [测试连接弹窗不再被键盘关闭](checklist/chat.md#c137) | 上游移植 |
+| C137 | [测试连接弹窗不再被键盘关闭](checklist/providers.md#c137) | 上游移植 |
 | C138 | [提供商图标补充](checklist/platform.md#c138) | 上游移植 |
 | C139 | [请求体日志只在 debug 构建打印](checklist/platform.md#c139) | 上游移植 |
 | C140 | [内置助手可删除](checklist/chat.md#c140) | 上游移植 |
@@ -146,7 +146,7 @@
 | C142 | [message_node 复合索引](checklist/data.md#c142) | 上游移植 |
 | C143 | [provider mock server](checklist/platform.md#c143) | 新增 |
 | C144 | [安全模式清除超大设置](checklist/platform.md#c144) | 上游移植 |
-| C145 | [上游 3.3.1 的模型名与导出修正](checklist/chat.md#c145) | 上游移植 |
+| C145 | [上游 3.3.1 的模型名与导出修正](checklist/providers.md#c145) | 上游移植 |
 | C146 | [安全模式导出与导入备份](checklist/platform.md#c146) | 上游移植 |
 | C147 | [Markdown 导出可省略工具调用详情](checklist/chat.md#c147) | 新增 |
 | C148 | [终端功能键双排布局](checklist/workspace.md#c148) | 改造 |
@@ -157,68 +157,68 @@
 | C153 | [硬编码文案清理：Web Mermaid、聊天多选与 MCP OAuth](checklist/platform.md#c153) | 改造 |
 | C154 | [conversation_search 按当前助手过滤](checklist/chat.md#c154) | 改造 |
 | C155 | [中文标点与省略号统一](checklist/platform.md#c155) | 改造 |
-| C156 | [月之暗面思考参数按模型分派](checklist/chat.md#c156) | 改造 |
+| C156 | [月之暗面思考参数按模型分派](checklist/providers.md#c156) | 改造 |
 | C157 | [移除模式注入与世界书](checklist/removals.md#c157) | 移除 |
 | C158 | [导出备份选择具体工作区](checklist/data.md#c158) | 改造 |
 | C159 | [清除赞助商广告文案与 Powered by](checklist/removals.md#c159) | 移除 |
-| C160 | [相邻 user 合并下沉到协议转换层](checklist/chat.md#c160) | 改造 |
-| C161 | [Vertex 服务账号支持 Interactions API](checklist/chat.md#c161) | 上游移植 |
+| C160 | [相邻 user 合并下沉到协议转换层](checklist/providers.md#c160) | 改造 |
+| C161 | [Vertex 服务账号支持 Interactions API](checklist/providers.md#c161) | 上游移植 |
 | C162 | [悬浮球阴影缓存 OOM](checklist/chat.md#c162) | 上游移植 |
-| C163 | [发送图片像素上限与 OOM 提示](checklist/chat.md#c163) | 上游移植 |
-| C164 | [连接测试使用模型提供商重写](checklist/chat.md#c164) | 上游移植 |
+| C163 | [发送图片像素上限与 OOM 提示](checklist/providers.md#c163) | 上游移植 |
+| C164 | [连接测试使用模型提供商重写](checklist/providers.md#c164) | 上游移植 |
 | C165 | [Shell 工具 description 作为步骤标题](checklist/chat.md#c165) | 上游移植 |
 | C166 | [通知设置忽略电池优化入口](checklist/platform.md#c166) | 上游移植 |
 | C167 | [终端功能键长按连发](checklist/workspace.md#c167) | 改造 |
 | C168 | [聊天文本选择覆盖](checklist/chat.md#c168) | 改造 |
-| C169 | [图片长边上限对齐 8000](checklist/chat.md#c169) | 上游移植 |
-| C170 | [Gemini XHIGH/MAX 映射](checklist/chat.md#c170) | 上游移植 |
+| C169 | [图片长边上限对齐 8000](checklist/providers.md#c169) | 上游移植 |
+| C170 | [Gemini XHIGH/MAX 映射](checklist/providers.md#c170) | 上游移植 |
 | C171 | [分享与删除会话的草稿边界](checklist/chat.md#c171) | 改造 |
 | C172 | [编辑态草稿持久化](checklist/chat.md#c172) | 改造 |
-| C173 | [Gemini 原生工具 schema 改用 parametersJsonSchema](checklist/chat.md#c173) | 改造 |
-| C174 | [Gemini 工具 schema 全量恢复](checklist/chat.md#c174) | 改造 |
-| C175 | [Google 模型列表对缺字段的容错](checklist/chat.md#c175) | 上游移植 |
+| C173 | [Gemini 原生工具 schema 改用 parametersJsonSchema](checklist/providers.md#c173) | 改造 |
+| C174 | [Gemini 工具 schema 全量恢复](checklist/providers.md#c174) | 改造 |
+| C175 | [Google 模型列表对缺字段的容错](checklist/providers.md#c175) | 上游移植 |
 | C176 | [工作区文件浏览恢复滚动位置](checklist/workspace.md#c176) | 改造 |
-| C177 | [Gemini XHIGH 默认跟随模型能力](checklist/chat.md#c177) | 改造 |
+| C177 | [Gemini XHIGH 默认跟随模型能力，可手动覆盖](checklist/providers.md#c177) | 改造 |
 | C178 | [移除会频繁变化的占位符](checklist/chat.md#c178) | 改造 |
-| C179 | [发布版不再输出对话内容日志](checklist/chat.md#c179) | 上游移植 |
+| C179 | [发布版不再输出对话内容日志](checklist/providers.md#c179) | 上游移植 |
 | C180 | [修复落单代理字符导致会话打不开](checklist/data.md#c180) | 上游移植 |
 | C181 | [修复音量键翻页失效](checklist/chat.md#c181) | 上游移植 |
 | C182 | [修复助手页文本选择手柄浮层](checklist/chat.md#c182) | 上游移植 |
-| C183 | [修复百灵误匹配并新增 Thinking Machines 图标](checklist/chat.md#c183) | 上游移植 |
-| C184 | [新增 Kimi 搜索服务](checklist/chat.md#c184) | 上游移植 |
+| C183 | [修复百灵误匹配并新增 Thinking Machines 图标](checklist/providers.md#c183) | 上游移植 |
+| C184 | [新增 Kimi 搜索服务](checklist/providers.md#c184) | 上游移植 |
 | C185 | [工作区文件元数据不被长路径挤掉](checklist/workspace.md#c185) | 修复 |
 | C186 | [数据库损坏不删库与 FTS 索引重建](checklist/data.md#c186) | 上游移植 |
 | C187 | [大段系统提示词切后台闪退修复](checklist/chat.md#c187) | 上游移植 |
-| C188 | [大段 Custom JS 与 JSON body 编辑修复](checklist/chat.md#c188) | 上游移植 |
-| C189 | [翻译目标语言改用英文语言名](checklist/chat.md#c189) | 上游移植 |
-| C190 | [Codex 客户端版本升到 0.177.4](checklist/chat.md#c190) | 上游移植 |
+| C188 | [大段 Custom JS 与 JSON body 编辑修复](checklist/providers.md#c188) | 上游移植 |
+| C189 | [翻译目标语言改用英文语言名](checklist/providers.md#c189) | 上游移植 |
+| C190 | [Codex 客户端版本升到 0.177.4](checklist/providers.md#c190) | 上游移植 |
 | C191 | [升级 proot 并修复 /tmp 粘滞位](checklist/workspace.md#c191) | 上游移植 |
 | C192 | [月日日期按语言骨架显示](checklist/chat.md#c192) | 上游移植 |
 | C193 | [工作区文件页新建文件夹与多选导入](checklist/workspace.md#c193) | 上游移植 |
-| C194 | [MIMO 默认余额查询](checklist/chat.md#c194) | 上游移植 |
+| C194 | [MIMO 默认余额查询](checklist/providers.md#c194) | 上游移植 |
 | C195 | [TalkBack 英文标签本地化](checklist/chat.md#c195) | 上游移植 |
 | C196 | [重试记录可关闭](checklist/chat.md#c196) | 修复 |
 | C197 | [通知栏小图标水平镜像](checklist/platform.md#c197) | 改造 |
 | C198 | [WebView 渲染进程崩溃不闪退](checklist/chat.md#c198) | 上游移植 |
 | C199 | [切换界面时键盘残留](checklist/chat.md#c199) | 上游移植 |
-| C200 | [逗号小数点语言的数值设置](checklist/chat.md#c200) | 上游移植 |
+| C200 | [逗号小数点语言的数值设置](checklist/providers.md#c200) | 上游移植 |
 | C201 | [块级公式可选中复制与 bettertext 升级](checklist/chat.md#c201) | 上游移植 |
 | C202 | [skill-creator 只写本地工作区技能](checklist/chat.md#c202) | 上游移植 |
 | C203 | [长对话请求体与消息保存内存优化](checklist/chat.md#c203) | 上游移植 |
-| C204 | [OpenRouter 余额核实 429 窄重试](checklist/chat.md#c204) | 上游移植 |
+| C204 | [OpenRouter 余额核实 429 窄重试](checklist/providers.md#c204) | 上游移植 |
 | C205 | [MCP OAuth 地址变化清理与授权中止](checklist/workspace.md#c205) | 上游移植 |
 | C206 | [Diff 视图 VS Code 风格行号与自动换行](checklist/chat.md#c206) | 新增 |
 | C207 | [记忆导出与导入](checklist/data.md#c207) | 上游移植 |
-| C208 | [DeepSeek 置顶](checklist/chat.md#c208) | 上游移植 |
-| C209 | [提供商列表按类别筛选](checklist/chat.md#c209) | 上游移植 |
+| C208 | [DeepSeek 置顶](checklist/providers.md#c208) | 上游移植 |
+| C209 | [提供商列表按类别筛选](checklist/providers.md#c209) | 上游移植 |
 | C210 | [MCP 标题改为连接器](checklist/platform.md#c210) | 上游移植 |
-| C211 | [新增 AnySearch 搜索服务](checklist/chat.md#c211) | 上游移植 |
+| C211 | [新增 AnySearch 搜索服务](checklist/providers.md#c211) | 上游移植 |
 | C212 | [工作区路径规范化与免审批边界修复](checklist/workspace.md#c212) | 修复 |
 | C213 | [工作区预览 WebView 虚拟域名拦截与文件访问收敛](checklist/workspace.md#c213) | 修复 |
 | C214 | [Web 文件路由目录白名单与移除全通 CORS](checklist/platform.md#c214) | 修复 |
 | C215 | [官方兼容导出过滤 Kimi 搜索配置](checklist/data.md#c215) | 修复 |
 | C216 | [中断生成按消息 ID 结算 step 与半截工具边界](checklist/chat.md#c216) | 修复 |
-| C217 | [Claude 跳过无签名 thinking 块与空尾 step 投影修复](checklist/chat.md#c217) | 修复 |
+| C217 | [Claude 跳过无签名 thinking 块与空尾 step 投影修复](checklist/providers.md#c217) | 修复 |
 | C218 | [结构性编辑原子校验非生成态](checklist/chat.md#c218) | 修复 |
 | C219 | [stopGeneration 经 withSession 释放未加载会话](checklist/chat.md#c219) | 修复 |
 | C220 | [重试 step 0 首包前失败回滚原失败消息](checklist/chat.md#c220) | 修复 |
@@ -235,12 +235,13 @@ C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下
 
 ## 明细
 
-明细按领域分文件，文件内按编号顺序排列；每个顶层编号小节前有 `<a id="cN"></a>` 锚点，索引直接跳到对应小节。
+明细按领域分文件，文件内按编号顺序排列；每个顶层编号小节前有 `<a id="cN"></a>` 锚点，索引直接跳到对应小节。具体编号归属以上方索引表为唯一真源。
 
-| 文件 | 领域 | 覆盖 |
+| 文件 | 领域 | 范围 |
 | --- | --- | --- |
-| [removals.md](checklist/removals.md) | 移除与清理 | C1 至 C6、C8 至 C9、C13 至 C16、C54、C64、C95 至 C96、C157、C159 |
-| [data.md](checklist/data.md) | 数据、备份与附件 | C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226 至 C228 |
-| [chat.md](checklist/chat.md) | 聊天、上下文与模型 | C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187、C188、C189、C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C220 |
-| [platform.md](checklist/platform.md) | 平台、构建与品牌 | C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C153、C155、C166、C197、C210、C214、C221 |
-| [workspace.md](checklist/workspace.md) | 工作区与 MCP | C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 至 C225 |
+| [removals.md](checklist/removals.md) | 移除与清理 | 相对上游移除的功能、推广与冗余代码 |
+| [data.md](checklist/data.md) | 数据、备份与附件 | 数据库、备份导入/导出、附件去重、OCR 派生与记忆迁移 |
+| [chat.md](checklist/chat.md) | 聊天、上下文与渲染 | 聊天界面、Markdown/SVG/Diff 渲染、上下文压缩、草稿队列、step 生成与重试 |
+| [providers.md](checklist/providers.md) | 模型、协议、提供商与搜索 | 提供商与模型列表、协议适配、缓存断点、思考签名、搜索服务与请求日志 |
+| [platform.md](checklist/platform.md) | 平台、构建与品牌 | 包名品牌、图标文案、构建 CI、Web 服务、安全模式与系统集成 |
+| [workspace.md](checklist/workspace.md) | 工作区与 MCP | 本地/SSH 工作区、终端、编辑器、预览安全与 MCP（含 stdio 与 OAuth） |

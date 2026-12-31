@@ -1,6 +1,6 @@
 # 明细：数据、备份与附件
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215、C226 至 C228。
+本文件是 [checklist.md](../checklist.md) 的明细，覆盖数据库、备份导出/导入、附件存储、OCR 派生与记忆迁移。
 
 <a id="c10"></a>
 
@@ -8,7 +8,7 @@
 
 - 落点：`ImportExportTab`（官方 RikkaHub 分组里的「从官方 RikkaHub 导入」入口，操作类型用 `BackupOperation.IMPORT_OFFICIAL`，与本地导入共用同一个确认对话框与 `openDocumentLauncher`；分组本身见 C42）；7 个 locale 新增 `backup_page_import_from_official` 与 `backup_page_import_official_desc`
 - 理由：改包名后本应用与官方应用并存，需要一个明确的迁移入口
-- 合并注意：官方备份与本应用的归档格式相同（`settings.json` + `rikka_hub.db` + 附件目录），所以复用同一条 `stageRestore` 流程，入口只负责引导用户先在官方应用里导出备份。`JsonInstant` 开了 `ignoreUnknownKeys`，官方备份里的额外字段不会导致解码失败。本节只管导入方向；反过来的「导出官方兼容备份」是并列的第二个出口，由 C18 落地；C80 之后 v33 的 `usage_record.outcome`、C87 之后 v34 的 `file_derivations` 通过已知裁剪去掉，其它 schema 分叉仍直接失败
+- 合并注意：官方备份与本应用的归档格式相同（`settings.json` + `rikka_hub.db` + 附件目录），所以复用同一条 `stageRestore` 流程，入口只负责引导用户先在官方应用里导出备份。`JsonInstant` 开了 `ignoreUnknownKeys`，官方备份里的额外字段不会导致解码失败。本节只管导入方向；反过来的「导出官方兼容备份」是并列的第二个出口，由 C18 落地；C80 之后 v33 的 `usage_record.outcome`、C87 之后 v34 的 `file_derivations` 与 C142 之后 v35 的复合索引通过已知裁剪/还原处理，其它 schema 分叉仍直接失败
 
 <a id="c11"></a>
 
@@ -24,7 +24,7 @@
 
 - 落点：新增 `data/sync/official/`：`OfficialDatabaseSchema`（14 张表、106 个列、14 个索引、5 个外键、3 处自增）、`OfficialBackupLayout`（归档条目名、为兼容保留的 WAL 侧条目、`launchCount`、四个附件目录与其中两个嵌套目录），以及三个校验测试。配套改动：`BackupManager` 新增 `SETTINGS_ENTRY` 常量并让写入、恢复与 `PendingRestore` 三条路径共用它，另把 `ATTACHMENT_FOLDERS`、`NESTED_ATTACHMENT_FOLDERS`、`LAUNCH_COUNT_KEY` 从 private 放宽到 internal 以便对账
 - 理由：导入器和官方兼容导出都需要一份「官方那侧认识什么」的描述，且不能随我们自己的 Room 定义漂，否则一旦我们改结构，导入器就读不懂官方库
-- 合并注意：快照只描述官方那侧，数据从 `app/schemas/.../32.json` 生成。`message_fts*` 这类由手写 SQL 建的全文索引表不在其中：`AppDatabaseFactory` 打开数据库时只保证表存在，索引内容要靠 `ConversationRepository.rebuildAllIndexes` 重建，所以导入完成后要跑一次重建，否则搜索是空的。快照测试与 `32.json` 逐表、逐列、逐索引、逐外键对账；C80 的 Room 33 只允许已登记的 `usage_record.outcome`，C87 的 Room 34 另允许整张 `file_derivations`，由 `OfficialDatabaseSchemaTest` 校验；布局测试与 `BackupManager`、`DatabaseBackup` 的常量对账；settings 测试钉住官方解码器的 `ignoreUnknownKeys` 行为。官方升级会触发版本断言，我们自己改了归档布局会触发布局断言；自家 schema 与官方分叉后版本那条要重做
+- 合并注意：快照只描述官方那侧，数据从 `app/schemas/.../32.json` 生成。`message_fts*` 这类由手写 SQL 建的全文索引表不在其中：`AppDatabaseFactory` 打开数据库时只保证表存在，索引内容要靠 `ConversationRepository.rebuildAllIndexes` 重建，所以导入完成后要跑一次重建，否则搜索是空的。快照测试与 `32.json` 逐表、逐列、逐索引、逐外键对账；C80 的 `usage_record.outcome`、C87 的 `file_derivations`、C142 的复合索引与 C228 的 `KNOWN_OUR_IDENTITIES` 均由 `OfficialDatabaseSchemaTest` 校验；布局测试与 `BackupManager`、`DatabaseBackup` 的常量对账；settings 测试钉住官方解码器的 `ignoreUnknownKeys` 行为。官方升级会触发版本断言，我们自己改了归档布局会触发布局断言；自家 schema 与官方分叉后版本那条要重做
 
 <a id="c18"></a>
 
@@ -32,7 +32,7 @@
 
 - 落点：新增 `BackupTarget`（`SELF` / `OFFICIAL`）、`OfficialDatabaseCompatibility`（判定我们的库还在不在官方形状上，比较版本与 identity hash，配 `OfficialDatabaseCompatibilityTest`）、`OfficialDatabaseAdapter`（一致时把附件路径改写成官方安装的位置再交出，已知分叉裁剪，其它分叉抛 `OfficialExportUnsupportedException`）；`BackupManager.createBackup` 与 `WebDavSync.prepareBackupFile` 加目标参数，`BackupVM.exportToFile` 透传，只有 `SELF` 会更新备份提醒的时间戳；`ImportExportTab` 加第二个导出入口，落在官方 RikkaHub 分组里（C42），与自家导出的区别在数据库与其中的路径，目标用 `rememberSaveable` 存，避免选择文件期间被回收后退回自家格式；8 个 locale 新增 `backup_page_export_official`、`backup_page_export_official_desc`、`backup_page_export_failed`、`backup_page_export_schema_diverged`；`BackupManagerTest` 补一条官方目标的 androidTest
 - 理由：改结构之后自家备份官方读不了，需要一个能把数据交回官方的出口；它和自家导出并列，不是把现有导出改掉
-- 合并注意：C80 后本仓库 Room 33，C87 后为 Room 34，C142 后为 Room 35；官方 v32 不变。适配层对一致形状改写路径，对已登记的 `usage_record.outcome` 做列裁剪、对 `file_derivations` 做整表 drop，并在 C142 后把 `message_node` 的复合索引换回官方单列索引，其它分叉仍失败。失败是刻意的，静默产出官方打不开的备份要等到恢复时才发现；分叉走单独的提示文案，技术原因只进日志。导出失败时会尝试删掉选择位置时建出的空文档，尽量不留 0 字节文件（删除本身可能被 provider 拒绝，是 best-effort）。`settings.json` 不裁字段，官方解码器的 `ignoreUnknownKeys` 会忽略多余字段，这一点由 `OfficialSettingsCompatibilityTest` 钉住；但官方不认识的枚举值它吞不掉，所以官方出口会把工作区选项去掉（C29）。WebDAV 出口暂时只产出 `SELF` 格式。上游若改 `createBackup` 的签名或备份页的导出分组，第二个入口要跟着调整。消息 JSON 的 `steps`/`callComplete` 依赖官方解码器的 `ignoreUnknownKeys` 容忍，上游 `ref` 的 `JsonInstant` 已开启；官方 3.1.1 已用普通消息与带 steps 两份样本确认容忍，不做 JSON 投影兜底，见 [`backup/acceptance.md`](../backup/acceptance.md) 的「B1 官方兼容样本」。
+- 合并注意：C80 后本仓库 Room 33，C87 后为 Room 34，C142 后为 Room 35；官方 v32 不变。适配层对一致形状改写路径，对已登记的 `usage_record.outcome` 做列裁剪、对 `file_derivations` 做整表 drop，并在 C142 后把 `message_node` 的复合索引换回官方单列索引，其它分叉仍失败。失败是刻意的，静默产出官方打不开的备份要等到恢复时才发现；分叉走单独的提示文案，技术原因只进日志。导出失败时会尝试删掉选择位置时建出的空文档，尽量不留 0 字节文件（删除本身可能被 provider 拒绝，是 best-effort）。`settings.json` 不裁普通新增字段，官方解码器的 `ignoreUnknownKeys` 会忽略多余字段，这一点由 `OfficialSettingsCompatibilityTest` 钉住；但官方不认识的枚举值与多态子类它吞不掉，因此 `OfficialSettings.forOfficialExport()` 会统一处理工作区选项（C29/C158）、`NOTSET -> OFF`（C86）、stdio MCP（C111/C123）及 Kimi/AnySearch 搜索子类（C211/C215）。WebDAV 出口暂时只产出 `SELF` 格式。上游若改 `createBackup` 的签名或备份页的导出分组，第二个入口要跟着调整。消息 JSON 的 `steps`/`callComplete` 依赖官方解码器的 `ignoreUnknownKeys` 容忍，上游 `ref` 的 `JsonInstant` 已开启；官方 3.1.1 已用普通消息与带 steps 两份样本确认容忍，不做 JSON 投影兜底，详见 [`backup/acceptance.md`](../backup/acceptance.md)。
 
 <a id="c19"></a>
 
@@ -40,7 +40,7 @@
 
 - 落点：`PendingRestore.buildEntries` 与新增的 `buildRemovalEntries`（对归档里实际存在的附件目录，为 live 上有、payload 里没有的文件合成 `install = false` 的删除条目，复用现有 journal 与 rollback；只在数据库也一起替换时才做）；新增 `ImportedBackupArchive`（原子写入 `noBackupFilesDir/imported-backups/`，`stageRestore` 成功后才归档）；`WebDavSync.restoreFromBackupFile` 接上归档；`PendingRestoreTest` 补五条、新增 `ImportedBackupArchiveTest` 五条
 - 理由：导入官方备份时附件是合并不是替换，目标目录里多出来的文件永远留着，启动时 `syncManagedFiles` 还会把它们重新登记进 `managed_files`，技能目录里的旧技能也会被扫到；另外导入完原始 zip 就没了，写坏数据没有回退来源
-- 合并注意：删除条目只用文件级条目，不做目录级 rename：journal 与 rollback 都按路径记录单个文件，目录条目得为它们另加一套状态。`install = false` 的条目让 apply 把目标移进 `originals/`、rollback 再移回来，现有 journal 一行都不用改。只导附件时保持叠加语义，因为现有库还引用着 live 上的文件；导入现在必须带数据库（C40），这条分支只剩更早版本留下的 pending 目录会走到。空目录无法表达、`upload`/`fonts` 的平铺与递归不对称，都记在 [`backup/README.md`](../backup/README.md) 的已知限制里。归档放 `noBackupFilesDir` 而不是 `filesDir`，后者整个目录被 web 路由暴露
+- 合并注意：删除条目只用文件级条目，不做目录级 rename：journal 与 rollback 都按路径记录单个文件，目录条目得为它们另加一套状态。`install = false` 的条目让 apply 把目标移进 `originals/`、rollback 再移回来，现有 journal 一行都不用改。只导附件时保持叠加语义，因为现有库还引用着 live 上的文件；导入现在必须带数据库（C40），这条分支只剩更早版本留下的 pending 目录会走到。空目录无法表达、`upload`/`fonts` 的平铺与递归不对称，都记在 [`backup/README.md`](../backup/README.md) 的已知限制里。归档放 `noBackupFilesDir` 而不是 `filesDir`，与业务附件隔离并排除出 Android 自动备份（C214 起 Web 路由也已收窄为公开附件白名单目录）
 
 <a id="c20"></a>
 
@@ -128,7 +128,7 @@
 
 - 落点：新增 `data/sync/official/OfficialExportPaths.kt`（纯函数，推导要替换的前缀对：本安装实际的 files 目录，加上 `/data/user/<用户号>/<包名>/files/` 与 `/data/data/<包名>/files/` 两种规范形态，用户号从路径里取；另带 `LIKE` 模式的字面量转义）与 `OfficialExportPathsTest` 十条 JVM 用例；`OfficialDatabaseAdapter.adaptForOfficial` 增加 `attachmentPrefixRewrites`，一致性校验之后逐表逐列对 TEXT 列做前缀 `REPLACE`（一个事务、`LIKE` 模式转义、写完确认没有残留副文件），产出改写过的库副本（没有要改的就返回原快照）；`BackupManager.createBackup` 用这份前缀对改写库，settings 走 `OfficialUrlRewriter.rewriteEmbedded`；`OFFICIAL_APPLICATION_ID` 常量放在 official 包里；`OfficialUrlRewriter` 的 KDoc 改成方向中立（导入与导出共用）；`BackupManagerTest` 补三条用例（消息里的附件、settings 里的头像、官方归档回灌本应用），每条都同时断言自家出口不改或回灌后换回本机路径
 - 理由：官方客户端恢复只把附件搬进自己的 files 目录，不会改库与设置里的路径。我们导出的库里消息附件可能是相对形态（C36），设置与旧行仍是本应用的绝对 `file://`，不换的话装过去之后图片、文档、头像会断
-- 合并注意：改写只在 OFFICIAL 目标发生，自家出口一行不动。官方包名写死在 `OFFICIAL_APPLICATION_ID`，官方换 applicationId 时要跟着改。消息库里新写的相对形态（C36）也会在导出时换成官方安装的绝对位置。这条只解决路径；schema 分叉后的裁表裁列在 C80 已对 `usage_record.outcome` 做了已知裁剪，其它分叉仍待实现；官方客户端实际恢复一遍仍是人工闸门
+- 合并注意：改写只在 OFFICIAL 目标发生，自家出口一行不动。官方包名写死在 `OFFICIAL_APPLICATION_ID`，官方换 applicationId 时要跟着改。消息库里新写的相对形态（C36）也会在导出时换成官方安装的绝对位置。这条只解决路径；schema 分叉后的裁表裁列与索引还原已由 C80（`usage_record.outcome`）、C87（`file_derivations`）与 C142（`message_node` 复合索引）处理，其它分叉仍显式失败；官方客户端实际恢复一遍仍是人工闸门
 
 <a id="c31"></a>
 
@@ -136,7 +136,7 @@
 
 - 落点：新增 `data/files/ChatDraftStore.kt`（一个会话一个 JSON，先写临时文件再原子替换、临时名带随机后缀，坏文件当作没有草稿，空草稿删文件，读写都在 IO 上，另有 `deleteOrphans` 与给抽屉用的 `conversationIds`）与 `ChatDraftStoreTest` 二十条 JVM 用例；`RepositoryModule` 注册实例并把目录指到 `noBackupFilesDir/chat-drafts`；`ChatVM` 加构造参数（`ViewModelModule` 接线），`init` 里先恢复再观察输入变化（`snapshotFlow` 加 500ms 防抖，编辑历史消息期间也照常写盘（C172）），另有一段观察编辑状态的转变、编辑结束立刻把编辑前的内容放回输入框；`onCleared` 补一次写盘（C171 起交给 `AppScope` 异步完成），编辑中被销毁时留的是编辑态与 parked 的原输入（C172）；新增 `ChatEditDraft` 收起暂存的放回规则，`ChatEditDraftTest` 十一条 JVM 用例钉住，`ChatVM.beginEditingMessage` 进编辑前把草稿交给它，并另起一次写盘（不等防抖），`ChatPage` 的编辑入口改为调它；`ChatService.deleteConversation` 顺手删草稿（没落过库的新会话也要覆盖），`ConversationRepository.getConversationIds` 交给 `RikkaHubApp` 启动时清理；抽屉的会话项上标出还有草稿的会话（`ChatDrawerVM` 持有一份 id 集合，打开抽屉与切换会话时刷新），8 个 locale 新增 `chat_page_has_draft`；`ui/hooks/SharedPreferences` 新增 `readLastConversationId` 与 `writeLastConversationId`，启动页、`ChatVM`、`RikkaHubApp` 清理与 `SafeModeActivity` 共用
 - 理由：输入框内容只在 ViewModel 里，进程一死就没了，附件引用也跟着消失；将来做附件清理时，草稿里的引用必须能被扫描到
-- 合并注意：草稿是文件不是表，不动 Room schema，官方兼容导出不受影响；放 `noBackupFilesDir` 是因为 `filesDir` 整个目录被 web 路由暴露，草稿也不进备份。C172 起草稿会记正在编辑哪条消息、原 parts 和进编辑前的 parked 输入；编辑期间也写盘。清理的保留集是「库里的会话 + 上次打开的会话」：新建会话的 id 只在内存里，没发消息就退进程时库里查不到它，但关掉「启动新建会话」时下次启动会直接打开它，所以不能按「不在库里」删。编辑结束后草稿立刻放回输入框（不等防抖），放回时输入框不是空的话不覆盖，以用户新写的内容为准；删除会话会一起删草稿，撤销删除不会恢复草稿，从别的页面删掉还停在聊天页上的会话后，C171 会通知页面清空输入并停写草稿；页面之后继续输入会重新允许写盘，撤销删除本身不恢复已删草稿，这个 id 仍是「上次打开的会话」时启动清理会留着它。防抖窗口内进程被杀丢的是最后一次停顿之后的内容；附件清理（C32）靠草稿与 `LiveAttachmentReferences` 保住输入框里的附件，两个都不在了这层引用才消失。抽屉里的草稿标记只在打开抽屉与切换会话时刷新，不是实时订阅，清掉草稿后标记要等下次刷新才消失；`conversationIds` 只看文件名，坏掉的草稿也会列出，打开会话时发现没有内容，下一次刷新标记就没了。`ChatVM`、`ChatService`、`ChatDrawer` 与 `RouteActivity` 都是上游热区，合并时按本行复核
+- 合并注意：草稿是文件不是表，不动 Room schema，官方兼容导出不受影响；放 `noBackupFilesDir` 以便与业务附件隔离且不随备份/自动备份走（C214 起 Web 路由也已收窄为公开附件白名单目录）。C172 起草稿会记正在编辑哪条消息、原 parts 和进编辑前的 parked 输入；编辑期间也写盘。清理的保留集是「库里的会话 + 上次打开的会话」：新建会话的 id 只在内存里，没发消息就退进程时库里查不到它，但关掉「启动新建会话」时下次启动会直接打开它，所以不能按「不在库里」删。编辑结束后草稿立刻放回输入框（不等防抖），放回时输入框不是空的话不覆盖，以用户新写的内容为准；删除会话会一起删草稿，撤销删除不会恢复草稿，从别的页面删掉还停在聊天页上的会话后，C171 会通知页面清空输入并停写草稿；页面之后继续输入会重新允许写盘，撤销删除本身不恢复已删草稿，这个 id 仍是「上次打开的会话」时启动清理会留着它。防抖窗口内进程被杀丢的是最后一次停顿之后的内容；附件清理（C32）靠草稿与 `LiveAttachmentReferences` 保住输入框里的附件，两个都不在了这层引用才消失。抽屉里的草稿标记只在打开抽屉与切换会话时刷新，不是实时订阅，清掉草稿后标记要等下次刷新才消失；`conversationIds` 只看文件名，坏掉的草稿也会列出，打开会话时发现没有内容，下一次刷新标记就没了。`ChatVM`、`ChatService`、`ChatDrawer` 与 `RouteActivity` 都是上游热区，合并时按本行复核
 
 <a id="c32"></a>
 
@@ -209,7 +209,7 @@
 
 - 落点：`UsageRecordEntity` 增加 `outcome`（`UsageOutcome.SUCCESS/FAILED/CANCELLED/UNKNOWN`），默认 `UNKNOWN`；Room 32 到 33 的 `Migration_32_33` 加列，`AppDatabase` 升到 33，`AppDatabaseFactory` 注册迁移。`UsageRecorder` 在 `generateText` 成功、流式正常结束、流式异常和取消时分别写 SUCCESS/FAILED/CANCELLED；流中途已收到的 usage 仍按 `finally` 记下。`UsageRecordDAO.getTotals` 增加只统计非 FAILED/CANCELLED 的 `cachePromptTokens`/`cacheCachedTokens`，总成本仍含所有行；统计页缓存命中率改用这两个字段，`-` 仍然处理 0 分母。官方兼容导出的 C18 裁剪落地：`OfficialSchemaTrimmer` 识别 `usage_record.outcome` 这一处已知额外列，重建表去掉该列、写回官方 v32 identity，`OfficialDatabaseAdapter` 在导出时裁剪；`OfficialDatabaseReader` 允许当前 Room 33 按 v32 快照读取并忽略已知额外列；`OfficialForeignAttachmentPaths` 对 33 也按 v32 快照探测；`OfficialDatabaseSchema` 增加 `ROOM_VERSION=33`、`ROOM_IDENTITY_HASH` 和 `KNOWN_EXTRA_COLUMNS`。
 - 理由：`usage_record` 原来每次尝试一行但没有成功/失败状态，失败和取消的部分 usage 会混进缓存命中率；C80 保留失败成本，只让成功/未知进入缓存率，失败和取消都排除。Room 升版后官方兼容导出本来会因 schema 分叉失败，C80 只对已经明确登记的 `usage_record.outcome` 做裁剪，其它分叉仍然直接失败。
-- 合并注意：`outcome` 是带默认值的 Room 字段，旧数据迁移为 UNKNOWN，迁移前的历史行仍按未知计入缓存率；`generateText` 抛错时没有 usage 可记，流式异常、取消、下游处理失败和流空闲超时才会带部分 usage；下游处理失败按 SUCCESS 记，空闲超时按 FAILED 记；空回复在 provider 层是成功请求，仍记 SUCCESS，是否重试由 AgentLoop 的 `EMPTY_RESPONSE` 决定；失败 attempt 的 attempt/retryId 没有单独落列，P3 的“或等价字段”按 outcome 收口；消息卡片仍只显示成功 attempt 的 usage。官方裁剪只处理 `usage_record.outcome`；C87 后另登记并 drop `file_derivations` 整张表，只按表名和列名判断、不重建外键、硬编码官方 v32；其它表/列分叉仍抛 `OfficialExportUnsupportedException`，官方升版时要同步 `OfficialDatabaseSchema.VERSION`/identity 和 trimmer；`OfficialDatabaseSchema.ROOM_VERSION`/`ROOM_IDENTITY_HASH` 随下次 Room 升级同步更新。32 到 33 是单向迁移，没有降级迁移；回退到 C80 前的构建时 Room 会拒绝打开 checkpoint 后的 v33 库，需要先保留迁移前的 v32 数据库副本或继续使用新构建。恢复判定改用 Room 版本 34：v32 官方/旧自家库走迁移链，同版本但 identity 未知且没有官方快照直接拒绝；Convert 分支只在 Room 版本等于官方快照时可达，planner 单测用 v32 覆盖。不改 Settings、备份格式或 `core/ai/`。
+- 合并注意：`outcome` 是带默认值的 Room 字段，旧数据迁移为 UNKNOWN，迁移前的历史行仍按未知计入缓存率；`generateText` 抛错时没有 usage 可记，流式异常、取消、下游处理失败和流空闲超时才会带部分 usage；下游处理失败按 SUCCESS 记，空闲超时按 FAILED 记；空回复在 provider 层是成功请求，仍记 SUCCESS，是否重试由 AgentLoop 的 `EMPTY_RESPONSE` 决定；失败 attempt 的 attempt/retryId 没有单独落列，P3 的“或等价字段”按 outcome 收口；消息卡片仍只显示成功 attempt 的 usage。官方裁剪除 `usage_record.outcome` 外，C87 另登记并 drop `file_derivations` 整张表，C142 另还原 `message_node` 官方单列索引，只按表名和列名判断、不重建外键、硬编码官方 v32；其它表/列分叉仍抛 `OfficialExportUnsupportedException`，官方升版时要同步 `OfficialDatabaseSchema.VERSION`/identity 和 trimmer；`OfficialDatabaseSchema.ROOM_VERSION`/`ROOM_IDENTITY_HASH`/`KNOWN_OUR_IDENTITIES`（C228）随 Room 升级同步更新。32 到 33 是单向迁移，没有降级迁移；回退到 C80 前的构建时 Room 会拒绝打开 checkpoint 后的 v33 库，需要先保留迁移前的 v32 数据库副本或继续使用新构建。恢复判定使用当前 `ROOM_VERSION`（现 v35）：v32 官方/旧自家库走迁移链（带外来路径时经 C25/C228 转入转换器），同版本但 identity 未知且没有官方快照直接拒绝；Convert 分支只在 Room 版本等于官方快照时可达，planner 单测用 v32 覆盖。不改 Settings、备份格式或 `core/ai/`。
 - 测试：`UsageRecorderTest` 覆盖生成成功、流式成功、取消、异常、下游处理失败、流空闲超时六种 outcome 和部分 usage；`UsageRecordDAOTest` 覆盖总成本含 FAILED/CANCELLED、缓存字段排除两者；`Migration_32_33_Test` 覆盖旧行默认 UNKNOWN 和新行默认；`LiveDatabaseMigrationTest` 在设备上把真实 app 库迁到当前 Room 版本；`OfficialDatabaseSchemaTest` 校验当前版本的额外列/额外表与 identity 已登记；`OfficialDatabaseReaderTest`/`WriterTest`/`SampleAcceptanceTest` 用 v33 读取并按 v32 快照写出；`OfficialSchemaTrimmerTest` 带 usage 行验证裁剪保留行数与 token、identity 写回和未登记额外列拒绝；全量 `:app:testGithubDebugUnitTest` 791 条，7 条既有 Windows 失败未变；`:ai:testDebugUnitTest` 324 条未变；assemble、spotless、markdownlint 通过。设备数据：`data.sync` 53 条全部通过（含官方导出裁剪、带行 trim 和未登记额外列拒绝）；数据库迁移/DAO/live 4 条通过；真实 app 库迁到 v33，仍 168 会话、61 个 upload 文件、476 条 usage 全部 UNKNOWN；官方兼容出口的 v33 快照被裁成 v32 后能被本仓库 v32 快照读取，官方 3.1.1 手动恢复未重跑。
 
 <a id="c87"></a>
@@ -255,7 +255,7 @@
 
 - 落点：`FileDerivationDAO` 增加 `clearGenerated()`，`BackupManager.stageDatabase` 恢复时只清 `edited=0`；`UploadNames.rewriteManagedFiles` 在合并同内容文件、删除落选 `managed_files` 行之前，把落选行的 `edited=1` 派生文本 `INSERT OR IGNORE` 挂到保留行；`OfficialDatabaseConverter` 对同版本外来路径转换也按原 `file_id` 补回手改行。
 - 理由：手改 OCR 是用户内容，不是可重新生成的缓存；整表清空会让恢复后的附件丢掉手工修正。自动行仍可重新识别，不需要保留。
-- 合并注意：保留行已有同 producer 的手改时保留保留行，不覆盖；落选手改行随后显式删除，避免外键未开启时留下孤儿。同版本外来路径转换会由 `OfficialDatabaseConverter` 按原 `file_id` 补回手改行，再做 UploadNames 合并。官方导出仍 drop 整张表，手改文本不随官方备份保留。恢复后首次发送会重新识别自动行，但手改行继续覆盖。
+- 合并注意：保留行已有同 producer 的手改时保留保留行，不覆盖；落选手改行随后显式删除，避免外键未开启时留下孤儿。同版本及自家历史版本（C228 起覆盖 v33/v34/v35）外来路径转换会由 `OfficialDatabaseConverter` 按原 `file_id` 补回手改行，再做 UploadNames 合并。官方导出仍 drop 整张表，手改文本不随官方备份保留。恢复后首次发送会重新识别自动行，但手改行继续覆盖。
 - 测试：`BackupManagerTest`（开发机）覆盖自动行清空、手改行保留，两份同内容上传合并后只保留落选行的手改文本，以及同版本外来路径转换后手改行仍在；`connectedGithubDebugAndroidTest` 通过。
 
 <a id="c142"></a>
@@ -264,8 +264,8 @@
 
 - 落点：`MessageNodeEntity` 的索引从 `conversation_id` 改为 `(conversation_id, node_index)`；`AppDatabase` 版本升到 35，新增并注册 `Migration_34_35`（只建复合索引、删旧单列索引，不重建表），Room 生成 `app/schemas/.../35.json`；新增 `Migration_34_35_Test` 验证旧索引被替换为复合索引。来源是上游 `c1c3c4d1`。
 - 理由：按会话加载消息时按 `node_index` 排序分页，只有 `conversation_id` 索引时每页都要把整个会话的行取出来排序，几千条消息的会话打开会明显变慢；复合索引仍以 `conversation_id` 开头，外键和按会话查询照常可用。
-- 合并注意：本分支的 schema 33 已被 `usage_record.outcome` 占用，不能直接套上游的 32→33 迁移，所以另起 34→35；这是纯索引迁移，不改表数据，也不能用 AutoMigration（Room 会重建整张 `message_node`）。官方兼容导出只按表/列判断分叉，索引差异不在 `canReadAsV32` 检查里，所以 `OfficialSchemaTrimmer.trim` 会额外把复合索引换回官方单列索引，避免导出库带着自定义索引冒充官方库；官方客户端上的导出验收已在 2026-11-21 复验，见 [`backup/acceptance.md`](../backup/acceptance.md)。
-- 测试：`:app:kspGithubDebugKotlin` 生成 35.json，`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin` 通过；设备上执行 `:app:connectedGithubDebugAndroidTest` 的 `Migration_34_35_Test` 通过，确认旧索引被替换为复合索引；`OfficialSchemaTrimmerTest` 增加断言，导出后 `message_node` 只有官方单列索引；2026-11-21 在 K60 上走真实导出出口复验：导出库 `user_version` 32、identity 是官方 v32 值、`message_node` 只有 `index_message_node_conversation_id`，官方 RikkaHub 3.1.1 恢复后计数与导出一致，会话里的测试图片正常显示。
+- 合并注意：本分支的 schema 33 已被 `usage_record.outcome` 占用，不能直接套上游的 32→33 迁移，所以另起 34→35；这是纯索引迁移，不改表数据，也不能用 AutoMigration（Room 会重建整张 `message_node`）。官方兼容导出只按表/列判断分叉，索引差异不在 `canReadAsV32` 检查里，所以 `OfficialSchemaTrimmer.trim` 会额外把复合索引换回官方单列索引，避免导出库带着自定义索引冒充官方库；官方客户端上的导出验收标准见 [`backup/acceptance.md`](../backup/acceptance.md)。
+- 测试：`:app:kspGithubDebugKotlin` 生成 35.json，`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin` 通过；设备上执行 `:app:connectedGithubDebugAndroidTest` 的 `Migration_34_35_Test` 通过，确认旧索引被替换为复合索引；`OfficialSchemaTrimmerTest` 增加断言，导出后 `message_node` 只有官方单列索引；2026-11-21 在测试机上走真实导出出口复验：导出库 `user_version` 32、identity 是官方 v32 值、`message_node` 只有 `index_message_node_conversation_id`，官方 RikkaHub 3.1.1 恢复后计数与导出一致，会话里的测试图片正常显示。
 
 <a id="c158"></a>
 
@@ -273,8 +273,8 @@
 
 - 落点：`WebDavConfig.workspaceIds: List<String>?`，null 表示全部，旧设置解码为 null；`WorkspaceBackupSelection.kt` 的 `toggleWorkspaceSelection`/`effectiveWorkspaceIds` 负责把显式全选归一成 null、把选择与现存 id 求交。本地导出用 `BackupVM.localWorkspaceIds`（null 全部，接 `WorkspaceRepository` 后只列 `localFiles` 的工作区），WebDAV 页把选择写进配置；`BackupManager.createBackup` 新增 `workspaceIds` 参数，`collectWorkspaceFiles` 按 id 过滤。恢复侧 `BackupManager.stageRestore` 返回 `RestoreStagingInfo`：`stageDatabase` 读出本机工作区，和本次计划恢复的工作区条目 root 对比；本次勾选恢复工作区文件且归档至少带了一个条目时，把没有文件的工作区列进 `BackupDialog` 的恢复提示，安全模式导入也接住了这个返回值。官方出口把 `workspaceIds` 置 null。新增 7 条文案（多选标题、全选提示、默认全选、空列表、未选择警告、导出专用说明、恢复缺文件提示）。
 - 理由：工作区可能很大，之前只有全局开关，导出前应该能只挑需要的；备份里没有文件的工作区恢复后仍然存在，本机已有文件不会被清掉。
-- 合并注意：数据库与设置始终全量导出，选择只影响导出；本地页的「Workspaces」总开关仍控制导入是否恢复工作区文件，具体工作区多选只作用于导出。显式选择覆盖全部现存工作区时归一成 null，之后新建的工作区默认包含；只选一部分时，新建工作区要重新勾选。归档里完全没有工作区条目、或本次导入没勾恢复工作区文件时都不提示缺文件。恢复是叠加语义，不会清掉本机已有文件。官方兼容出口仍不打包工作区。S3 备份已在 C9 移除，本项只覆盖本地与 WebDAV。`workspaceIds` 是带默认 null 的新 Settings 字段，旧设置与旧备份解码行为不变，验收记录见 [`backup/acceptance.md`](../backup/acceptance.md) 的「2026-11-22 C158 重跑」。
-- 测试：`BackupWorkspaceSelectionTest` 11 条（全选、显式选择、空选择、全选归一、过期 id、缺文件提示、WebDAV 配置默认与往返）；`BackupManagerTest` 新增 4 条（按选择打包、恢复提示、没勾恢复工作区不提示、归档没有条目不提示）；`:app:testGithubDebugUnitTest`（JBR 21）、`:ai:testDebugUnitTest`、`spotlessCheck`、markdownlint 通过；K60 上跑 `data.sync` 设备包，点验本地与 WebDAV 页的默认全选、一个都不选的警告和全选按钮，并按 `backup/acceptance.md` 补跑官方 RikkaHub 3.1.1 手动恢复。
+- 合并注意：数据库与设置始终全量导出，选择只影响导出；本地页的「Workspaces」总开关仍控制导入是否恢复工作区文件，具体工作区多选只作用于导出。显式选择覆盖全部现存工作区时归一成 null，之后新建的工作区默认包含；只选一部分时，新建工作区要重新勾选。归档里完全没有工作区条目、或本次导入没勾恢复工作区文件时都不提示缺文件。恢复是叠加语义，不会清掉本机已有文件。官方兼容出口仍不打包工作区。S3 备份已在 C9 移除，本项只覆盖本地与 WebDAV。`workspaceIds` 是带默认 null 的新 Settings 字段，旧设置与旧备份解码行为不变，验收标准见 [`backup/acceptance.md`](../backup/acceptance.md)。
+- 测试：`BackupWorkspaceSelectionTest` 11 条（全选、显式选择、空选择、全选归一、过期 id、缺文件提示、WebDAV 配置默认与往返）；`BackupManagerTest` 新增 4 条（按选择打包、恢复提示、没勾恢复工作区不提示、归档没有条目不提示）；`:app:testGithubDebugUnitTest`（JBR 21）、`:ai:testDebugUnitTest`、`spotlessCheck`、markdownlint 通过；测试机上跑 `data.sync` 设备包，点验本地与 WebDAV 页的默认全选、一个都不选的警告和全选按钮，并按 `backup/acceptance.md` 补跑官方 RikkaHub 3.1.1 手动恢复。
 
 <a id="c180"></a>
 
@@ -284,7 +284,7 @@
 - 落点：新增 `utils/SurrogateUtils.kt` 的 `replaceLoneSurrogates()`/`splitSqliteMergedSurrogates()`；`ConversationRepository` 在写消息节点、对话建议、会话配置和收藏预览前替换落单代理字符，`loadMessageNodes` 改用 `decodeNodeMessages`，解析失败时先尝试还原被 SQLite 吞掉的引号/反斜杠，仍失败则跳过该节点；`MessageFtsManager` 的索引文本同样先替换；`NodeFavoriteAdapter` 的 `metaJson` 同步。新增 `SurrogateUtilsTest` 和适配本地构造参数的 `ConversationRepositoryLoneSurrogateTest`。
 - 理由：SQLite 把 UTF-16 转 UTF-8 时不校验代理对，落单代理字符会和下一个字符拼成补充平面字符，可能吞掉 JSON 的引号或反斜杠，存进去的节点无法解析，打开会话必崩。
 - 合并注意：本分支的 `ConversationRepository` 用 `AttachmentUrlStorage.toStoredJson`/`toMemoryJson` 包装附件地址，不能直接套上游 helper；`decodeNodeMessages` 先对原始 `entity.messages` 做 `splitSqliteMergedSurrogates()`，再走 `toMemoryJson`，写入侧在 `toStoredJson` 之前替换。instrumented test 的构造参数已改成 `messageFtsManager` + `attachmentFilesDirUri`，不是上游的 `filesManager`。FTS 文本替换是为了避免每次保存都重建索引；数据库 schema 不变。与上游一致，解析失败且无法修复的节点在本次加载中被跳过；后续 `updateConversation` 会先删再重插当前节点列表，因此该坏行会在下一次保存时永久丢失。这条路径只在旧数据已经损坏时触发，C180 不做额外保留，抢救需要在更新前另存数据库。
-- 测试：`SurrogateUtilsTest` 5 条、`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；K60 上执行 `ConversationRepositoryLoneSurrogateTest`，5/5 通过，覆盖坏节点修复/跳过、保存后读回、建议词和 FTS 不重建。
+- 测试：`SurrogateUtilsTest` 5 条、`:app:testGithubDebugUnitTest` 900、`:ai:testDebugUnitTest` 460、`:app:compileGithubDebugKotlin`、`:app:compileGithubDebugAndroidTestKotlin`、`assembleGithubDebug`、`spotlessCheck`、markdownlint 通过；测试机上执行 `ConversationRepositoryLoneSurrogateTest`，5/5 通过，覆盖坏节点修复/跳过、保存后读回、建议词和 FTS 不重建。
 
 <a id="c186"></a>
 
