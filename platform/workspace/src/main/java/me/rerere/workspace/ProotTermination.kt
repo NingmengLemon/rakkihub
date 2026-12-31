@@ -18,11 +18,19 @@ private const val PID_WAIT_MS = 1_000L
  * 也不能靠 PRoot 收到 SIGQUIT 后清理: 它从应用进程继承了屏蔽 SIGQUIT 的信号掩码, 信号一直挂起。
  * 做法是在 PRoot 还活着时 SIGKILL 它跟踪的所有进程, 最后一个退出后 PRoot 自己退出;
  * 命令可能正在派生新进程, 所以多扫几轮。
- * [graceMillis] 大于 0 时先给命令派生的进程发 SIGTERM, 留出这段时间让它们正常退出。
+ * [graceMillis] 大于 0 时先发 SIGTERM，留出这段时间让进程正常退出。
+ * 前台脚本（[includeRootInGracefulTerm] 为 false）的根进程是外壳 shell，只给其子进程发 SIGTERM，
+ * 避免外壳先退触发 `--kill-on-exit` 立刻 SIGKILL 子进程；`exec "$@"` 启动的长期进程
+ * （[includeRootInGracefulTerm] 为 true）的根进程就是目标进程本身，必须也收到 SIGTERM。
  *
- * 进程号由 shell 启动时写入 [pidFile] (`$$ $PPID`), 即 shell 自身与 PRoot 的进程号。
+ * 进程号由 shell 启动时写入 [pidFile] (`$$ $PPID`), 即根进程自身与 PRoot 的进程号。
  */
-internal fun terminateProot(process: Process, pidFile: File, graceMillis: Long = 0) {
+internal fun terminateProot(
+    process: Process,
+    pidFile: File,
+    graceMillis: Long = 0,
+    includeRootInGracefulTerm: Boolean = false,
+) {
     val pids = readPids(process, pidFile)
     if (pids == null) {
         process.destroyForcibly()
@@ -31,8 +39,11 @@ internal fun terminateProot(process: Process, pidFile: File, graceMillis: Long =
     }
     val (shellPid, prootPid) = pids
     if (graceMillis > 0) {
-        // 命令本身先收到 SIGTERM; 直接结束 shell 会让 --kill-on-exit 立刻 SIGKILL 其余进程
-        (traceesOf(prootPid) - shellPid).ifEmpty { listOf(shellPid) }.forEach { signal(it, OsConstants.SIGTERM) }
+        selectGracefulSignalTargets(
+            tracees = traceesOf(prootPid),
+            rootPid = shellPid,
+            includeRoot = includeRootInGracefulTerm,
+        ).forEach { signal(it, OsConstants.SIGTERM) }
         if (process.waitFor(graceMillis, TimeUnit.MILLISECONDS)) return
     }
     repeat(KILL_ROUNDS) {
@@ -41,6 +52,26 @@ internal fun terminateProot(process: Process, pidFile: File, graceMillis: Long =
     }
     process.destroyForcibly()
     process.waitFor(KILL_WAIT_MS, TimeUnit.MILLISECONDS)
+}
+
+/**
+ * 计算优雅终止阶段应收到 SIGTERM 的目标进程列表。
+ *
+ * - [includeRoot] 为 false（外壳 shell 模式）：排除 [rootPid]，仅发给子进程；没有子进程时退回 [rootPid]。
+ * - [includeRoot] 为 true（`exec "$@"` 直接进程模式）：先给子进程发 SIGTERM，再给仍在跟踪中的 [rootPid] 发 SIGTERM，
+ *   避免主进程在有子进程时收不到 SIGTERM，同时尽量在根进程退出触发 `--kill-on-exit` 前通知子进程。
+ */
+internal fun selectGracefulSignalTargets(
+    tracees: List<Int>,
+    rootPid: Int,
+    includeRoot: Boolean,
+): List<Int> {
+    val children = tracees.filter { it != rootPid }
+    if (!includeRoot) {
+        return children.ifEmpty { listOf(rootPid) }
+    }
+    val targets = if (rootPid in tracees) children + rootPid else children
+    return targets.ifEmpty { listOf(rootPid) }
 }
 
 // 刚启动时 shell 可能还没写入进程号, 稍等片刻

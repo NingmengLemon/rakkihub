@@ -223,8 +223,9 @@
 | C219 | [stopGeneration 经 withSession 释放未加载会话](checklist/chat.md#c219) | 修复 |
 | C220 | [重试 step 0 首包前失败回滚原失败消息](checklist/chat.md#c220) | 修复 |
 | C221 | [CI 补齐全部 14 个模块单测与 web-ui 检查](checklist/platform.md#c221) | 改造 |
+| C222 | [PRoot 长期进程优雅终止向根进程发 SIGTERM](checklist/workspace.md#c222) | 修复 |
 
-C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C222 起。
+C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下一个新项从 C223 起。
 
 ## 明细
 
@@ -236,4 +237,4 @@ C112 至 C119 是 C111 历史阶段的保留段，不再用作顶层编号；下
 | [data.md](checklist/data.md) | 数据、备份与附件 | C10 至 C11、C17 至 C34、C36、C40 至 C42、C79 至 C80、C87 至 C88、C108 至 C110、C142、C158、C180、C186、C207、C215 |
 | [chat.md](checklist/chat.md) | 聊天、上下文与模型 | C35、C43 至 C44、C46 至 C47、C49 至 C53、C57 至 C63、C65 至 C78、C81 至 C86、C97 至 C100、C107、C121、C122、C130、C131、C133、C134、C135、C137、C140、C141、C145、C147、C152、C154、C156、C160、C161、C162、C163、C164、C165、C168、C169、C170、C171、C172、C173、C174、C175、C177、C178、C179、C181、C182、C183、C184、C187、C188、C189、C190、C192、C194、C195、C196、C198、C199、C200、C201、C202、C203、C204、C206、C208、C209、C211、C216 至 C220 |
 | [platform.md](checklist/platform.md) | 平台、构建与品牌 | C7、C12、C37 至 C39、C45、C48、C55 至 C56、C90 至 C94、C101、C127 至 C129、C136、C138、C139、C143、C144、C146、C149、C150、C151、C153、C155、C166、C197、C210、C214、C221 |
-| [workspace.md](checklist/workspace.md) | 工作区与 MCP | C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213 |
+| [workspace.md](checklist/workspace.md) | 工作区与 MCP | C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222 |

@@ -151,7 +151,14 @@ class ProotShellRunner(
             stdin = process.outputStream,
             stdout = process.inputStream,
             stderr = process.errorStream,
-            terminate = { graceMillis -> terminateProot(process, files.pidHost, graceMillis) },
+            terminate = { graceMillis ->
+                terminateProot(
+                    process = process,
+                    pidFile = files.pidHost,
+                    graceMillis = graceMillis,
+                    includeRootInGracefulTerm = true,
+                )
+            },
         )
     }
 

@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212 至 C213、C222。
 
 <a id="c89"></a>
 
@@ -271,3 +271,13 @@
 - 理由：C132 开启 `allowFileAccess = true` 后，模型写入工作区的 SVG 可通过 `file://` 或 `../../../../` 读取工作区外的 App 私有文件或向外网发起请求；通用 `WebView` 在 Android 8–10 默认允许 `file://` 访问。
 - 合并注意：移植上游对 `WebView.kt` 或 `WorkspaceFileEditorPage.kt` 的改动时保留 `allowFileAccess = false` 与 `WorkspacePreviewGuard` 拦截器；SVG 的相对 `<image href>` 继续由虚拟域名按目录映射解析，远程工作区（根目录为 null）全部子资源返回 403。不涉及 Room、Settings 或文案变更。
 - 测试：新增 `WorkspacePreviewGuardTest`（3 条，覆盖虚拟 baseUrl 编码、存储区内静态资源放行、外部域名/`file://`/路径穿越/非允许类型拦截、HTML 协议拦截）；`:ui:testDebugUnitTest`、`:app:testGithubDebugUnitTest`、`spotlessCheck`、markdownlint 通过；未连设备复验 SVG 相对图片实际渲染。
+
+<a id="c222"></a>
+
+## C222 PRoot 长期进程优雅终止向根进程发 SIGTERM
+
+- 来源：本分支审计，修复 C111.2 长期进程在 C89 `terminateProot` 下的优雅退出边界，不是上游提交。
+- 落点：`platform/workspace/.../ProotTermination.kt` 抽出 `selectGracefulSignalTargets` 并为 `terminateProot` 增加 `includeRootInGracefulTerm: Boolean = false` 参数；`ProotShellRunner.launchProcess` 传入 `includeRootInGracefulTerm = true`，在 `graceMillis > 0` 时先向子进程再向仍在跟踪中的根进程发送 `SIGTERM`。新增 `ProotTerminationTest`（6 条）。
+- 理由：`launchProcess` 的 `PROCESS_WRAPPER` 通过 `exec "$@"` 用目标 stdio MCP 进程替换了启动 shell，pid 文件记录的 `shellPid` 就是 MCP 主进程本身。原 `terminateProot` 总是按 `(tracees - shellPid)` 排除根进程，导致 MCP 进程只要派生了任何子进程（如 `npx`/`uvx`/worker）就收不到 `SIGTERM`，每次关闭都必须等满 5 秒宽限期才被 `SIGKILL`。
+- 合并注意：`ProotShellRunner.execute` 的前台脚本仍保持 `includeRootInGracefulTerm = false` 与 `graceMillis = 0`；移植上游对 `ProotTermination.kt` 或 `ProotShellRunner.kt` 的改动时保留 `includeRootInGracefulTerm` 区分。不涉及 Room、Settings 或文案变更。
+- 测试：`ProotTerminationTest`（6 条）、`ProotShellRunnerCommandTest`、`ProotShellRunnerProcessCommandTest` 通过；真机多进程 stdio MCP 优雅退出未单独实测。
