@@ -350,16 +350,18 @@ private suspend fun WorkspaceRepository.readImageInRootfs(
     )
 }
 
-private fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String {
-    val path = string(name)?.replace('\\', '/')?.trim() ?: error("$name is required")
-    require(path.isNotBlank()) { "$name is required" }
-    require(path.startsWith("/")) { "$name must be an absolute path inside Rootfs" }
-    require(!path.contains('\u0000')) { "$name contains invalid character" }
-    return path
+internal fun kotlinx.serialization.json.JsonObject.absolutePath(name: String): String {
+    val raw = string(name)?.replace('\\', '/')?.trim() ?: error("$name is required")
+    require(raw.isNotBlank()) { "$name is required" }
+    require(raw.startsWith("/")) { "$name must be an absolute path inside Rootfs" }
+    require(!raw.contains('\u0000')) { "$name contains invalid character" }
+    return requireNotNull(WorkspaceLayout.normalizeAbsolutePath(raw)) {
+        "$name must be a valid absolute path inside Rootfs"
+    }
 }
 
 // 免强制审批的可写安全区由工作区后端给出, 本地为工作区文件目录、临时目录和技能目录
-private fun kotlinx.serialization.json.JsonElement.pathOutsideWritableRoots(
+internal fun kotlinx.serialization.json.JsonElement.pathOutsideWritableRoots(
     layout: WorkspaceLayout,
     name: String,
 ): Boolean =

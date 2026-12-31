@@ -38,10 +38,29 @@ class LocalWorkspaceBackendTest {
         assertEquals("/workspace", layout.workspaceDir)
         assertEquals(listOf("/workspace", "/tmp", "/skills"), layout.writableRoots)
         assertTrue(layout.isWritable("/workspace"))
+        assertTrue(layout.isWritable("/workspace/./sub/../ok.txt"))
+        assertTrue(layout.isWritable("//workspace///nested/a.txt"))
         assertTrue(layout.isWritable("/skills/demo/SKILL.md"))
         assertFalse(layout.isWritable("/upload/a.txt"))
         assertFalse(layout.isWritable("/workspace-other/a.txt"))
+        assertFalse(layout.isWritable("/workspace/../etc/profile"))
+        assertFalse(layout.isWritable("/tmp/../../root/.bashrc"))
+        assertFalse(layout.isWritable("/skills/demo/../../etc/passwd"))
+        assertFalse(layout.isWritable("\\workspace\\..\\etc\\profile"))
+        assertFalse(layout.isWritable("workspace/a.txt"))
+        assertFalse(layout.isWritable("/workspace/a\u0000b"))
         assertFalse(layout.isWritable("/"))
+    }
+
+    @Test
+    fun normalizeAbsolutePathCollapsesDotSegments() {
+        assertEquals("/", WorkspaceLayout.normalizeAbsolutePath("/"))
+        assertEquals("/", WorkspaceLayout.normalizeAbsolutePath("/../../.."))
+        assertEquals("/etc/profile", WorkspaceLayout.normalizeAbsolutePath("/workspace/../etc/profile"))
+        assertEquals("/workspace/a/c", WorkspaceLayout.normalizeAbsolutePath("/workspace/a/./b/../c/"))
+        assertEquals("/etc/profile", WorkspaceLayout.normalizeAbsolutePath("\\workspace\\..\\etc\\profile"))
+        assertEquals(null, WorkspaceLayout.normalizeAbsolutePath("relative/path"))
+        assertEquals(null, WorkspaceLayout.normalizeAbsolutePath("/bad\u0000path"))
     }
 
     @Test

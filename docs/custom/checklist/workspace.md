@@ -1,6 +1,6 @@
 # 明细：工作区与 MCP
 
-本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205。
+本文件是 [checklist.md](../checklist.md) 的明细，收录 C89、C102 至 C106、C111、C120、C123 至 C126、C132、C148、C167、C176、C185、C191、C193、C205、C212。
 
 <a id="c89"></a>
 
@@ -251,3 +251,13 @@
 - 理由：修改 MCP 地址时旧 OAuth 令牌会被发给新地址，授权/刷新期间地址变化还可能把旧令牌写回新配置；原有失败改为 `Error` 后列表不再出现重新授权入口。
 - 合并注意：保留本地 C111 stdio 配置、所有 `allMcpServers()` 路径、C120 的 `retryable`/`reentrant` 字段、C123 手动停止、C126 stdio 日志、C150/C153 文案；`SettingMcpDetailPage` 的 stdio 分支不改，仅 HTTP 分支使用 `withBasicSettings`。不改变 `McpOAuthState`/Settings 持久化形状，不新增文案；`McpManager.clearAuthorization` 仍是 suspend，等以后接入注销入口时再决定是否改用 appScope。
 - 测试：`:app:compileGithubDebugKotlin`、`:app:testGithubDebugUnitTest --tests "me.rerere.rikkahub.data.ai.mcp.*"`、`:app:assembleGithubDebug`、spotless、markdownlint 通过；未验证真实 OAuth 失败与地址变化后的连接行为。
+
+<a id="c212"></a>
+
+## C212 工作区路径规范化与免审批边界修复
+
+- 来源：本分支安全审计，不是上游提交。
+- 落点：`WorkspaceLayout` 新增 `normalizeAbsolutePath`（统一 `\` 为 `/`、合并重复斜杠、折叠 `.` 与 `..`、拒绝非绝对路径与 NUL 字节），`WorkspaceLayout.isWritable` 对输入路径与 `writableRoots` 均先规范化再做前缀判定；`WorkspaceTools.kt` 的 `absolutePath` 同步规范化传给后端的路径，保证审批检查路径与实际写入路径一致。
+- 理由：原 `isWritable` 与 `absolutePath` 未折叠 `..`，模型传入 `/workspace/../etc/profile` 或 `/tmp/../root/.bashrc` 可绕过免审批检查并直接在 PRoot 内改写 Rootfs 系统文件。
+- 合并注意：移植上游对 `WorkspaceBackend.kt` 或 `WorkspaceTools.kt` 的改动时保留 `normalizeAbsolutePath` 调用；不要回退到仅做 `startsWith` 字符串前缀匹配。不涉及 Room、Settings 或文案变更。
+- 测试：`LocalWorkspaceBackendTest` 新增路径穿越与规范化断言，新增 `WorkspaceToolsPathTest`（2 条）；`:workspace:testDebugUnitTest --tests me.rerere.workspace.LocalWorkspaceBackendTest`、`:app:testGithubDebugUnitTest`（931 条，仅既有 Windows DataStore rename 失败）、`spotlessCheck`、markdownlint 通过。

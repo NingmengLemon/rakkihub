@@ -87,7 +87,32 @@ data class WorkspaceLayout(
         path.removePrefix("$workspaceDir/").removePrefix(workspaceDir)
 
     fun isWritable(path: String): Boolean {
-        val normalized = path.trimEnd('/').ifBlank { "/" }
-        return writableRoots.any { root -> normalized == root || normalized.startsWith("$root/") }
+        val normalized = normalizeAbsolutePath(path) ?: return false
+        return writableRoots.any { root ->
+            val normalizedRoot = normalizeAbsolutePath(root) ?: return@any false
+            normalized == normalizedRoot ||
+                normalizedRoot == "/" ||
+                normalized.startsWith("$normalizedRoot/")
+        }
+    }
+
+    companion object {
+        /**
+         * 规范化 POSIX 绝对路径: 统一分隔符、合并重复斜杠、折叠 `.` 与 `..`。
+         * 非绝对路径或含 NUL 字节时返回 null。
+         */
+        fun normalizeAbsolutePath(path: String): String? {
+            val cleaned = path.replace('\\', '/').trim()
+            if (!cleaned.startsWith("/") || cleaned.contains('\u0000')) return null
+            val segments = ArrayDeque<String>()
+            for (segment in cleaned.split('/')) {
+                when (segment) {
+                    "", "." -> Unit
+                    ".." -> if (segments.isNotEmpty()) segments.removeLast()
+                    else -> segments.addLast(segment)
+                }
+            }
+            return if (segments.isEmpty()) "/" else segments.joinToString(separator = "/", prefix = "/")
+        }
     }
 }
