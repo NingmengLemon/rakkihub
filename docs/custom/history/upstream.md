@@ -1,6 +1,6 @@
 # 上游查看记录
 
-本文件记录上游镜像的查看点与每轮调研。同步流程见 [README.md](../README.md)，模块筛选见 [roadmap.md](../roadmap.md) 的「独立更新」。
+本文件记录上游镜像的查看点与每轮调研。同步流程见 [README.md](../README.md)，模块筛选见 [roadmap.md](../roadmap.md) 的「定位与独立更新」。
 
 ## 上次查看点
 
