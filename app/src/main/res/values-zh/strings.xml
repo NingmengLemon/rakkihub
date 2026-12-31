@@ -1021,6 +1021,7 @@
   <string name="workspace_page_rename">重命名工作区</string>
   <string name="workspace_page_delete">删除工作区</string>
   <string name="workspace_page_delete_confirm">这将删除工作区元数据和本地文件，并清除所有引用它的助手绑定</string>
+  <string name="workspace_page_delete_confirm_stdio_mcp">删除前将停止绑定的 MCP 服务器（%1$s）</string>
   <string name="workspace_page_empty">暂无工作区</string>
   <string name="workspace_page_empty_desc">创建一个以使用文件工具和沙箱环境</string>
   <string name="workspace_page_name">名称</string>

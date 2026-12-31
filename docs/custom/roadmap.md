@@ -52,9 +52,7 @@
 ### 计划中 / 未排期
 
 - **Agent 工具调用上限设置**：将单步并行工具调用上限（默认不限，可按协议参数如 OpenAI `parallel_tool_calls`、Claude `tool_choice.disable_parallel_tool_use` 或单步执行上限控制）与单轮最大工具循环步数（`AgentRequest.maxSteps`，当前默认 256，改为默认不限且可在 `AgentSetting` 与设置页调整）开放为可配置项；`MemoryConsolidator` 保持独立步数上限。
-- **stdio MCP 生命周期两处已知缺口**（见 [`design/stdio-mcp.md`](design/stdio-mcp.md)）：
-  - 删除工作区或重装 Rootfs 时未先停止绑定该工作区的 stdio MCP Server（缺少 `stopServersForWorkspace` 接线及删除确认提示）。
-  - `RikkaHubApp` 启动时异步清理工作区 `tmp` 目录与 `McpManager` 初始化并发执行，且未跳过存活 MCP 进程的临时目录。
+- **stdio MCP 启动竞态缺口**（见 [`design/stdio-mcp.md`](design/stdio-mcp.md)）：`RikkaHubApp` 启动时异步清理工作区 `tmp` 目录与 `McpManager` 初始化并发执行，且未跳过存活 MCP 进程的临时目录。
 - **跨协议思考签名重放门禁**（低优先级）：Claude 侧无签名 reasoning 跳过已落地（C217）；完整按协议门禁与 Gemini/OpenAI Responses 清理方案见 [`design/thinking-signature-replay.md`](design/thinking-signature-replay.md)。
 - **上下文注入重构**（未排期草稿）：如需将动态上下文注入统一收口且不破坏前缀缓存，见 [`design/context-injection.md`](design/context-injection.md)。
 - **C174 真机验证**：启用含 `additionalProperties` 的工具（如 GitHub `issue_write`/`push_files` 等）实测是否触发 Gemini `MALFORMED_FUNCTION_CALL`；异常时仅做按 schema 位置的窄投影。

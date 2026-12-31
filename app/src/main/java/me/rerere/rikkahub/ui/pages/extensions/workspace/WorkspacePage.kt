@@ -60,6 +60,7 @@ import org.koin.androidx.compose.koinViewModel
 fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
     val navController = LocalNavController.current
     val workspaces by vm.workspaces.collectAsStateWithLifecycle()
+    val boundStdioMcpNames by vm.boundStdioMcpNames.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showTypeSheet by rememberSaveable { mutableStateOf(false) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +166,7 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
         )
     }
 
+    val deleteBoundServers = deleteTarget?.let { boundStdioMcpNames[it.id] }.orEmpty()
     RikkaConfirmDialog(
         show = deleteTarget != null,
         title = stringResource(R.string.workspace_page_delete),
@@ -176,7 +178,18 @@ fun WorkspacePage(vm: WorkspaceVM = koinViewModel()) {
         },
         onDismiss = { deleteTarget = null },
     ) {
-        Text(stringResource(R.string.workspace_page_delete_confirm))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.workspace_page_delete_confirm))
+            if (deleteBoundServers.isNotEmpty()) {
+                Text(
+                    text = stringResource(
+                        R.string.workspace_page_delete_confirm_stdio_mcp,
+                        deleteBoundServers.joinToString(", "),
+                    ),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }
 

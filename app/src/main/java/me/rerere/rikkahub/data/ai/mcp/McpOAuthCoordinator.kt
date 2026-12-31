@@ -3,6 +3,7 @@ package me.rerere.rikkahub.data.ai.mcp
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -14,7 +15,6 @@ import kotlinx.coroutines.withContext
 import me.rerere.oauth.OAuthAuthorizationLauncher
 import me.rerere.oauth.OAuthHttpClient
 import me.rerere.oauth.OAuthLoopbackCallbackServer
-import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
@@ -38,7 +38,7 @@ private val OAUTH_CALLBACK_TIMEOUT = 5.minutes
  */
 internal class McpOAuthCoordinator(
     private val settingsStore: SettingsStore,
-    private val appScope: AppScope,
+    private val appScope: CoroutineScope,
     private val oauthClient: OAuthHttpClient,
     private val discoveryClient: McpOAuthDiscoveryClient,
     private val callbackServer: OAuthLoopbackCallbackServer,

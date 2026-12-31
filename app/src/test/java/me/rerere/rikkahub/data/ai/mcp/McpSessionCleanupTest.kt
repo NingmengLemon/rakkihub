@@ -61,4 +61,26 @@ class McpSessionCleanupTest {
         assertEquals(listOf("close boom"), recorded)
         assertTrue(processClosed)
     }
+
+    @Test
+    fun `process closes before client and client still closes when process close throws`() = runTest {
+        val order = mutableListOf<String>()
+
+        closeMcpResourcesNonCancellable(
+            closeClient = { order += "client" },
+            closeProcess = { order += "process" },
+        )
+        assertEquals(listOf("process", "client"), order)
+
+        var clientClosed = false
+        try {
+            closeMcpResourcesNonCancellable(
+                closeClient = { clientClosed = true },
+                closeProcess = { throw IllegalStateException("process boom") },
+            )
+        } catch (e: IllegalStateException) {
+            assertEquals("process boom", e.message)
+        }
+        assertTrue("SDK client must still close when process close throws", clientClosed)
+    }
 }

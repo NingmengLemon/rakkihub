@@ -1062,6 +1062,7 @@
   <string name="workspace_page_rename">Rename Workspace</string>
   <string name="workspace_page_delete">Delete Workspace</string>
   <string name="workspace_page_delete_confirm">This will delete workspace metadata and local files, and clear all Assistant bindings referencing it.</string>
+  <string name="workspace_page_delete_confirm_stdio_mcp">Bound MCP server (%1$s) will be stopped before deletion.</string>
   <string name="workspace_page_empty">No workspaces yet</string>
   <string name="workspace_page_empty_desc">Create one to use file tools and sandbox environments</string>
   <string name="workspace_page_name">Name</string>

@@ -1,6 +1,6 @@
 # stdio MCP：专用工作区与 PRoot 子进程设计
 
-> 状态：已落地（C111、C123、C126、C222、C223）；末尾单独标注两处尚未落地的生命周期缺口。
+> 状态：已落地（C111、C123、C126、C222、C223、C229）；末尾单独标注一处尚未落地的生命周期缺口。
 
 ## 目标与非目标
 
@@ -26,11 +26,14 @@
 
 - `McpSession` 统一管理 HTTP 与 stdio 运行态，stdio 侧持有 `process: AtomicReference<WorkspaceProcess?>`、`processExitJob` 与 `stableResetJob`（连接稳定 60 秒后重置重连计数，防止握手后闪退无限重启）。
 - 连接阶段 `withTimeout(config.startupTimeoutMs)` 包裹 `sdkClient.connect(transport)`，`McpConnectionKey` 包含 `workspaceId`/`command`/`args`/`env`/`cwd` 以触发配置变更重连，`syncTools` 按类型写回 `stdioMcpServers`。
-- **取消与关闭安全（C223）**：`closeMcpResourcesNonCancellable` 在 `NonCancellable` 中关闭 SDK client 并在 `finally` 中释放 stdio 进程；`closeAttempt`（连接过期/超时/取消/异常分支）、`closeSessionResources`（旧连接替换、达最大重连次数）与 `closeSession`（`NonCancellable + Dispatchers.IO`）统一经此收尾，避免调用方取消打断关闭流程或残留孤儿进程。
+- **取消与关闭安全（C223、C229）**：`closeMcpResourcesNonCancellable` 在 `NonCancellable` 中先关 `stdin` 并终止 stdio 进程、再于 `finally` 中关闭 SDK client（避免 `StdioClientTransport.close()` 等待阻塞 stdout 读协程与进程关闭互锁）；`closeAttempt`（连接过期/超时/取消/异常/Throwable 分支）、`closeSessionResources`（旧连接替换、达最大重连次数）与 `closeSession`（`NonCancellable + Dispatchers.IO`）统一经此收尾，避免调用方取消打断关闭流程或残留孤儿进程。
+
+## 工作区与启动生命周期保护
+
+- **工作区删除与重装 Rootfs 联动（C229）**：`McpManager.withWorkspaceTeardown` / `McpSessionRegistry.withWorkspaceTeardown` 在整个删除工作区（`WorkspaceRepository.delete`）与重装 Rootfs（`WorkspaceRepository.installRootfs`）期间持有 `tearingDownWorkspaces` 门禁阻断新连接、取消进行中的连接并等待所有关联 stdio 进程（含 `reconcile` / `removeClient` 关闭任务以及已改绑或删除 Server 在旧工作区尚未退出的进程）彻底退出，同时为仍绑定的已启用项持久化 `stoppedMcpServerIds` 且不误清并发手动停服；`RepositoryModule` 通过惰性 lambda 接线避免与 `McpManager` 形成 Koin 循环依赖；`WorkspacePage` 删除确认弹窗在存在绑定 stdio Server 时给出提示。
 
 ## 已知未落地缺口
 
-以下两项为原设计预期但当前代码尚未实现的生命周期保护，已同步登记在 [`../roadmap.md`](../roadmap.md)：
+以下一项为原设计预期但当前代码尚未实现的生命周期保护，已同步登记在 [`../roadmap.md`](../roadmap.md)：
 
-1. **删除工作区或重装 Rootfs 未先停止绑定 stdio MCP Server**：当前仅 `WorkspaceVM.delete` 与 `WorkspaceDetailVM.installRootfs` 在 VM 层关闭终端会话，`WorkspaceRepository.delete` 与 `installRootfs` 未调用 MCP 侧停止接口（`McpManager.stopServersForWorkspace` 尚未实现），工作区删除确认弹窗也未提示将停止绑定的 MCP Server。落地时需避免 `WorkspaceRepository` 与 `McpManager` 形成 Koin 循环依赖。
-2. **启动时 `tmp` 清理与 `McpManager` 初始化并发竞态**：当前 `RikkaHubApp` 异步执行 `cleanupWorkspaceTempDirs()`（`WorkspaceManager.cleanupAllTempDirs()` 直接递归删除 `tmp` 与 `linux/tmp`），与 `McpManager.init` 的自动拉起并行执行，且未跳过存活 MCP 进程的临时目录。
+1. **启动时 `tmp` 清理与 `McpManager` 初始化并发竞态**：当前 `RikkaHubApp` 异步执行 `cleanupWorkspaceTempDirs()`（`WorkspaceManager.cleanupAllTempDirs()` 直接递归删除 `tmp` 与 `linux/tmp`），与 `McpManager.init` 的自动拉起并行执行，且未跳过存活 MCP 进程的临时目录。

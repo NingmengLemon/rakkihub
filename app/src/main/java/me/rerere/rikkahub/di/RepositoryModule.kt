@@ -2,6 +2,7 @@ package me.rerere.rikkahub.di
 
 import android.content.Context
 import androidx.core.net.toUri
+import me.rerere.rikkahub.data.ai.mcp.McpManager
 import me.rerere.rikkahub.data.files.AttachmentCleaner
 import me.rerere.rikkahub.data.files.ChatDraftStore
 import me.rerere.rikkahub.data.files.FileFolders
@@ -155,7 +156,16 @@ val repositoryModule = module {
     } onClose { it?.close() }
 
     single {
-        WorkspaceRepository(get(), get(), get(), get(), get())
+        WorkspaceRepository(
+            dao = get(),
+            manager = get(),
+            rootfsInstaller = get(),
+            settingsStore = get(),
+            sshPool = get(),
+            withRootfsTeardown = { workspaceId, block ->
+                get<McpManager>().withWorkspaceTeardown(workspaceId, block)
+            },
+        )
     }
 
     single {

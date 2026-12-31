@@ -78,7 +78,7 @@
 
 ### C111.3 registry 接线
 
-- 落点：`McpServerConfig` 新增运行时子类 `StdioServer`（不写回 `mcpServers` 持久化列表）；`StdioMcpServer.toRuntimeConfig()`；`Settings.allMcpServers()` 合并 HTTP 与 stdio；`McpManager` 用合并列表 reconcile、过滤工具；`McpSessionRegistry` 对 stdio 启动 `WorkspaceProcessLauncher`，用 `StdioClientTransport` 接 stdin/stdout/stderr，`withTimeout(startupTimeoutMs)` 包住 connect（工具同步仍走 SDK 默认超时），独立协程观察进程退出并触发重连，关闭时先关 client 再 `close(5s)`；成功连接后 60 秒稳定期才清零重连预算，避免握手后崩溃无限重启；HTTP 仍保持连接成功即清零；`syncTools` 把发现结果写回 `stdioMcpServers`；`McpConnectionKey` 把 workspace/command/args/env/cwd 纳入重连判断；DI 注入 `WorkspaceManagerProcessLauncher` 和 `WorkspaceDAO`。
+- 落点：`McpServerConfig` 新增运行时子类 `StdioServer`（不写回 `mcpServers` 持久化列表）；`StdioMcpServer.toRuntimeConfig()`；`Settings.allMcpServers()` 合并 HTTP 与 stdio；`McpManager` 用合并列表 reconcile、过滤工具；`McpSessionRegistry` 对 stdio 启动 `WorkspaceProcessLauncher`，用 `StdioClientTransport` 接 stdin/stdout/stderr，`withTimeout(startupTimeoutMs)` 包住 connect（工具同步仍走 SDK 默认超时），独立协程观察进程退出并触发重连，关闭时先关 stdin 并终止进程再关 client（见 C229）；成功连接后 60 秒稳定期才清零重连预算，避免握手后崩溃无限重启；HTTP 仍保持连接成功即清零；`syncTools` 把发现结果写回 `stdioMcpServers`；`McpConnectionKey` 把 workspace/command/args/env/cwd 纳入重连判断；DI 注入 `WorkspaceManagerProcessLauncher` 和 `WorkspaceDAO`。
 - 理由：stdio 和 HTTP 共用现有 session 状态机、重连预算和工具同步；不能让运行时子类进入旧构建的 `mcpServers` JSON，也不能把 stdio 工具写回 HTTP 列表。
 - 合并注意：stdio 配置从 C111.4 起有添加/编辑入口；`AssistantDetailVM` 和聊天附件面板的 MCP 入口都使用 `allMcpServers()`。OAuth 对 stdio 不生效；启动 tempDir 清理和 `McpManager` 初始化的顺序仍留到启动阶段。进程退出把 exit code 写进状态；C126 起 registry 用 Tee 旁路保留 stderr 尾部，设置页可查看，仍不做结构化摘要。
 - 测试：`McpConnectionKeyTest` 覆盖 stdio command/args/env/cwd/workspace 变化触发重连、工具元数据不触发；`SettingsStdioMcpTest` 覆盖 `allMcpServers()` 合并和 runtime 字段。真实 rootfs echo Server 的 initialize/listTools/callTool 已在设备上验收，见 C111.4。
@@ -311,3 +311,13 @@
 - 理由：原 `authorize()` 在打开浏览器前把 `(existing ?: McpOAuthState()).copy(enabled = true, ...)` 写入设置，若旧配置带有禁用或过期令牌，配置流触发 `reconcile()` 后连接参数变化会立刻启动 `addClient` 用旧令牌重连，将正在授权的 `McpStatus.Authorizing` 覆写为 `Connecting` 乃至 `NeedsAuthorization`/`Error`；即便仅清空旧令牌，若原先 `enabled = true`，连接头变化同样会触发一次无令牌重连覆写 `Authorizing`。
 - 合并注意：保持最终令牌写入前先清除 `awaitingAuthorizationTokens`，确保令牌落盘后 `reconcile` 仍自动拉起新连接；地址变化时先 `abortAuthorization` 再判定重连的顺序不能反转。不改变 `McpOAuthState` 持久化结构或文案。
 - 测试：`McpOAuthAuthorizationStateTest`（3 条，覆盖预存清空旧令牌、授权期间抑制重连、令牌落盘后触发重连）通过；未连真实 OAuth 服务器做端到端复验。
+
+<a id="c229"></a>
+
+## C229 删除工作区或重装 Rootfs 前先停止绑定 stdio MCP Server 并补删除提示
+
+- 来源：补齐 `docs/custom/design/stdio-mcp.md` 登记的生命周期保护缺口，不是上游提交。
+- 落点：`app/.../data/ai/mcp/McpSessionRegistry.kt` 新增 `withWorkspaceTeardown(workspaceId, block)` 与 `stopServersForWorkspace(workspaceId)`，结合受 `sessionTableLock` 保护的 `ClosingEntry` 关闭追踪、`TrackedStdioProcess` 存活进程追踪、`userManuallyStopped` 并发手动停服区分与 `tearingDownWorkspaces` 全程工作区拆解门禁（覆盖 `reconcile`、`removeClient`、`stopClient`、`restartClient`、改绑/删除残留旧进程与拆解期间并发新连接，并在关闭时取消进行中的 `connectJob`），调整 `closeMcpResourcesNonCancellable` 为先关 `stdin` 并终止 stdio 进程再关 SDK client（避免 `StdioClientTransport.close()` 与阻塞 stdout 读协程互锁），并补全 `connectSession` 的 `Throwable` 进程清理兜底；`McpManager.kt` 暴露 `withWorkspaceTeardown` / `stopServersForWorkspace`；`WorkspaceRepository.kt` 增加默认直通的 `withRootfsTeardown` 作用域回调，在 `delete`（整个停服与 `NonCancellable` 删库/删盘/清助手引用期间持有门禁，避免停服失败留下半删除状态或中途重新拉起）与 `installRootfs`（置 `INSTALLING` 后全程包裹下载解压）调用；`RepositoryModule.kt` 通过惰性 `get<McpManager>()` 接线避免 Koin 循环依赖和启动期提前实例化；`WorkspaceVM.kt` / `WorkspacePage.kt` 与四份 `values*/strings.xml`（`workspace_page_delete_confirm_stdio_mcp`）补齐删除确认提示。新增 `McpWorkspaceTeardownTest` 并补充 `McpSessionCleanupTest` 关闭顺序用例。
+- 理由：原删除工作区与重装 Rootfs 仅关闭终端会话，绑定该工作区的 stdio MCP PRoot 进程仍在占用 `linux/`，直接删除或覆盖 rootfs 会导致文件占用、残留进程或后续 reconcile 反复报错；删除确认弹窗也未提示将停止绑定的 MCP Server。
+- 合并注意：`WorkspaceRepository` 增删构造参数或调整 `delete` / `installRootfs` 时保持先等待 stdio MCP 彻底退出再删改磁盘，并维持 `McpManager` 惰性解析避免循环依赖；`McpSessionRegistry` 摘除会话与登记 `ClosingEntry` 保持在同一把锁内完成。
+- 测试：`McpWorkspaceTeardownTest`（覆盖真实 `McpSessionRegistry.stopServersForWorkspace` 等待进行中的 `removeClient`/`reconcile` 关闭与取消进行中连接、持久化 `stoppedMcpServerIds`，以及 `WorkspaceRepository.delete`/`installRootfs` 调用顺序）通过。

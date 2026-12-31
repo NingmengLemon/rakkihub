@@ -16,6 +16,9 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -39,7 +42,6 @@ import kotlinx.io.asSink
 import kotlinx.io.asSource
 import kotlinx.io.buffered
 import kotlinx.serialization.json.JsonObject
-import me.rerere.rikkahub.AppScope
 import me.rerere.rikkahub.data.datastore.SettingsStore
 import me.rerere.rikkahub.data.datastore.allMcpServers
 import me.rerere.rikkahub.data.db.dao.WorkspaceDAO
@@ -71,11 +73,39 @@ private class McpSession(initialConfig: McpServerConfig) {
     var connectedConfig: McpServerConfig? = null
 
     val lifecycleMutex = Mutex()
+
+    @Volatile
+    var connectJob: Job? = null
+
     var reconnectJob: Job? = null
     var reconnectAttempt: Int = 0
     val process = AtomicReference<WorkspaceProcess?>(null)
     var processExitJob: Job? = null
     var stableResetJob: Job? = null
+
+    fun boundWorkspaceIds(): Set<String> = buildSet {
+        (config as? McpServerConfig.StdioServer)?.workspaceId?.takeIf { it.isNotBlank() }?.let(::add)
+        (connectedConfig as? McpServerConfig.StdioServer)?.workspaceId?.takeIf { it.isNotBlank() }?.let(::add)
+    }
+}
+
+private class ClosingEntry(
+    val serverId: Uuid,
+    val workspaceIds: Set<String>,
+    val job: Job,
+)
+
+private class TrackedStdioProcess(
+    val workspaceId: String,
+    val serverId: Uuid,
+    val connectJob: Job?,
+    val closed: CompletableDeferred<Unit> = CompletableDeferred(),
+) {
+    @Volatile
+    var process: WorkspaceProcess? = null
+
+    @Volatile
+    var aborted: Boolean = false
 }
 
 private sealed interface ConnectResult {
@@ -111,18 +141,27 @@ internal class McpStatusStore {
  */
 internal class McpSessionRegistry(
     private val settingsStore: SettingsStore,
-    private val appScope: AppScope,
+    private val appScope: CoroutineScope,
     private val httpClient: HttpClient,
     private val oauthCoordinator: McpOAuthCoordinator,
     private val statusStore: McpStatusStore,
     private val processLauncher: WorkspaceProcessLauncher,
     private val workspaceDao: WorkspaceDAO,
+    private val log: (level: Int, message: String, error: Throwable?) -> Unit = defaultMcpRegistryLog,
+    private val connectOverride: (suspend (McpServerConfig, WorkspaceProcess?) -> McpServerConfig)? = null,
 ) {
+    private val sessionTableLock = Any()
     private val sessions = ConcurrentHashMap<Uuid, McpSession>()
+    private val closingEntries = ConcurrentHashMap.newKeySet<ClosingEntry>()
+    private val liveStdioProcesses = ConcurrentHashMap.newKeySet<TrackedStdioProcess>()
+    private val tearingDownWorkspaces = mutableMapOf<String, Int>()
     private val stdioLogs = ConcurrentHashMap<Uuid, StdioLogBuffer>()
 
-    // 用户手动停止的 Server，后续 settings 变化经 reconcile 也不自动拉起；服务器重启或禁用后清除，C123 起从设置恢复
+    // 用户手动停止或工作区拆解停止的 Server，后续 reconcile 不自动拉起
     private val manuallyStopped = ConcurrentHashMap.newKeySet<Uuid>()
+
+    // 明确由用户主动停止（stopClient / stoppedMcpServerIds）的 Server，避免拆解改绑恢复误清并发 stopClient
+    private val userManuallyStopped = ConcurrentHashMap.newKeySet<Uuid>()
 
     fun getClient(configId: Uuid): Client? = sessions[configId]?.client
 
@@ -140,29 +179,41 @@ internal class McpSessionRegistry(
     fun isManuallyStopped(configId: Uuid): Boolean = configId in manuallyStopped
 
     fun reconcile(configs: List<McpServerConfig>) {
-        val enabledConfigs = configs
-            .filter { it.commonOptions.enable && it.commonOptions.name.isNotBlank() }
+        val enabledConfigs = configs.filter { it.isEligibleForConnection() }
         val enabledIds = enabledConfigs.mapTo(HashSet()) { it.id }
         stdioLogs.keys.removeIf { id -> configs.none { it.id == id } }
-        manuallyStopped.retainAll(enabledIds)
-        manuallyStopped.addAll(settingsStore.settingsFlow.value.stoppedMcpServerIds.intersect(enabledIds))
-        val activeConfigs = enabledConfigs
-            .filter { it.id !in manuallyStopped }
-            .associateBy { it.id }
+        val activeConfigs = synchronized(sessionTableLock) {
+            val persistedStopped = settingsStore.settingsFlow.value.stoppedMcpServerIds.intersect(enabledIds)
+            manuallyStopped.retainAll(enabledIds)
+            manuallyStopped.addAll(persistedStopped)
+            userManuallyStopped.retainAll(enabledIds)
+            userManuallyStopped.addAll(persistedStopped)
+            enabledConfigs
+                .filter { it.id !in manuallyStopped }
+                .associateBy { it.id }
+        }
 
         (sessions.keys - activeConfigs.keys).forEach { configId ->
-            val detached = sessions.remove(configId) ?: return@forEach
+            if (detachAndScheduleClose(configId) == null) return@forEach
             oauthCoordinator.forget(configId)
             statusStore.remove(configId)
-            appScope.launch { closeSession(detached) }
         }
 
         activeConfigs.values.forEach { newConfig ->
-            val existing = sessions[newConfig.id]
-            if (existing == null) {
-                val session = McpSession(newConfig)
-                if (sessions.putIfAbsent(newConfig.id, session) == null &&
-                    shouldReconnectOnReconcile(
+            val createdAndShouldConnect = synchronized(sessionTableLock) {
+                if (isBlockedFromStartingLocked(newConfig)) return@synchronized null
+                val existing = sessions[newConfig.id]
+                if (existing == null) {
+                    val session = McpSession(newConfig)
+                    sessions[newConfig.id] = session
+                    true
+                } else {
+                    false
+                }
+            }
+            if (createdAndShouldConnect == null) return@forEach
+            if (createdAndShouldConnect) {
+                if (shouldReconnectOnReconcile(
                         existingConfig = null,
                         newConfig = newConfig,
                         isAuthorizing = oauthCoordinator.isAuthorizing(newConfig.id),
@@ -173,6 +224,7 @@ internal class McpSessionRegistry(
                 return@forEach
             }
 
+            val existing = sessions[newConfig.id] ?: return@forEach
             // 地址变了，针对旧地址的授权流程不再有意义
             if (existing.config.serverUrl != newConfig.serverUrl) {
                 oauthCoordinator.abortAuthorization(newConfig.id)
@@ -201,7 +253,7 @@ internal class McpSessionRegistry(
         val sdkClient = session.client
             ?: throw McpClientUnavailableException("MCP client $serverId is not connected")
         val config = session.connectedConfig ?: session.config
-        Log.i(TAG, "Calling tool $toolName on $serverId (${config.commonOptions.name})")
+        log(Log.INFO, "Calling tool $toolName on $serverId (${config.commonOptions.name})", null)
         return try {
             sdkClient.callTool(
                 request = CallToolRequest(
@@ -226,18 +278,24 @@ internal class McpSessionRegistry(
             removeClient(configInput)
             return
         }
-        if (!desiredConfig.commonOptions.enable || desiredConfig.commonOptions.name.isBlank()) {
+        if (!desiredConfig.isEligibleForConnection()) {
             removeClient(desiredConfig)
             return
         }
-        // 手动停止后，晚到的 addClient（restart 的 IO 收尾、reconcile、syncSession）不能再拉起
-        if (desiredConfig.id in manuallyStopped) {
+        val session = synchronized(sessionTableLock) {
+            // 手动停止、持久化已停或目标工作区正在停服拆解时，晚到的 addClient / restart 不能再拉起
+            if (isBlockedFromStartingLocked(desiredConfig)) {
+                null
+            } else {
+                sessions.computeIfAbsent(desiredConfig.id) { McpSession(desiredConfig) }.also {
+                    it.config = desiredConfig
+                }
+            }
+        }
+        if (session == null) {
             removeClient(desiredConfig)
             return
         }
-
-        val session = sessions.computeIfAbsent(desiredConfig.id) { McpSession(desiredConfig) }
-        session.config = desiredConfig
         connectSession(
             session = session,
             requestedConfig = desiredConfig,
@@ -247,23 +305,189 @@ internal class McpSessionRegistry(
     }
 
     suspend fun stopClient(config: McpServerConfig) {
-        manuallyStopped += config.id
+        synchronized(sessionTableLock) {
+            manuallyStopped += config.id
+            userManuallyStopped += config.id
+        }
         settingsStore.update { it.copy(stoppedMcpServerIds = it.stoppedMcpServerIds + config.id) }
         removeClient(config)
     }
 
     suspend fun restartClient(config: McpServerConfig) {
-        manuallyStopped -= config.id
+        synchronized(sessionTableLock) {
+            manuallyStopped -= config.id
+            userManuallyStopped -= config.id
+        }
         settingsStore.update { it.copy(stoppedMcpServerIds = it.stoppedMcpServerIds - config.id) }
         removeClient(config)
         addClient(config)
     }
 
     suspend fun removeClient(config: McpServerConfig) {
-        val session = sessions.remove(config.id)
+        val entry = detachAndScheduleClose(config.id)
+        val jobsToAwait = synchronized(sessionTableLock) {
+            closingEntries.filter { it.serverId == config.id }.map { it.job }
+        }
         oauthCoordinator.forget(config.id)
-        if (session != null) closeSession(session)
+        withContext(NonCancellable) {
+            entry?.job?.join()
+            jobsToAwait.forEach { it.join() }
+        }
         statusStore.remove(config.id)
+    }
+
+    /**
+     * 停止绑定到指定工作区的全部 stdio MCP Server，并等待关联进程（含改绑/删除后仍在关闭中的旧进程）
+     * 彻底退出后返回。
+     */
+    suspend fun stopServersForWorkspace(workspaceId: String) {
+        withWorkspaceTeardown(workspaceId) {}
+    }
+
+    /**
+     * 在整个工作区拆解操作 [block]（删除工作区或重装 Rootfs）期间持有 `tearingDownWorkspaces` 门禁：
+     * 先停止并等待绑定到 [workspaceId] 的全部 stdio 进程退出，再执行 [block]，直到 [block] 结束才解除门禁。
+     */
+    suspend fun <T> withWorkspaceTeardown(
+        workspaceId: String,
+        block: suspend () -> T,
+    ): T {
+        val newEntries: List<ClosingEntry>
+        val jobsToAwait: List<Job>
+        val trackedToAwait: List<TrackedStdioProcess>
+        val idsToStop: Set<Uuid>
+        val newlyMarkedStopped: Set<Uuid>
+
+        synchronized(sessionTableLock) {
+            tearingDownWorkspaces[workspaceId] = (tearingDownWorkspaces[workspaceId] ?: 0) + 1
+            // 在锁内读取当前配置快照，与 sessions / closingEntries / liveStdioProcesses 保持一致
+            val latestSettings = settingsStore.settingsFlow.value
+            val configured = latestSettings.stdioMcpServers
+            // 仅把当前仍绑定到 workspaceId 的配置与会话标为停止；已改绑到其他工作区的 Server 不误标停止
+            idsToStop = findStdioServerIdsForWorkspace(
+                workspaceId = workspaceId,
+                configured = configured,
+                sessionConfigs = sessions.entries.map { (id, session) -> id to session.config },
+            )
+            newlyMarkedStopped = idsToStop.filterTo(HashSet()) { id ->
+                id !in manuallyStopped &&
+                    id !in userManuallyStopped &&
+                    id !in latestSettings.stoppedMcpServerIds
+            }
+            if (idsToStop.isNotEmpty()) {
+                manuallyStopped += idsToStop
+            }
+            newEntries = idsToStop.mapNotNull { id ->
+                val session = sessions.remove(id) ?: return@mapNotNull null
+                registerClosingEntryLocked(id, session)
+            }
+            jobsToAwait = closingEntries
+                .filter { it.serverId in idsToStop || workspaceId in it.workspaceIds }
+                .map { it.job }
+            trackedToAwait = liveStdioProcesses.filter { it.workspaceId == workspaceId }
+            trackedToAwait.forEach { it.aborted = true }
+        }
+
+        try {
+            if (idsToStop.isNotEmpty() || jobsToAwait.isNotEmpty() || trackedToAwait.isNotEmpty()) {
+                newEntries.forEach { it.job.start() }
+
+                withContext(NonCancellable) {
+                    val closingServerIds = newEntries.mapTo(HashSet()) { it.serverId }
+                    // 对没有对应关闭任务的旧工作区进程（改绑/删除残留等），立即取消握手并触发关闭
+                    trackedToAwait.forEach { tracked ->
+                        if (tracked.serverId !in closingServerIds) {
+                            cancelAndCloseTracked(tracked)
+                        }
+                    }
+                    jobsToAwait.forEach { it.join() }
+                    // 兜底：若某个进程仍未退出，主动关闭避免 await 无限挂起
+                    trackedToAwait.forEach { tracked ->
+                        if (!tracked.closed.isCompleted) {
+                            cancelAndCloseTracked(tracked)
+                        }
+                        tracked.closed.await()
+                    }
+                    idsToStop.forEach { id ->
+                        oauthCoordinator.forget(id)
+                        statusStore.remove(id)
+                    }
+                    if (idsToStop.isNotEmpty()) {
+                        settingsStore.update { settings ->
+                            val toStop = computeStoppedIdsForWorkspace(
+                                workspaceId = workspaceId,
+                                matchingIds = idsToStop,
+                                allServers = settings.allMcpServers(),
+                            )
+                            if (toStop.isEmpty()) {
+                                settings
+                            } else {
+                                settings.copy(stoppedMcpServerIds = settings.stoppedMcpServerIds + toStop)
+                            }
+                        }
+                        // 仅恢复“本次停服新标记、在拆解期间改绑至其他工作区、且用户未手动停止”的 Server
+                        val reboundConfigs = synchronized(sessionTableLock) {
+                            val latestSettings = settingsStore.settingsFlow.value
+                            val reboundIds = newlyMarkedStopped.filterTo(HashSet()) { id ->
+                                id !in userManuallyStopped &&
+                                    id !in latestSettings.stoppedMcpServerIds &&
+                                    latestSettings.stdioMcpServers.any { it.id == id && it.workspaceId != workspaceId }
+                            }
+                            if (reboundIds.isEmpty()) {
+                                emptyList()
+                            } else {
+                                manuallyStopped -= reboundIds
+                                val latestById = latestSettings.allMcpServers().associateBy { it.id }
+                                reboundIds.mapNotNull { latestById[it] }
+                            }
+                        }
+                        reboundConfigs.forEach { config ->
+                            appScope.launch { addClient(config) }
+                        }
+                    }
+                }
+            }
+            return block()
+        } finally {
+            synchronized(sessionTableLock) {
+                val remaining = (tearingDownWorkspaces[workspaceId] ?: 1) - 1
+                if (remaining <= 0) {
+                    tearingDownWorkspaces.remove(workspaceId)
+                } else {
+                    tearingDownWorkspaces[workspaceId] = remaining
+                }
+            }
+        }
+    }
+
+    private fun isBlockedFromStartingLocked(config: McpServerConfig): Boolean =
+        config.id in manuallyStopped ||
+            config.id in settingsStore.settingsFlow.value.stoppedMcpServerIds ||
+            isWorkspaceTearingDownLocked(config)
+
+    private fun isWorkspaceTearingDownLocked(config: McpServerConfig): Boolean =
+        config is McpServerConfig.StdioServer && (tearingDownWorkspaces[config.workspaceId] ?: 0) > 0
+
+    private fun detachAndScheduleClose(configId: Uuid): ClosingEntry? {
+        val entry = synchronized(sessionTableLock) {
+            val session = sessions.remove(configId) ?: return null
+            registerClosingEntryLocked(configId, session)
+        }
+        entry.job.start()
+        return entry
+    }
+
+    private fun registerClosingEntryLocked(configId: Uuid, session: McpSession): ClosingEntry {
+        val workspaceIds = session.boundWorkspaceIds()
+        lateinit var entry: ClosingEntry
+        val job = appScope.launch(start = CoroutineStart.LAZY) {
+            session.connectJob?.cancel()
+            closeSession(session)
+        }
+        entry = ClosingEntry(serverId = configId, workspaceIds = workspaceIds, job = job)
+        closingEntries.add(entry)
+        job.invokeOnCompletion { closingEntries.remove(entry) }
+        return entry
     }
 
     suspend fun syncAll() {
@@ -276,135 +500,188 @@ internal class McpSessionRegistry(
         cancelPendingReconnect: Boolean,
         forceReconnect: Boolean,
     ): ConnectResult = withContext(Dispatchers.IO) {
+        val currentJob = currentCoroutineContext().job
         session.lifecycleMutex.withLock {
-            if (sessions[requestedConfig.id] !== session) return@withLock ConnectResult.Stale
-            if (!hasSameConnectionParameters(session.config, requestedConfig)) {
-                return@withLock ConnectResult.Stale
-            }
-
-            if (cancelPendingReconnect) {
-                session.reconnectJob?.cancel()
-                session.reconnectJob = null
-                session.stableResetJob?.cancel()
-                session.stableResetJob = null
-                session.reconnectAttempt = 0
-            }
-
-            val config = oauthCoordinator.ensureFreshToken(session.config)
-            session.config = config
-            if (!forceReconnect &&
-                session.client != null &&
-                hasSameConnectionParameters(session.connectedConfig, config)
-            ) {
-                return@withLock ConnectResult.Success
-            }
-
-            statusStore.update(config.id, McpStatus.Connecting)
-            closeSessionResources(session, config.commonOptions.name)
-
-            val sdkClient = createSdkClient(config)
-            var stdioProcess: WorkspaceProcess? = null
-
+            session.connectJob = currentJob
             try {
-                val transport = if (config is McpServerConfig.StdioServer) {
-                    stdioLogBuffer(config.id).clear()
-                    val started = startStdioProcess(config)
-                    stdioProcess = started
-                    StdioClientTransport(
-                        input = started.stdout.asSource().buffered(),
-                        output = started.stdin.asSink().buffered(),
-                        error = TeeInputStream(started.stderr, stdioLogBuffer(config.id)).asSource().buffered(),
-                    )
-                } else {
-                    createTransport(config)
+                if (sessions[requestedConfig.id] !== session) return@withLock ConnectResult.Stale
+                if (synchronized(sessionTableLock) { isBlockedFromStartingLocked(requestedConfig) }) {
+                    closeSessionResources(session, session.config.commonOptions.name)
+                    return@withLock ConnectResult.Stale
                 }
-                installTransportCallbacks(config, sdkClient, transport)
-
-                if (config is McpServerConfig.StdioServer) {
-                    withTimeout(config.startupTimeoutMs) { sdkClient.connect(transport) }
-                } else {
-                    sdkClient.connect(transport)
-                }
-                val syncedConfig = syncTools(session, sdkClient, config)
-                if (sessions[config.id] !== session ||
-                    !hasSameConnectionParameters(config, syncedConfig)
-                ) {
-                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                if (!hasSameConnectionParameters(session.config, requestedConfig)) {
                     return@withLock ConnectResult.Stale
                 }
 
-                session.config = syncedConfig
-                session.connectedConfig = syncedConfig
-                session.client = sdkClient
-                session.process.set(stdioProcess)
-                stdioProcess?.let { watchStdioProcess(session, it, sdkClient, syncedConfig) }
-                if (config is McpServerConfig.StdioServer) {
-                    scheduleStableReset(session, sdkClient, syncedConfig.id)
-                } else {
+                if (cancelPendingReconnect) {
+                    session.reconnectJob?.cancel()
+                    session.reconnectJob = null
+                    session.stableResetJob?.cancel()
+                    session.stableResetJob = null
                     session.reconnectAttempt = 0
                 }
-                statusStore.update(config.id, McpStatus.Connected)
-                Log.i(TAG, "Connected MCP server ${config.id} (${config.commonOptions.name})")
-                ConnectResult.Success
-            } catch (e: TimeoutCancellationException) {
-                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
-                Log.e(TAG, "stdio startup timed out for ${config.id}", e)
-                statusStore.update(
-                    config.id,
-                    McpStatus.Error(
-                        "stdio startup timed out after " +
-                            "${(config as? McpServerConfig.StdioServer)?.startupTimeoutMs ?: 0}ms"
-                    ),
-                )
-                ConnectResult.Failed
-            } catch (e: CancellationException) {
-                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
-                throw e
-            } catch (e: Exception) {
-                closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
-                Log.e(TAG, "Failed to connect MCP server ${config.id}", e)
-                if (oauthCoordinator.needsAuthorization(config, e)) {
-                    statusStore.update(config.id, McpStatus.NeedsAuthorization())
-                    ConnectResult.NeedsAuthorization
-                } else {
-                    statusStore.update(config.id, McpStatus.Error.from(e))
+
+                val config = oauthCoordinator.ensureFreshToken(session.config)
+                session.config = config
+                if (!forceReconnect &&
+                    session.client != null &&
+                    hasSameConnectionParameters(session.connectedConfig, config)
+                ) {
+                    return@withLock ConnectResult.Success
+                }
+
+                statusStore.update(config.id, McpStatus.Connecting)
+                closeSessionResources(session, config.commonOptions.name)
+
+                var sdkClient: Client? = null
+                var stdioProcess: WorkspaceProcess? = null
+
+                try {
+                    if (config is McpServerConfig.StdioServer) {
+                        stdioLogBuffer(config.id).clear()
+                        stdioProcess = startStdioProcess(config, currentJob)
+                    }
+                    val syncedConfig = if (connectOverride != null) {
+                        connectOverride.invoke(config, stdioProcess)
+                    } else {
+                        val client = createSdkClient(config)
+                        sdkClient = client
+                        val transport = if (config is McpServerConfig.StdioServer) {
+                            val started = checkNotNull(stdioProcess)
+                            StdioClientTransport(
+                                input = started.stdout.asSource().buffered(),
+                                output = started.stdin.asSink().buffered(),
+                                error = TeeInputStream(started.stderr, stdioLogBuffer(config.id)).asSource().buffered(),
+                            )
+                        } else {
+                            createTransport(config)
+                        }
+                        installTransportCallbacks(config, client, transport)
+
+                        if (config is McpServerConfig.StdioServer) {
+                            withTimeout(config.startupTimeoutMs) { client.connect(transport) }
+                        } else {
+                            client.connect(transport)
+                        }
+                        syncTools(session, client, config)
+                    }
+                    if (sessions[config.id] !== session ||
+                        !hasSameConnectionParameters(config, syncedConfig)
+                    ) {
+                        closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                        return@withLock ConnectResult.Stale
+                    }
+
+                    session.config = syncedConfig
+                    session.connectedConfig = syncedConfig
+                    session.client = sdkClient
+                    session.process.set(stdioProcess)
+                    stdioProcess?.let { watchStdioProcess(session, it, sdkClient, syncedConfig) }
+                    if (config is McpServerConfig.StdioServer) {
+                        scheduleStableReset(session, sdkClient, syncedConfig.id)
+                    } else {
+                        session.reconnectAttempt = 0
+                    }
+                    statusStore.update(config.id, McpStatus.Connected)
+                    log(Log.INFO, "Connected MCP server ${config.id} (${config.commonOptions.name})", null)
+                    ConnectResult.Success
+                } catch (e: TimeoutCancellationException) {
+                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                    log(Log.ERROR, "stdio startup timed out for ${config.id}", e)
+                    statusStore.update(
+                        config.id,
+                        McpStatus.Error(
+                            "stdio startup timed out after " +
+                                "${(config as? McpServerConfig.StdioServer)?.startupTimeoutMs ?: 0}ms"
+                        ),
+                    )
                     ConnectResult.Failed
+                } catch (e: CancellationException) {
+                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                    throw e
+                } catch (e: Exception) {
+                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                    log(Log.ERROR, "Failed to connect MCP server ${config.id}", e)
+                    if (oauthCoordinator.needsAuthorization(config, e)) {
+                        statusStore.update(config.id, McpStatus.NeedsAuthorization())
+                        ConnectResult.NeedsAuthorization
+                    } else {
+                        statusStore.update(config.id, McpStatus.Error.from(e))
+                        ConnectResult.Failed
+                    }
+                } catch (e: Throwable) {
+                    closeAttempt(sdkClient, stdioProcess, config.commonOptions.name)
+                    throw e
+                }
+            } finally {
+                if (session.connectJob === currentJob) {
+                    session.connectJob = null
                 }
             }
         }
     }
 
-    private suspend fun startStdioProcess(config: McpServerConfig.StdioServer): WorkspaceProcess {
-        val workspace = workspaceDao.getById(config.workspaceId)
-            ?: throw IllegalStateException("Workspace not found: ${config.workspaceId}")
-        check(workspace.capabilities().rootfs) {
-            "Workspace ${workspace.name} does not provide a rootfs"
-        }
-        check(workspace.shellStatus == WorkspaceShellStatus.READY.name) {
-            "Workspace ${workspace.name} is not ready"
-        }
-        Log.i(TAG, "Starting stdio MCP ${config.id} command=${File(config.command).name}")
-        return processLauncher.launch(
-            WorkspaceProcessSpec(
-                root = workspace.root,
-                id = config.id.toString(),
-                command = config.command,
-                args = config.args,
-                env = config.env,
-                cwd = config.cwd,
-                shellCompatibilityMode = workspace.shellCompatibilityMode,
-            )
+    private suspend fun startStdioProcess(
+        config: McpServerConfig.StdioServer,
+        connectJob: Job,
+    ): WorkspaceProcess {
+        val tracked = TrackedStdioProcess(
+            workspaceId = config.workspaceId,
+            serverId = config.id,
+            connectJob = connectJob,
         )
+        // 在查询工作区与调用阻塞 launch 前就登记到 liveStdioProcesses，关闭全段改绑/拆解竞态窗口
+        synchronized(sessionTableLock) {
+            if (isBlockedFromStartingLocked(config)) {
+                throw CancellationException("Workspace ${config.workspaceId} is tearing down")
+            }
+            liveStdioProcesses.add(tracked)
+        }
+        val launched = try {
+            val workspace = workspaceDao.getById(config.workspaceId)
+                ?: throw IllegalStateException("Workspace not found: ${config.workspaceId}")
+            check(workspace.capabilities().rootfs) {
+                "Workspace ${workspace.name} does not provide a rootfs"
+            }
+            check(workspace.shellStatus == WorkspaceShellStatus.READY.name) {
+                "Workspace ${workspace.name} is not ready"
+            }
+            log(Log.INFO, "Starting stdio MCP ${config.id} command=${File(config.command).name}", null)
+            processLauncher.launch(
+                WorkspaceProcessSpec(
+                    root = workspace.root,
+                    id = config.id.toString(),
+                    command = config.command,
+                    args = config.args,
+                    env = config.env,
+                    cwd = config.cwd,
+                    shellCompatibilityMode = workspace.shellCompatibilityMode,
+                )
+            )
+        } catch (e: Throwable) {
+            markTrackedStdioClosed(tracked)
+            throw e
+        }
+        val abortedByTeardown = synchronized(sessionTableLock) {
+            tracked.process = launched
+            tracked.aborted || isBlockedFromStartingLocked(config)
+        }
+        if (abortedByTeardown) {
+            closeStdioProcess(launched)
+            throw CancellationException("Workspace ${config.workspaceId} is tearing down")
+        }
+        return launched
     }
 
     private fun watchStdioProcess(
         session: McpSession,
         process: WorkspaceProcess,
-        client: Client,
+        client: Client?,
         config: McpServerConfig,
     ) {
         session.processExitJob = appScope.launch(Dispatchers.IO) {
             val exitCode = process.process.waitFor()
+            markStdioProcessClosed(process)
             var shouldReconnect = false
             session.lifecycleMutex.withLock {
                 if (sessions[config.id] === session &&
@@ -420,7 +697,7 @@ internal class McpSessionRegistry(
         }
     }
 
-    private fun scheduleStableReset(session: McpSession, client: Client, configId: Uuid) {
+    private fun scheduleStableReset(session: McpSession, client: Client?, configId: Uuid) {
         session.stableResetJob?.cancel()
         session.stableResetJob = appScope.launch {
             delay(STABLE_CONNECTION_MS)
@@ -439,8 +716,48 @@ internal class McpSessionRegistry(
     private suspend fun closeSessionProcess(session: McpSession) {
         session.processExitJob?.cancel()
         session.processExitJob = null
-        val process = session.process.getAndSet(null)
-        process?.close(5_000)
+        closeStdioProcess(session.process.getAndSet(null))
+    }
+
+    private suspend fun cancelAndCloseTracked(tracked: TrackedStdioProcess) {
+        tracked.connectJob?.cancel()
+        tracked.process?.let { proc ->
+            withContext(Dispatchers.IO) { closeStdioProcess(proc) }
+        }
+    }
+
+    private fun closeStdioProcess(process: WorkspaceProcess?) {
+        if (process == null) return
+        try {
+            try {
+                process.stdin.close()
+            } catch (_: Exception) {
+                // 进程可能已先退出导致管道关闭
+            }
+            process.close(5_000)
+        } finally {
+            markStdioProcessClosed(process)
+        }
+    }
+
+    private fun markStdioProcessClosed(process: WorkspaceProcess) {
+        synchronized(sessionTableLock) {
+            liveStdioProcesses.removeIf { tracked ->
+                if (tracked.process === process) {
+                    tracked.closed.complete(Unit)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+    }
+
+    private fun markTrackedStdioClosed(tracked: TrackedStdioProcess) {
+        synchronized(sessionTableLock) {
+            liveStdioProcesses.remove(tracked)
+            tracked.closed.complete(Unit)
+        }
     }
 
     private suspend fun syncSession(session: McpSession) {
@@ -485,7 +802,7 @@ internal class McpSessionRegistry(
         connectionConfig: McpServerConfig,
     ): McpServerConfig {
         val serverTools = sdkClient.listTools().tools
-        Log.i(TAG, "Synced ${serverTools.size} tools from ${connectionConfig.id}")
+        log(Log.INFO, "Synced ${serverTools.size} tools from ${connectionConfig.id}", null)
         var updatedConfig = connectionConfig
         settingsStore.update { old ->
             if (connectionConfig is McpServerConfig.StdioServer) {
@@ -521,11 +838,11 @@ internal class McpSessionRegistry(
         transport: AbstractTransport,
     ) {
         transport.onClose {
-            Log.i(TAG, "Transport closed for ${config.id} (${config.commonOptions.name})")
+            log(Log.INFO, "Transport closed for ${config.id} (${config.commonOptions.name})", null)
             requestReconnect(config.id, sdkClient)
         }
         transport.onError { error ->
-            Log.e(TAG, "Transport error for ${config.id}: ${error.message}")
+            log(Log.ERROR, "Transport error for ${config.id}: ${error.message}", null)
             if (!isSseStreamGiveUpError(error)) requestReconnect(config.id, sdkClient)
         }
     }
@@ -611,20 +928,20 @@ internal class McpSessionRegistry(
         session.connectedConfig = null
         closeMcpResourcesNonCancellable(
             closeClient = { sdkClient?.close() },
-            onClientCloseFailure = { Log.w(TAG, "Failed to close MCP client $serverName", it) },
+            onClientCloseFailure = { log(Log.WARN, "Failed to close MCP client $serverName", it) },
             closeProcess = { closeSessionProcess(session) },
         )
     }
 
     private suspend fun closeAttempt(
-        sdkClient: Client,
+        sdkClient: Client?,
         stdioProcess: WorkspaceProcess?,
         serverName: String,
     ) {
         closeMcpResourcesNonCancellable(
-            closeClient = { sdkClient.close() },
-            onClientCloseFailure = { Log.w(TAG, "Failed to close MCP client $serverName", it) },
-            closeProcess = { stdioProcess?.close(5_000) },
+            closeClient = { sdkClient?.close() },
+            onClientCloseFailure = { log(Log.WARN, "Failed to close MCP client $serverName", it) },
+            closeProcess = { closeStdioProcess(stdioProcess) },
         )
     }
 
@@ -746,9 +1063,63 @@ private fun mergeTools(storedTools: List<McpTool>, serverTools: List<Tool>): Lis
     }
 }
 
+private val defaultMcpRegistryLog: (Int, String, Throwable?) -> Unit = { level, message, error ->
+    when (level) {
+        Log.ERROR -> if (error != null) Log.e(TAG, message, error) else Log.e(TAG, message)
+        Log.WARN -> if (error != null) Log.w(TAG, message, error) else Log.w(TAG, message)
+        else -> Log.i(TAG, message)
+    }
+}
+
 /**
- * 在 [NonCancellable] 中关闭 MCP SDK 客户端与关联进程，避免取消路径上的挂起关闭被提前打断，
- * 同时保证即便客户端关闭抛错仍继续释放进程资源。
+ * 汇总当前仍绑定到 [workspaceId] 的 stdio MCP Server ID。
+ * 若配置中该 Server 已改绑至其他工作区（即便运行态会话尚未 reconcile 切换），不再将其归入停服集合。
+ */
+internal fun findStdioServerIdsForWorkspace(
+    workspaceId: String,
+    configured: List<StdioMcpServer>,
+    sessionConfigs: List<Pair<Uuid, McpServerConfig>>,
+): Set<Uuid> {
+    val configuredWorkspaceById = configured.associate { it.id to it.workspaceId }
+    return buildSet {
+        configured.forEach { server ->
+            if (server.workspaceId == workspaceId) add(server.id)
+        }
+        sessionConfigs.forEach { (id, config) ->
+            val configuredWorkspace = configuredWorkspaceById[id]
+            if ((configuredWorkspace == null || configuredWorkspace == workspaceId) &&
+                config is McpServerConfig.StdioServer &&
+                config.workspaceId == workspaceId
+            ) {
+                add(id)
+            }
+        }
+    }
+}
+
+/** 仅对当前仍绑定到 [workspaceId] 且已启用非空的匹配 Server 写入持久化停止标记。 */
+internal fun computeStoppedIdsForWorkspace(
+    workspaceId: String,
+    matchingIds: Set<Uuid>,
+    allServers: List<McpServerConfig>,
+): Set<Uuid> {
+    val enabledBoundIds = allServers
+        .filter {
+            it is McpServerConfig.StdioServer &&
+                it.workspaceId == workspaceId &&
+                it.isEligibleForConnection()
+        }
+        .mapTo(HashSet()) { it.id }
+    return matchingIds.intersect(enabledBoundIds)
+}
+
+private fun McpServerConfig.isEligibleForConnection(): Boolean =
+    commonOptions.enable && commonOptions.name.isNotBlank()
+
+/**
+ * 在 [NonCancellable] 中先释放 stdio 进程再关闭 MCP SDK 客户端，避免取消路径上的挂起关闭被提前打断：
+ * `StdioClientTransport.close()` 会等待读取 stdout 的阻塞协程退出，若先关客户端再杀进程会相互等待；
+ * 同时保证任一方关闭抛错时另一方仍继续执行。
  */
 internal suspend fun closeMcpResourcesNonCancellable(
     closeClient: suspend () -> Unit,
@@ -757,11 +1128,13 @@ internal suspend fun closeMcpResourcesNonCancellable(
 ) {
     withContext(NonCancellable) {
         try {
-            closeClient()
-        } catch (e: Exception) {
-            onClientCloseFailure(e)
-        } finally {
             closeProcess()
+        } finally {
+            try {
+                closeClient()
+            } catch (e: Exception) {
+                onClientCloseFailure(e)
+            }
         }
     }
 }

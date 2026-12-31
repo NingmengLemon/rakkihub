@@ -45,6 +45,9 @@ class WorkspaceRepository(
     private val rootfsInstaller: RootfsInstaller,
     private val settingsStore: SettingsStore,
     private val sshPool: SshConnectionPool,
+    private val withRootfsTeardown: suspend (workspaceId: String, block: suspend () -> Unit) -> Unit = { _, block ->
+        block()
+    },
 ) {
     fun listFlow(): Flow<List<WorkspaceEntity>> = dao.listFlow()
 
@@ -181,11 +184,13 @@ class WorkspaceRepository(
         require(workspace.capabilities().rootfs) { "Rootfs is not available for ${workspace.type} workspaces" }
         updateShellState(workspace, WorkspaceShellStatus.INSTALLING.name)
         try {
-            // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
-            runInterruptible(Dispatchers.IO) {
-                rootfsInstaller.install(workspace.root, url, onProgress)
+            withRootfsTeardown(id) {
+                // runInterruptible 让协程取消转成线程中断, 打断 install 内阻塞的下载/解压循环
+                runInterruptible(Dispatchers.IO) {
+                    rootfsInstaller.install(workspace.root, url, onProgress)
+                }
+                updateShellState(workspace, WorkspaceShellStatus.READY.name)
             }
-            updateShellState(workspace, WorkspaceShellStatus.READY.name)
             return true
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
@@ -372,12 +377,16 @@ class WorkspaceRepository(
 
     suspend fun delete(id: String): Boolean {
         val workspace = dao.getById(id) ?: return false
-        dao.deleteById(id)
-        withContext(Dispatchers.IO) {
-            sshPool.close(id)
-            manager.deleteWorkspace(workspace.root)
+        withRootfsTeardown(id) {
+            withContext(NonCancellable) {
+                dao.deleteById(id)
+                withContext(Dispatchers.IO) {
+                    sshPool.close(id)
+                    manager.deleteWorkspace(workspace.root)
+                }
+                cleanupAssistantReferences(id)
+            }
         }
-        cleanupAssistantReferences(id)
         return true
     }
 

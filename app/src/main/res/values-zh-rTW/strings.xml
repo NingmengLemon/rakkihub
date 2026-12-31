@@ -1008,6 +1008,7 @@
   <string name="workspace_page_rename">重新命名工作區</string>
   <string name="workspace_page_delete">刪除工作區</string>
   <string name="workspace_page_delete_confirm">這將會刪除工作區元數據和本地文件，並清除所有引用它的助理綁定</string>
+  <string name="workspace_page_delete_confirm_stdio_mcp">刪除前將停止綁定的 MCP 伺服器（%1$s）</string>
   <string name="workspace_page_empty">尚無工作區</string>
   <string name="workspace_page_empty_desc">建立一個以使用檔案工具和沙盒環境</string>
   <string name="workspace_page_name">名稱</string>

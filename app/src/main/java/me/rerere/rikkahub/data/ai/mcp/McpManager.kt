@@ -182,6 +182,14 @@ class McpManager(
         appScope.launch { sessionRegistry.stopClient(config) }
     }
 
+    /** 停止绑定到指定工作区的全部 stdio MCP Server，供删除工作区与重装 Rootfs 前调用。 */
+    suspend fun stopServersForWorkspace(workspaceId: String) =
+        sessionRegistry.stopServersForWorkspace(workspaceId)
+
+    /** 停止绑定到指定工作区的全部 stdio MCP Server，并在整个 [block] 拆解期间保持新连接门禁。 */
+    suspend fun <T> withWorkspaceTeardown(workspaceId: String, block: suspend () -> T): T =
+        sessionRegistry.withWorkspaceTeardown(workspaceId, block)
+
     suspend fun syncAll() = sessionRegistry.syncAll()
 
     fun startAuthorization(config: McpServerConfig, context: Context) {
