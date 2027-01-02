@@ -49,19 +49,30 @@
 
 ## 待办方向
 
-### 计划中 / 未排期
+### 近期优先
 
-- **跨协议思考签名重放门禁**（低优先级）：Claude 侧无签名 reasoning 跳过已落地（C217）；完整按协议门禁与 Gemini/OpenAI Responses 清理方案见 [`design/thinking-signature-replay.md`](design/thinking-signature-replay.md)。
-- **上下文注入重构**（未排期草稿）：如需将动态上下文注入统一收口且不破坏前缀缓存，见 [`design/context-injection.md`](design/context-injection.md)。
-- **C174 真机验证**：启用含 `additionalProperties` 的工具（如 GitHub `issue_write`/`push_files` 等）实测是否触发 Gemini `MALFORMED_FUNCTION_CALL`；异常时仅做按 schema 位置的窄投影。
-- **U+FFFD 替换字符定位（C100，低优先级）**：已排除 SSE 分块解码问题；需在真实复现会话中抓原始响应字节定位，不做全局替换清洗。
+- **默认提示词重写与文案打磨**：推进 [`prompts.md`](prompts.md) 中的压缩等默认提示词重写；对分叉以来新增/改写的四语 locale 文案做一轮可读性与术语一致性打磨（走 `tools/i18n`）。
 - **工作区编辑与预览体验**：
   - 文本编辑器可选显示行号（需确定逻辑行/视觉行与 `scrollState` 同步，不引入重型编辑器依赖）。
   - 工作区 Markdown 预览代码块与聊天 `HighlightCodeBlock`（语法高亮、复制、折叠、换行、行号）对齐，以及 Markdown 预览相对图片 `![]()` 解析。
+- **会话与工作区路径快速导航**（构想阶段）：减少在会话与工作区文件页之间反复切换的跳转层级。方向包括扩展 `Screen.WorkspaceDetail` 支持指定初始标签页与目录（直达 `FILES` 与当前会话 `workspaceCwd`，路径不存在时回退根目录）、在聊天页提供直达绑定工作区目录的快捷入口，以及在工作区文件工具卡片提供跳转至文件编辑器/所在目录的能力（利用导航回退栈一键返回原会话）。
+
+### 待办（未排期）
+
 - **聊天文本长按选择缺口**：补齐剩余工具摘要与纯 `Text` 卡片、引用列表、图片替代文本、用户气泡点击取消选区、复制 sheet 非 Text part 与选择模式复制动作（纯 `Text` 用 AndroidX `SelectionContainer`，BetterText 叶子保持 `SelectableContent`）。
 - **简易文件管理器**：评估将「设置 → 文件管理」与本地工作区 `files/` 做统一入口或只读聚合视图（注意 `AttachmentCleaner` 语义与大目录分页，不暴露远程工作区）。
-- **默认提示词重写与文案打磨**：默认提示词重写草稿见 [`prompts.md`](prompts.md)；分叉以来新增/改写的 locale 文案可做一轮可读性与术语一致性打磨（走 `tools/i18n`）。
-- **持续维护**：Dependabot PR 人工确认后分批移植；上游提交按保命层优先定期挑选移植；OpenAI 兼容入口 usage 解析可按需补 cached token 字段兜底。
+
+### 触发式 / 待复现
+
+仅在真实使用中遇到对应需求或报错时再启动，不主动排期：
+
+- **跨协议思考签名重放门禁**：Claude 侧无签名 reasoning 跳过已落地（C217）；完整按协议门禁与 Gemini/OpenAI Responses 清理方案见 [`design/thinking-signature-replay.md`](design/thinking-signature-replay.md)。
+- **上下文注入重构**：仅在需要新增系统级动态上下文来源且需保护前缀缓存时启用，草案见 [`design/context-injection.md`](design/context-injection.md)。
+- **C174 真机验证**：启用含 `additionalProperties` 的工具（如 GitHub `issue_write`/`push_files` 等）若触发 Gemini `MALFORMED_FUNCTION_CALL`，再按 schema 位置做窄投影。
+
+### 常规维护
+
+- Dependabot PR 人工确认后分批移植；上游 `ref` 按保命层优先定期挑选移植（查看点见 [`history/upstream.md`](history/upstream.md)）；OpenAI 兼容入口 usage 解析可按需补 cached token 字段兜底。
 
 ### 明确暂缓
 
