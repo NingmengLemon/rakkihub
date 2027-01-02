@@ -44,7 +44,7 @@
 
 - 落点：`WorkspaceFileEditorPage` 对 `.md`/`.markdown` 默认显示 `MaterialMarkdown` 预览，顶栏在“预览/源码”间切换；超过 512,000 字符只显示过大提示并保留源码入口；HTML/SVG 继续走原 WebView 预览。
 - 理由：Markdown 文件原来只有 raw 文本，工作区里查看说明文档不方便；静态 HTML/SVG 已有 WebView，不需要重复造。
-- 合并注意：`MaterialMarkdown` 不加载工作区相对图片，公式和代码高亮也不完整；需要完整渲染时再换 `MarkdownBlock` 并接工作区资源解析。大文件必须有上限，否则一次组合整份文档会卡 UI。
+- 合并注意：C234 已将预览切换为 `MarkdownBlock` 并接入相对图片解析，详见 [C234](#c234)。大文件必须有上限，否则一次组合整份文档会卡 UI。
 - 测试：开发机用含标题、加粗、列表的 `.md` 验证默认渲染和源码切换；超限分支只做代码审查。
 
 <a id="c106"></a>
@@ -176,7 +176,7 @@
 
 - 落点：`WorkspaceRepository.resolveAreaDirectory` 用 `WorkspaceLayout.absolutePath` 把存储区内的相对路径补成环境内绝对路径（FILES 区拼 `workspaceDir`，LINUX 区补前导 `/`），取父目录后经 `localAbsoluteFile` 解析成本地目录；`WorkspaceFileEditorPage` 在 SVG 预览时把该目录的 `file://` URI 作为 WebView 的 `baseUrl`，并只在拿到本地目录时打开 `allowFileAccess`；`WebView` 外层加 `key(previewBaseUrl)`，目录解析完成后重建，让 settings 真正生效；远程工作区或拿不到目录时回退原来的假 base。
 - 理由：预览原来固定用 `https://workspace-preview.invalid/` 做 base 并关闭文件访问，SVG 里同目录的 `<image href="pic.png">` 解析不到，只能显示空白。存储区的相对路径必须按所在区换算，LINUX 区传进来的是 `root/demo.svg` 这类相对路径，直接当绝对路径用会解析失败。
-- 合并注意：C213 已改为虚拟域名拦截方案，不再开启 `allowFileAccess`，详见 [C213](#c213)。Markdown 预览走 Compose 的 `MaterialMarkdown`，相对 `![]()` 仍未解析。
+- 合并注意：C213 已改为虚拟域名拦截方案，不再开启 `allowFileAccess`，详见 [C213](#c213)。Markdown 预览相对 `![]()` 解析已于 [C234](#c234) 接入。
 - 测试：路径换算复用 `WorkspaceLayout.absolutePath`，已有 `LocalWorkspaceBackendTest` 覆盖两个存储区（含 LINUX 的相对路径补 `/`）；`:app:compileGithubDebugKotlin` 通过。2026-11-21 在测试机上验过渲染：往 FILES 区放 `rel-pic.svg` 与同目录的 `pic.png`，预览里相对引用的图片正常显示。
 
 <a id="c148"></a>
@@ -354,13 +354,13 @@
 - 来源：本分支体验改进，对齐工作区 Markdown 预览与聊天页渲染能力，不是上游提交。
 - 落点：
   - `app/.../ui/components/richtext/Markdown.kt`：`MarkdownBlock` 新增可选 `imageModelResolver: (@Composable (String) -> String?)? = null` 参数（未传时保持原有 `rememberWorkspaceImageUrl` 行为）。
-  - `app/.../ui/pages/extensions/workspace/WorkspacePreviewGuard.kt`：新增 `WorkspaceMarkdownImageTarget`、`resolveMarkdownImageTarget` 与 `resolveBoundedImageFile`，按 Markdown 文件所在目录解析存储区内相对路径与工作区绝对路径（支持 UTF-8 百分号解码且不误伤 `+`），放行 `http`/`https`/`//`/`data:image/`，拦截 `file://`/`content://`/其他未知协议、越出存储区根的 `..`、软链接逃逸与非图片扩展名。
+  - `app/.../ui/pages/extensions/workspace/WorkspacePreviewGuard.kt`：抽出共用 `resolveBoundedFile` 边界校验，新增 `WorkspaceMarkdownImageTarget`、`resolveMarkdownImageTarget`、`resolveBoundedImageFile` 与 `BoundedOutputStream`，按 Markdown 文件所在目录解析当前存储区内相对路径与同存储区绝对路径（严格 UTF-8 百分号解码且不误伤 `+`），放行 `http`/`https`/`//`/`data:image/`，拦截 `file://`/`content://`/其他未知协议、含 `..` 的绝对路径、跨存储区访问、越出存储区根的相对 `..`、软链接逃逸与非图片扩展名。
   - `app/.../data/repository/WorkspaceRepository.kt`：暴露 `fileSize(id, area, path)` 供远程工作区图片大小校验。
-  - `app/.../ui/pages/extensions/workspace/WorkspaceFileEditorPage.kt`：Markdown 预览由裸 `MaterialMarkdown` 切换为 `MarkdownBlock`（直接复用 `HighlightCodeBlock` 语法高亮/复制/折叠/换行/行号、`TableCard`、LaTeX 公式与 `ZoomableAsyncImage`），并接入 `rememberWorkspaceMarkdownImageModel`：本地工作区走 `resolveBoundedImageFile` 边界校验，远程 SSH 工作区按 8MB 上限原子导出到 `cacheDir/workspace_md_images/` 后交给 Coil 展示。
-  - `WorkspacePreviewGuardTest` 补充 Markdown 图片路径解析与边界/扩展名校验用例。
+  - `app/.../ui/pages/extensions/workspace/WorkspaceFileEditorPage.kt`：Markdown 预览由裸 `MaterialMarkdown` 切换为 `MarkdownBlock`（直接复用 `HighlightCodeBlock` 语法高亮/复制/折叠/换行/行号、`TableCard`、LaTeX 公式与 `ZoomableAsyncImage`），并接入 `rememberWorkspaceMarkdownImageModel`：本地工作区走 `resolveBoundedImageFile` 边界校验，远程 SSH 工作区经 `fileSize` 预检 + `BoundedOutputStream` 流式 8MB 硬上限写入独立临时文件并通过 `Files.move(..., REPLACE_EXISTING)` 原子落盘到 `cacheDir/workspace_md_images/` 后交给 Coil 展示。
+  - `WorkspacePreviewGuardTest` 补充 Markdown 图片路径解析、越界/跨区/非法 UTF-8 拦截与 `BoundedOutputStream` 上限用例，并同步更新 C105/C132 交叉引用。
 - 理由：原工作区 Markdown 预览使用裸 `MaterialMarkdown`，代码块无语法高亮/复制/折叠/行号，表格与公式简陋，且相对路径图片 `![]()` 仅显示占位文本。
-- 合并注意：`MarkdownBlock` 的 `imageModelResolver` 默认为 `null`，不影响聊天消息等现有调用方；工作区预览必须保持 `file://` 与 `content://` 拦截及 `canonicalFile` 边界检查，不得直接把原始 Markdown 图片 URL 透传给 Coil。不涉及 Room、Settings 或文案变更。
-- 测试：`WorkspacePreviewGuardTest`（新增 2 条用例，覆盖相对/绝对/SSH/百分号编码/远程与 `data:image` 放行，以及 `file://`/`content://`/`data:text/html`/越界穿越/非图片扩展名拦截）与 `spotlessCheck`、`markdownlint-cli2` 通过。
+- 合并注意：`MarkdownBlock` 的 `imageModelResolver` 默认为 `null`，不影响聊天消息等现有调用方；工作区预览必须保持 `file://` 与 `content://` 拦截、同存储区约束与 `canonicalFile` 边界检查，不得直接把原始 Markdown 图片 URL 透传给 Coil。不涉及 Room、Settings 或文案变更。
+- 测试：`WorkspacePreviewGuardTest`（新增 3 条用例，覆盖相对/绝对/SSH/百分号编码/远程与 `data:image` 放行，`file://`/`content://`/`data:text/html`/越界穿越/跨存储区/非法 UTF-8/非图片扩展名拦截，以及 `BoundedOutputStream` 字节上限）与 `spotlessCheck`、`markdownlint-cli2` 通过。
 
 <a id="c235"></a>
 
@@ -375,4 +375,4 @@
   - 新增 `WorkspaceEditorLineNumbersTest` 并补充 `DisplaySettingTest` 默认值与序列化往返用例。
 - 理由：在手机上排查工作区代码或日志时缺少行号定位困难；直接借助 `TextLayoutResult` 与绘制期按需绘制可见行，即可在保持自动换行的同时对齐逻辑行与视觉行，不引入额外大体积编辑器依赖。
 - 合并注意：`DisplaySetting.workspaceEditorLineNumbers` 必须保持 `= true` 默认值以兼容历史设置文件与官方备份；`BasicTextField` 不自动继承 `LocalContentColor`，必须显式指定 `editorTextStyle.color` 与 `cursorBrush`；编辑器与行号栏的 `EDITOR_VERTICAL_PADDING` 需保持一致以确保首行像素对齐。不涉及 Room 变更。
-- 测试：`WorkspaceEditorLineNumbersTest`（3 条）、`DisplaySettingTest`（新增 2 条）、`i18n list --missing`（0 缺翻）、`spotlessCheck` 与 `markdownlint-cli2` 通过；未在真机核对长行软换行与大文件滚动手感。
+- 测试：`WorkspaceEditorLineNumbersTest`（3 条）、`DisplaySettingTest`（新增 2 条）、`data.sync.*` 备份验收测试、`i18n list --missing`（0 缺翻）、`spotlessCheck` 与 `markdownlint-cli2` 通过；未在真机核对长行软换行与大文件滚动手感。

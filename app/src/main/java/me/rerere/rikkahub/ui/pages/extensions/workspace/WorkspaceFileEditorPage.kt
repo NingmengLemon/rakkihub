@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.rerere.ui.toast.ToastType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
@@ -73,6 +74,9 @@ import me.rerere.ui.webview.rememberWebViewState
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
 /**
@@ -336,7 +340,9 @@ fun WorkspaceFileEditorPage(
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 )
-                val logicalLineStarts = remember(currentText) { computeLogicalLineStarts(currentText) }
+                val logicalLineStarts = remember(currentText, showLineNumbers) {
+                    if (showLineNumbers) computeLogicalLineStarts(currentText) else IntArray(0)
+                }
                 var textLayoutResult by remember(id, area, path) { mutableStateOf<TextLayoutResult?>(null) }
 
                 Row(
@@ -533,7 +539,9 @@ private fun rememberWorkspaceMarkdownImageModel(
         markdownPath,
         rawUrl,
     ) {
-        val layout = workspaceRepository.layout(workspaceId)
+        val trimmedUrl = rawUrl.trim()
+        val needsLayout = trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("//")
+        val layout = if (needsLayout) workspaceRepository.layout(workspaceId) else null
         val target = WorkspacePreviewGuard.resolveMarkdownImageTarget(
             rawUrl = rawUrl,
             area = area,
@@ -579,26 +587,39 @@ private suspend fun exportRemoteMarkdownImageToCache(
         val hash = sha256Hex("$workspaceId:${area.name}:$path")
         val ext = path.substringAfterLast('/', path).substringAfterLast('.', "").lowercase()
         val dest = File(dir, if (ext.isNotEmpty()) "$hash.$ext" else hash)
-        val tmp = File(dir, "$hash.tmp").also { tempFile = it }
         withContext(Dispatchers.IO) {
-            tmp.outputStream().use { out ->
+            val tmp = File.createTempFile("$hash-", ".tmp", dir)
+            tempFile = tmp
+            BoundedOutputStream(tmp.outputStream(), MAX_MARKDOWN_IMAGE_BYTES).use { out ->
                 workspaceRepository.exportFile(workspaceId, area, path, out)
             }
-            if (dest.exists()) dest.delete()
-            if (tmp.renameTo(dest)) {
-                tempFile = null
-                dest
-            } else {
-                tmp.copyTo(dest, overwrite = true)
-                dest
+            try {
+                Files.move(
+                    tmp.toPath(),
+                    dest.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(
+                    tmp.toPath(),
+                    dest.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             }
+            tempFile = null
+            dest
         }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         null
     } finally {
-        tempFile?.let { runCatching { it.delete() } }
+        tempFile?.let { stale ->
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { stale.delete() }
+            }
+        }
     }
 }
 

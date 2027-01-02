@@ -10,7 +10,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 
 class WorkspacePreviewGuardTest {
     @get:Rule
@@ -229,6 +231,109 @@ class WorkspacePreviewGuardTest {
                 layout = localLayout,
             ),
         )
+        // Absolute path traversal, cross-area access, and invalid UTF-8 percent encoding are blocked
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "/workspace/../etc/a.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "/../../etc/a.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "/etc/a.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "./%FF%FE.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        // Encoded traversal/backslash and LINUX -> FILES cross-area access are blocked
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "%2e%2e/outside.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "img%5ca.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "img\\a.png",
+                area = WorkspaceStorageArea.FILES,
+                markdownFilePath = "README.md",
+                layout = localLayout,
+            ),
+        )
+        assertEquals(
+            WorkspaceMarkdownImageTarget.Blocked,
+            WorkspacePreviewGuard.resolveMarkdownImageTarget(
+                rawUrl = "/workspace/a.png",
+                area = WorkspaceStorageArea.LINUX,
+                markdownFilePath = "etc/notes.md",
+                layout = localLayout,
+            ),
+        )
+    }
+
+    @Test
+    fun boundedOutputStreamRejectsWritesBeyondCap() {
+        val backing = ByteArrayOutputStream()
+        val bounded = BoundedOutputStream(backing, maxBytes = 4)
+        bounded.write(byteArrayOf(1, 2, 3, 4))
+        assertEquals(4, backing.size())
+
+        var threwSingle = false
+        try {
+            bounded.write(5)
+        } catch (_: IOException) {
+            threwSingle = true
+        }
+        assertTrue(threwSingle)
+        assertEquals(4, backing.size())
+
+        val backing2 = ByteArrayOutputStream()
+        val bounded2 = BoundedOutputStream(backing2, maxBytes = 4)
+        bounded2.write(byteArrayOf(1, 2), 0, 2)
+        var threwSlice = false
+        try {
+            bounded2.write(byteArrayOf(3, 4, 5), 0, 3)
+        } catch (_: IOException) {
+            threwSlice = true
+        }
+        assertTrue(threwSlice)
+        assertEquals(2, backing2.size())
     }
 
     @Test

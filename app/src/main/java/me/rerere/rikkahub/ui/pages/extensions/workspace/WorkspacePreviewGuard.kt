@@ -8,7 +8,11 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 internal object WorkspacePreviewGuard {
     const val PREVIEW_HOST = "workspace-preview.invalid"
@@ -16,11 +20,7 @@ internal object WorkspacePreviewGuard {
 
     private val SCHEME_REGEX = Regex("^([a-zA-Z][a-zA-Z0-9+.-]*):")
 
-    private val ALLOWED_IMAGE_EXTENSIONS = setOf(
-        "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "avif", "svg", "heic", "heif",
-    )
-
-    private val ALLOWED_STATIC_MIMES = mapOf(
+    private val IMAGE_STATIC_MIMES = mapOf(
         "png" to "image/png",
         "jpg" to "image/jpeg",
         "jpeg" to "image/jpeg",
@@ -30,6 +30,11 @@ internal object WorkspacePreviewGuard {
         "ico" to "image/x-icon",
         "avif" to "image/avif",
         "svg" to "image/svg+xml",
+    )
+
+    private val ALLOWED_IMAGE_EXTENSIONS = IMAGE_STATIC_MIMES.keys + setOf("heic", "heif")
+
+    private val ALLOWED_STATIC_MIMES = IMAGE_STATIC_MIMES + mapOf(
         "css" to "text/css",
         "ttf" to "font/ttf",
         "otf" to "font/otf",
@@ -64,39 +69,22 @@ internal object WorkspacePreviewGuard {
         host: String?,
         decodedPath: String?,
     ): ResolvedPreviewAsset? {
-        if (allowedRootDir == null) return null
         if (!scheme.equals("https", ignoreCase = true)) return null
         if (!host.equals(PREVIEW_HOST, ignoreCase = true)) return null
-        val path = decodedPath ?: return null
-        if (path.contains('\u0000') || path.contains('\\')) return null
-
-        val segments = path.removePrefix("/").split('/')
-        if (segments.isEmpty() || segments.any { it.isEmpty() || it == "." || it == ".." }) {
-            return null
-        }
-
-        val canonicalRoot = runCatching { allowedRootDir.canonicalFile }.getOrNull() ?: return null
-        if (!canonicalRoot.isDirectory) return null
-
-        val target = runCatching {
-            File(canonicalRoot, segments.joinToString("/")).canonicalFile
-        }.getOrNull() ?: return null
-
-        val rootPrefix = "${canonicalRoot.path}${File.separator}"
-        if (!target.path.startsWith(rootPrefix)) return null
-        if (!target.isFile) return null
-
+        val relativePath = decodedPath?.removePrefix("/") ?: return null
+        val target = resolveBoundedFile(allowedRootDir, relativePath) ?: return null
         val mimeType = ALLOWED_STATIC_MIMES[target.extension.lowercase()] ?: return null
         return ResolvedPreviewAsset(file = target, mimeType = mimeType)
     }
 
     /**
-     * 解析工作区 Markdown 中的图片引用，区分远程 URL、工作区存储区内相对路径与被拦截的危险/越界引用。
+     * 解析工作区 Markdown 中的图片引用，区分远程 URL、工作区当前存储区内相对路径与被拦截的危险/越界引用。
      *
      * - 放行 `http://`、`https://`、`//...` 与 `data:image/...`；
-     * - 拒绝 `file://`、`content://`、其他未知协议、越出存储区根目录的 `..`、NUL 字节与非图片扩展名；
+     * - 拒绝 `file://`、`content://`、其他未知协议、含 `..` 的绝对路径、跨存储区访问、
+     *   越出存储区根目录的相对 `..`、非法 UTF-8 百分号编码、NUL 字节与非图片扩展名；
      * - 相对路径基于 [markdownFilePath] 所在目录在 [area] 内解析；
-     * - `/` 开头的绝对路径通过 [layout] 映射回对应存储区（无 layout 时拒绝）。
+     * - `/` 开头的绝对路径通过 [layout] 映射回 [area]（无 layout 或落在其他存储区时拒绝）。
      */
     fun resolveMarkdownImageTarget(
         rawUrl: String,
@@ -130,9 +118,10 @@ internal object WorkspacePreviewGuard {
         }
 
         val resolvedLocation = if (decoded.startsWith("/")) {
-            // 绝对路径按工作区环境布局映射回存储区，不允许用 `..` 逃逸出 Rootfs
+            // 绝对路径直接拒绝 `..` 段，并要求映射结果仍位于当前存储区内
+            if (decoded.split('/').any { it == ".." }) return WorkspaceMarkdownImageTarget.Blocked
             resolveAbsoluteWorkspaceLocation(decoded, layout)
-                ?.takeIf { it.path.isNotEmpty() }
+                ?.takeIf { it.area == area && it.path.isNotEmpty() }
                 ?: return WorkspaceMarkdownImageTarget.Blocked
         } else {
             val relative = resolveRelativeWithinArea(markdownFilePath, decoded)
@@ -157,11 +146,18 @@ internal object WorkspacePreviewGuard {
         allowedRootDir: File?,
         relativePath: String,
     ): File? {
+        if (!isAllowedImageExtension(relativePath)) return null
+        return resolveBoundedFile(allowedRootDir, relativePath)
+    }
+
+    private fun resolveBoundedFile(
+        allowedRootDir: File?,
+        relativePath: String,
+    ): File? {
         if (allowedRootDir == null || relativePath.isEmpty()) return null
         if ('\u0000' in relativePath || '\\' in relativePath) return null
         val segments = relativePath.split('/')
         if (segments.any { it.isEmpty() || it == "." || it == ".." }) return null
-        if (!isAllowedImageExtension(relativePath)) return null
 
         val canonicalRoot = runCatching { allowedRootDir.canonicalFile }.getOrNull() ?: return null
         if (!canonicalRoot.isDirectory) return null
@@ -222,7 +218,12 @@ internal object WorkspacePreviewGuard {
                 i++
             }
         }
-        return out.toString(Charsets.UTF_8.name())
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return runCatching {
+            decoder.decode(ByteBuffer.wrap(out.toByteArray())).toString()
+        }.getOrNull()
     }
 
     fun isForbiddenHtmlScheme(scheme: String?): Boolean =
@@ -286,4 +287,37 @@ internal sealed interface WorkspaceMarkdownImageTarget {
     data class RemoteUrl(val url: String) : WorkspaceMarkdownImageTarget
     data class AreaRelative(val area: WorkspaceStorageArea, val path: String) : WorkspaceMarkdownImageTarget
     data object Blocked : WorkspaceMarkdownImageTarget
+}
+
+/** 限制写入上限的包装流，防止远端文件在 `fileSize` 检查与实际下载之间膨胀撑爆缓存。 */
+internal class BoundedOutputStream(
+    private val delegate: OutputStream,
+    private val maxBytes: Long,
+) : OutputStream() {
+    private var written: Long = 0L
+
+    override fun write(b: Int) {
+        checkCapacity(1)
+        delegate.write(b)
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        if (off < 0 || len < 0 || off > b.size - len) {
+            throw IndexOutOfBoundsException("Invalid slice: off=$off, len=$len, size=${b.size}")
+        }
+        if (len == 0) return
+        checkCapacity(len.toLong())
+        delegate.write(b, off, len)
+    }
+
+    private fun checkCapacity(additional: Long) {
+        written += additional
+        if (written > maxBytes) {
+            throw IOException("Preview image exceeds maximum size ($maxBytes bytes)")
+        }
+    }
+
+    override fun flush() = delegate.flush()
+
+    override fun close() = delegate.close()
 }
