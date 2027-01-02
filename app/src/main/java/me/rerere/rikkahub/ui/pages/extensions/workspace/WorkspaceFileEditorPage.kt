@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,11 +50,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import me.rerere.ui.toast.ToastType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
-import me.rerere.rikkahub.ui.components.richtext.MaterialMarkdown
+import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalToaster
@@ -64,6 +68,7 @@ import me.rerere.ui.webview.rememberWebViewState
 import me.rerere.workspace.WorkspaceStorageArea
 import org.koin.compose.koinInject
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * 工作区文本文件编辑/预览页.
@@ -291,9 +296,17 @@ fun WorkspaceFileEditorPage(
                 ) {
                     item {
                         SelectableContent {
-                            MaterialMarkdown(
+                            MarkdownBlock(
                                 content = currentText,
                                 modifier = Modifier.padding(16.dp),
+                                imageModelResolver = { url ->
+                                    rememberWorkspaceMarkdownImageModel(
+                                        workspaceId = id,
+                                        area = area,
+                                        markdownPath = path,
+                                        rawUrl = url,
+                                    )
+                                },
                             )
                         }
                     }
@@ -458,3 +471,96 @@ private const val MAX_SVG_PREVIEW_CHARS = 1_000_000
 
 /** Markdown 预览上限，和 workspace 文件大小上限对齐；超过后保留源码入口。 */
 private const val MAX_MARKDOWN_PREVIEW_CHARS = 512_000
+
+/** 远程工作区 Markdown 相对图片缓存导出的单张上限。 */
+private const val MAX_MARKDOWN_IMAGE_BYTES = 8L * 1024 * 1024
+
+@Composable
+private fun rememberWorkspaceMarkdownImageModel(
+    workspaceId: String,
+    area: WorkspaceStorageArea,
+    markdownPath: String,
+    rawUrl: String,
+): String? {
+    val workspaceRepository: WorkspaceRepository = koinInject()
+    val context = LocalContext.current
+    val resolved by produceState<String?>(
+        initialValue = null,
+        workspaceId,
+        area,
+        markdownPath,
+        rawUrl,
+    ) {
+        val layout = workspaceRepository.layout(workspaceId)
+        val target = WorkspacePreviewGuard.resolveMarkdownImageTarget(
+            rawUrl = rawUrl,
+            area = area,
+            markdownFilePath = markdownPath,
+            layout = layout,
+        )
+        value = when (target) {
+            is WorkspaceMarkdownImageTarget.RemoteUrl -> target.url
+            WorkspaceMarkdownImageTarget.Blocked -> null
+            is WorkspaceMarkdownImageTarget.AreaRelative -> {
+                val rootDir = workspaceRepository.resolveAreaRootDirectory(workspaceId, target.area)
+                if (rootDir != null) {
+                    WorkspacePreviewGuard.resolveBoundedImageFile(rootDir, target.path)?.absolutePath
+                } else {
+                    exportRemoteMarkdownImageToCache(
+                        workspaceRepository = workspaceRepository,
+                        cacheDir = context.cacheDir,
+                        workspaceId = workspaceId,
+                        area = target.area,
+                        path = target.path,
+                    )?.absolutePath
+                }
+            }
+        }
+    }
+    return resolved
+}
+
+private suspend fun exportRemoteMarkdownImageToCache(
+    workspaceRepository: WorkspaceRepository,
+    cacheDir: File,
+    workspaceId: String,
+    area: WorkspaceStorageArea,
+    path: String,
+): File? {
+    var tempFile: File? = null
+    return try {
+        val size = workspaceRepository.fileSize(workspaceId, area, path)
+        if (size <= 0L || size > MAX_MARKDOWN_IMAGE_BYTES) return null
+        val dir = withContext(Dispatchers.IO) {
+            File(cacheDir, "workspace_md_images").apply { mkdirs() }
+        }
+        val hash = sha256Hex("$workspaceId:${area.name}:$path")
+        val ext = path.substringAfterLast('/', path).substringAfterLast('.', "").lowercase()
+        val dest = File(dir, if (ext.isNotEmpty()) "$hash.$ext" else hash)
+        val tmp = File(dir, "$hash.tmp").also { tempFile = it }
+        withContext(Dispatchers.IO) {
+            tmp.outputStream().use { out ->
+                workspaceRepository.exportFile(workspaceId, area, path, out)
+            }
+            if (dest.exists()) dest.delete()
+            if (tmp.renameTo(dest)) {
+                tempFile = null
+                dest
+            } else {
+                tmp.copyTo(dest, overwrite = true)
+                dest
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    } finally {
+        tempFile?.let { runCatching { it.delete() } }
+    }
+}
+
+private fun sha256Hex(input: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(input.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }

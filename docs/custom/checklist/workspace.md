@@ -346,3 +346,18 @@
 - 理由：在带工作区的长对话里频繁查看或修改会话绑定目录及工具刚读写的文件时，原流程必须退回主菜单进入工作区再逐层点目录，切换成本高。
 - 合并注意：`Screen.WorkspaceDetail` 的新增字段保持默认 `null` 以兼容旧调用与序列化路由；`WorkspaceTerminalPage` 仍只传 `parametersOf(id)`，`WorkspaceDetailVM` 的 `WorkspaceInitialLocation` 需保持通过独立类型 `getOrNull()` 注入，避免与 `id: String` 冲突；不涉及 Room、Settings 或备份结构变化。
 - 测试：`WorkspaceNavigationTest`（8 条，覆盖本地/SSH 路径映射、`..` 规范化、兄弟目录前缀防误判、相对目录解析、光栅图片判断、缺失初始目录回退根目录与取消透传）通过。
+
+<a id="c234"></a>
+
+## C234 工作区 Markdown 预览对齐聊天渲染并支持相对图片解析
+
+- 来源：本分支体验改进，对齐工作区 Markdown 预览与聊天页渲染能力，不是上游提交。
+- 落点：
+  - `app/.../ui/components/richtext/Markdown.kt`：`MarkdownBlock` 新增可选 `imageModelResolver: (@Composable (String) -> String?)? = null` 参数（未传时保持原有 `rememberWorkspaceImageUrl` 行为）。
+  - `app/.../ui/pages/extensions/workspace/WorkspacePreviewGuard.kt`：新增 `WorkspaceMarkdownImageTarget`、`resolveMarkdownImageTarget` 与 `resolveBoundedImageFile`，按 Markdown 文件所在目录解析存储区内相对路径与工作区绝对路径（支持 UTF-8 百分号解码且不误伤 `+`），放行 `http`/`https`/`//`/`data:image/`，拦截 `file://`/`content://`/其他未知协议、越出存储区根的 `..`、软链接逃逸与非图片扩展名。
+  - `app/.../data/repository/WorkspaceRepository.kt`：暴露 `fileSize(id, area, path)` 供远程工作区图片大小校验。
+  - `app/.../ui/pages/extensions/workspace/WorkspaceFileEditorPage.kt`：Markdown 预览由裸 `MaterialMarkdown` 切换为 `MarkdownBlock`（直接复用 `HighlightCodeBlock` 语法高亮/复制/折叠/换行/行号、`TableCard`、LaTeX 公式与 `ZoomableAsyncImage`），并接入 `rememberWorkspaceMarkdownImageModel`：本地工作区走 `resolveBoundedImageFile` 边界校验，远程 SSH 工作区按 8MB 上限原子导出到 `cacheDir/workspace_md_images/` 后交给 Coil 展示。
+  - `WorkspacePreviewGuardTest` 补充 Markdown 图片路径解析与边界/扩展名校验用例。
+- 理由：原工作区 Markdown 预览使用裸 `MaterialMarkdown`，代码块无语法高亮/复制/折叠/行号，表格与公式简陋，且相对路径图片 `![]()` 仅显示占位文本。
+- 合并注意：`MarkdownBlock` 的 `imageModelResolver` 默认为 `null`，不影响聊天消息等现有调用方；工作区预览必须保持 `file://` 与 `content://` 拦截及 `canonicalFile` 边界检查，不得直接把原始 Markdown 图片 URL 透传给 Coil。不涉及 Room、Settings 或文案变更。
+- 测试：`WorkspacePreviewGuardTest`（新增 2 条用例，覆盖相对/绝对/SSH/百分号编码/远程与 `data:image` 放行，以及 `file://`/`content://`/`data:text/html`/越界穿越/非图片扩展名拦截）与 `spotlessCheck`、`markdownlint-cli2` 通过。

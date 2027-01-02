@@ -143,7 +143,8 @@ fun MarkdownBlock(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     streaming: Boolean = false,
-    onClickCitation: (String) -> Unit = {}
+    onClickCitation: (String) -> Unit = {},
+    imageModelResolver: (@Composable (String) -> String?)? = null,
 ) {
     val enableLatexRendering = LocalSettings.current.displaySetting.enableLatexRendering
     val enableQuoteHighlight = LocalSettings.current.displaySetting.enableQuoteHighlight
@@ -164,7 +165,9 @@ fun MarkdownBlock(
     }
 
     val currentOnClickCitation by rememberUpdatedState(onClickCitation)
-    val components = remember(enableLatexRendering) {
+    val hasCustomImageResolver = imageModelResolver != null
+    val currentImageModelResolver by rememberUpdatedState(imageModelResolver)
+    val components = remember(enableLatexRendering, hasCustomImageResolver) {
         MarkdownComponents(
             codeBlock = { block ->
                 HighlightCodeBlock(
@@ -175,8 +178,13 @@ fun MarkdownBlock(
                 )
             },
             image = { image, _ ->
+                val model = if (hasCustomImageResolver) {
+                    currentImageModelResolver?.invoke(image.url)
+                } else {
+                    rememberWorkspaceImageUrl(image.url)
+                }
                 ZoomableAsyncImage(
-                    model = rememberWorkspaceImageUrl(image.url),
+                    model = model,
                     contentDescription = image.alt,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))

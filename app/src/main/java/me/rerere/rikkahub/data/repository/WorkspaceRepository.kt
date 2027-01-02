@@ -286,6 +286,12 @@ class WorkspaceRepository(
         path: String,
     ): File? = withBackend(id) { it.localFile(area, path) }
 
+    suspend fun fileSize(
+        id: String,
+        area: WorkspaceStorageArea,
+        path: String,
+    ): Long = readFromBackend(id) { it.fileSize(area, path) }
+
     suspend fun exportFile(
         id: String,
         area: WorkspaceStorageArea,
