@@ -290,6 +290,7 @@ private fun ChatPageContent(
 ) {
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
+    val selectModelFirstText = stringResource(R.string.chat_page_select_model_first)
     val workspaceRepository: WorkspaceRepository = koinInject()
     // 结构性编辑（编辑、分叉、删除）在生成中或等待审批时都拒绝
     val isBusy = loadingJob != null || conversation.isAwaitingToolApproval
@@ -417,7 +418,7 @@ private fun ChatPageContent(
                     },
                     onSendClick = {
                         if (currentChatModel == null) {
-                            toaster.show("请先选择模型", type = ToastType.Error)
+                            toaster.show(selectModelFirstText, type = ToastType.Error)
                             return@ChatInput
                         }
                         if (inputState.isEditing()) {

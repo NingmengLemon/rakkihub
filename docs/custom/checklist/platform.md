@@ -307,3 +307,17 @@
 - 理由：原 `checks.yml` 仅跑 4 个模块单测，漏掉了其余 10 个模块的 56 个测试文件（包含持久化序列化兼容、DiffView、OAuth、终端、搜索与文档解析测试），也未运行已装好依赖的 `web-ui` 类型检查和 C82 Markdown/SVG 清洗回归脚本。
 - 合并注意：新增模块若包含 `src/test`，同步加入 `checks.yml` 的 `JVM tests` 任务列表；`web-ui` 的 `fmt:check` 因上游历史文件格式差异暂不作为门禁，仍只跑 `typecheck` 与 `check:markdown`。不涉及应用源码或持久化数据结构。
 - 测试：本地运行 10 个新增模块 + `:tools:provider-mock:test` 全量单测（`BUILD SUCCESSFUL`）、`web-ui` 的 `pnpm typecheck` 与 `pnpm check:markdown`（39 项清洗断言全部通过）、`markdownlint-cli2` 0 error；CI 远端 Linux 跑批随推送验证。
+
+<a id="c233"></a>
+
+## C233 四语 UI 文案清理、术语标点统一与硬编码收口
+
+- 来源：本分支文案质量整理（衔接 C149/C150/C153/C155），不是上游提交。
+- 落点：
+  - 未引用清理：通过 `tools/i18n` 删除 `app` 四份 `strings.xml` 中确认零引用的 45 条历史残留 key（含旧工作区列表/删除/移动工具、旧上下文消息上限、旧模糊效果开关、未用推理描述等）。
+  - 标点与术语统一（`app`、`core/ui`、`integrations/search`）：去掉 `setting_provider_page_xhigh_support_desc` 与 `webview_renderer_gone` 中/繁句末多余「。」；将标签、JSON 校验与报错文案中的中文半角冒号统一为全角「：」（结清 `locale.md` 中的工具卡片半角冒号欠账），`setting_mcp_page_stdio_status_reconnecting` 与 `setting_provider_page_claude_prompt_caching` 改用全角括号；按 `tools/i18n/config.yml` 术语表全量统一中/繁 `prompt`（「提示」→「提示词/提示詞」）、简中「工作空间」→「工作区」、繁中惯用词（「文件」→「檔案」、「元數據/本地」→「中繼資料/本機」、「調用」→「呼叫」、「提供商」→「供應商」、「自動滾動」→「自動捲動」、「協議」→「協定」、「恢復（Restore）」→「還原」、「行程/引數」→「程序/參數」），以及日文 `memory`（「メモリ」→「記憶」）、`setting_mcp_page_tool_retryable`（「再試行」→「再試行可能」）与多句文案句末「。」。
+  - 硬编码收口：`ChatDrawer.kt` 抽屉「统计数据」改用已有 `R.string.stats_page_title`；`ChatPage.kt`「请先选择模型」、`WorkspaceFileEditorPage.kt` 顶栏源码/预览/保存（复用 `R.string.common_save`）及保存/读取提示、`ShareSheet.kt` 标题接入新增的 7 条四语字符串（`chat_page_select_model_first`、`workspace_file_source`、`workspace_file_preview`、`workspace_file_saved`、`workspace_file_save_failed`、`workspace_file_load_failed`、`setting_provider_page_share_title`）。
+  - 同步更新 `docs/custom/locale.md`（结清半角冒号欠账）、`docs/custom/roadmap.md` 与 `docs/custom/prompts.md`。
+- 理由：分叉以来陆续移植和自研的文案积累了 45 条死 key、若干标点/术语漂移与少量混合中英文硬编码（例如工作区编辑器顶栏并列显示「源码/预览」与英文「Save」），统一收口可降低非简体中文界面的割裂感并减少后续维护噪音。
+- 合并注意：保持 `tools/i18n/config.yml` 术语表约束与 `docs/custom/locale.md` 标点规则；日文 `safe_mode_clear_message` 与 `error_generation_out_of_memory` 中的「メモリ不足」指运行内存（RAM/OOM），保留「メモリ」不改为「記憶」；繁中 `reasoning_picker_hint` 中的「文件」指技术文档（documentation）、`chat_page_queue_resume` 中的「恢復傳送」指 Resume，均保留原译。不涉及 Room、Settings 或备份结构变化。
+- 测试：`uv run --project tools/i18n i18n list --missing`（4 模块均 0 缺翻）、`i18n unused`（4 模块 0 未引用）、四语标点/术语/品牌扫描通过、`:app:processGithubDebugResources`、`:ui:compileDebugKotlin`、`:search:compileDebugKotlin`、`:app:compileGithubDebugKotlin`、`spotlessCheck` 与 `markdownlint-cli2` 通过；未在真机逐页核对四语长文案换行。

@@ -37,5 +37,4 @@ rg -n 'RikkaHub' app/src/main/res integrations/oauth/src/main/res -g '**/values*
 本节只列未结清项；历史结清批次见 [`history/milestones.md`](history/milestones.md)。
 
 - 零散上游硬编码英文标签（如 `HighlightCodeBlock` 的 `Code`、`ConversationExport` 的 `Logo`/`Image`）及调试页英文标签暂不纳入常规本地化范围。
-- 工具卡片中部分中文标签冒号仍为半角 `:` 加空格（如「读取: %s」），后续修改对应页面时顺手统一。
 - `McpOAuthCoordinator` 的异常诊断信息为硬编码中文技术文案，尚未接入资源本地化。

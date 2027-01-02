@@ -79,6 +79,9 @@ fun WorkspaceFileEditorPage(
     val repository = koinInject<WorkspaceRepository>()
     val toaster = LocalToaster.current
     val scope = rememberCoroutineScope()
+    val loadFailedText = stringResource(R.string.workspace_file_load_failed)
+    val savedText = stringResource(R.string.workspace_file_saved)
+    val saveFailedText = stringResource(R.string.workspace_file_save_failed)
     val editable = area == WorkspaceStorageArea.FILES
     val fileName = path.substringAfterLast('/').ifBlank { path }
     val extension = fileName.substringAfterLast('.', "").lowercase()
@@ -167,7 +170,7 @@ fun WorkspaceFileEditorPage(
             textState.setTextAndPlaceCursorAtEnd(content)
             loading = false
         }.onFailure {
-            loadError = it.message ?: "读取文件失败"
+            loadError = it.message ?: loadFailedText
             loading = false
         }
     }
@@ -187,10 +190,10 @@ fun WorkspaceFileEditorPage(
                     )
                 }.onSuccess {
                     loadedText = text
-                    toaster.show("已保存", type = ToastType.Success)
+                    toaster.show(savedText, type = ToastType.Success)
                     onSaved?.invoke()
                 }.onFailure {
-                    toaster.show(it.message ?: "保存失败", type = ToastType.Error)
+                    toaster.show(it.message ?: saveFailedText, type = ToastType.Error)
                 }
             } finally {
                 saving = false
@@ -225,7 +228,11 @@ fun WorkspaceFileEditorPage(
                 actions = {
                     if (supportsPreview && !loading && loadError == null) {
                         TextButton(onClick = { showPreview = !showPreview }) {
-                            Text(if (showPreview) "源码" else "预览")
+                            Text(
+                                stringResource(
+                                    if (showPreview) R.string.workspace_file_source else R.string.workspace_file_preview
+                                )
+                            )
                         }
                     }
                     if (editable && !loading && loadError == null && (!showPreview || dirty)) {
@@ -233,7 +240,7 @@ fun WorkspaceFileEditorPage(
                             onClick = { save() },
                             enabled = dirty && !saving,
                         ) {
-                            Text("Save")
+                            Text(stringResource(R.string.common_save))
                         }
                     }
                 },
