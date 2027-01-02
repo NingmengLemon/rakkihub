@@ -57,10 +57,12 @@ import me.rerere.ai.provider.Model
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Cancel01
+import me.rerere.hugeicons.stroke.FolderCode
 import me.rerere.hugeicons.stroke.LeftToRightListBullet
 import me.rerere.hugeicons.stroke.Menu03
 import me.rerere.hugeicons.stroke.MessageAdd01
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.datastore.Settings
 import me.rerere.rikkahub.data.datastore.findProvider
 import me.rerere.rikkahub.data.model.Assistant
@@ -88,6 +90,7 @@ import me.rerere.rikkahub.ui.context.Navigator
 import me.rerere.rikkahub.ui.hooks.ChatInputState
 import me.rerere.rikkahub.ui.hooks.EditStateContent
 import me.rerere.rikkahub.ui.hooks.useEditState
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailTab
 import me.rerere.rikkahub.utils.navigateToChatPage
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -347,6 +350,7 @@ private fun ChatPageContent(
         AssistantBackground(setting = setting, modifier = Modifier.hazeSource(hazeState))
         Scaffold(
             topBar = {
+                val boundWorkspaceId = assistant.workspaceId
                 TopBar(
                     settings = setting,
                     assistant = assistant,
@@ -355,6 +359,17 @@ private fun ChatPageContent(
                     bigScreen = bigScreen,
                     drawerState = drawerState,
                     previewMode = previewMode,
+                    onOpenWorkspace = boundWorkspaceId?.let { workspaceId ->
+                        {
+                            navController.navigate(
+                                Screen.WorkspaceDetail(
+                                    id = workspaceId.toString(),
+                                    initialTab = WorkspaceDetailTab.FILES.name,
+                                    initialPath = conversation.workspaceCwd,
+                                )
+                            )
+                        }
+                    },
                     onNewChat = {
                         navigateToChatPage(navController)
                     },
@@ -640,6 +655,7 @@ private fun TopBar(
     drawerState: DrawerState,
     bigScreen: Boolean,
     previewMode: Boolean,
+    onOpenWorkspace: (() -> Unit)? = null,
     onClickMenu: () -> Unit,
     onNewChat: () -> Unit,
     onUpdateTitle: (String) -> Unit
@@ -698,6 +714,15 @@ private fun TopBar(
             }
         },
         actions = {
+            if (onOpenWorkspace != null && !previewMode) {
+                IconButton(onClick = onOpenWorkspace) {
+                    Icon(
+                        HugeIcons.FolderCode,
+                        stringResource(R.string.chat_page_open_workspace),
+                    )
+                }
+            }
+
             IconButton(
                 onClick = {
                     onClickMenu()

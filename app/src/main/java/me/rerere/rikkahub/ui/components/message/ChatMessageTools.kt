@@ -269,7 +269,15 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
             onDismissRequest = { showResult = false },
             content = {
                 if (outputUnparsable) {
-                    DefaultToolPreview(context = context)
+                    DefaultToolPreview(
+                        context = context,
+                        headerActions = {
+                            renderer.FallbackHeaderActions(
+                                context = context,
+                                onDismissRequest = { showResult = false },
+                            )
+                        },
+                    )
                 } else {
                     renderer.Preview(
                         context = context,

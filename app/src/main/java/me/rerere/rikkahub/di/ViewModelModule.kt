@@ -77,6 +77,7 @@ val viewModelModule = module {
             id = it.get(),
             repository = get(),
             terminalSessionManager = get(),
+            initialLocation = it.getOrNull(),
         )
     }
     viewModel<WorkspaceSshEditorVM> {

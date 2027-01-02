@@ -79,7 +79,15 @@ interface ToolUIRenderer {
     /** 点击步骤后的详情, 渲染在 BottomSheet 内 */
     @Composable
     fun Preview(context: ToolUIContext, onDismissRequest: () -> Unit) {
-        DefaultToolPreview(context = context)
+        DefaultToolPreview(
+            context = context,
+            headerActions = { FallbackHeaderActions(context = context, onDismissRequest = onDismissRequest) },
+        )
+    }
+
+    /** 详情回落到 [DefaultToolPreview] 时的标题栏附加操作 */
+    @Composable
+    fun FallbackHeaderActions(context: ToolUIContext, onDismissRequest: () -> Unit) {
     }
 }
 

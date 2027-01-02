@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -24,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -40,11 +37,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File02
-import me.rerere.hugeicons.stroke.FileImport
+import me.rerere.hugeicons.stroke.FileExport
+import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.hugeicons.stroke.Share08
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
 import me.rerere.rikkahub.data.model.Assistant
 import me.rerere.rikkahub.data.repository.WorkspaceRepository
+import me.rerere.rikkahub.ui.components.message.tools.rememberWorkspaceFileTargets
+import me.rerere.rikkahub.ui.components.ui.CardGroup
+import me.rerere.rikkahub.ui.components.ui.CardGroupIcon
+import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailTab
 import org.koin.compose.koinInject
 import java.io.File
 
@@ -69,6 +73,7 @@ internal fun EditedFilesList(
     if (editedFiles.isEmpty()) return
 
     val context = LocalContext.current
+    val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
     val workspaceRepository: WorkspaceRepository = koinInject()
 
@@ -123,6 +128,7 @@ internal fun EditedFilesList(
     if (selectedPath != null) {
         val path = selectedPath!!
         val fileName = remember(path) { path.substringAfterLast('/') }
+        val targets = rememberWorkspaceFileTargets(workspaceId = workspaceId, path = path)
         ModalBottomSheet(
             onDismissRequest = { selectedPath = null },
             sheetState = rememberBottomSheetState(
@@ -134,83 +140,93 @@ internal fun EditedFilesList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = fileName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Card(
-                    onClick = {
-                        val p = selectedPath ?: return@Card
-                        exportLauncher.launch(p.substringAfterLast('/'))
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.FileImport,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_export),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = fileName,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = path,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.StartEllipsis,
+                    )
                 }
-                Card(
-                    onClick = {
-                        val p = selectedPath ?: return@Card
-                        selectedPath = null
-                        scope.launch {
-                            runCatching {
-                                val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
-                                val file = File(dir, p.substringAfterLast('/'))
-                                file.outputStream().use { output ->
-                                    workspaceRepository.exportAbsoluteFile(workspaceId, p, output)
-                                }
-                                val uri = FileProvider.getUriForFile(
-                                    context,
-                                    "${context.packageName}.fileprovider",
-                                    file,
+                CardGroup {
+                    targets?.file?.let { fileTarget ->
+                        item(
+                            onClick = {
+                                selectedPath = null
+                                navController.navigate(
+                                    Screen.WorkspaceFileEditor(
+                                        id = workspaceId,
+                                        area = fileTarget.area.name,
+                                        path = fileTarget.path,
+                                    )
                                 )
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/octet-stream"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, null))
-                            }
-                        }
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = HugeIcons.Share08,
-                            contentDescription = null,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.common_share),
-                            style = MaterialTheme.typography.titleMedium,
+                            },
+                            leadingContent = { CardGroupIcon(HugeIcons.File02) },
+                            headlineContent = { Text(stringResource(R.string.tool_ui_open_file)) },
                         )
                     }
+                    targets?.parentDirectory?.let { parentTarget ->
+                        item(
+                            onClick = {
+                                selectedPath = null
+                                navController.navigate(
+                                    Screen.WorkspaceDetail(
+                                        id = workspaceId,
+                                        initialTab = WorkspaceDetailTab.FILES.name,
+                                        initialArea = parentTarget.area.name,
+                                        initialPath = parentTarget.path,
+                                    )
+                                )
+                            },
+                            leadingContent = { CardGroupIcon(HugeIcons.FolderOpen) },
+                            headlineContent = { Text(stringResource(R.string.tool_ui_open_folder)) },
+                        )
+                    }
+                    item(
+                        onClick = {
+                            val p = selectedPath ?: return@item
+                            exportLauncher.launch(p.substringAfterLast('/'))
+                        },
+                        leadingContent = { CardGroupIcon(HugeIcons.FileExport) },
+                        headlineContent = { Text(stringResource(R.string.common_export)) },
+                    )
+                    item(
+                        onClick = {
+                            val p = selectedPath ?: return@item
+                            selectedPath = null
+                            scope.launch {
+                                runCatching {
+                                    val dir = File(context.cacheDir, "workspace_share").apply { mkdirs() }
+                                    val file = File(dir, p.substringAfterLast('/'))
+                                    file.outputStream().use { output ->
+                                        workspaceRepository.exportAbsoluteFile(workspaceId, p, output)
+                                    }
+                                    val uri = FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        file,
+                                    )
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/octet-stream"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, null))
+                                }
+                            }
+                        },
+                        leadingContent = { CardGroupIcon(HugeIcons.Share08) },
+                        headlineContent = { Text(stringResource(R.string.common_share)) },
+                    )
                 }
             }
         }

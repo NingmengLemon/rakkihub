@@ -4,16 +4,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,21 +42,31 @@ import me.rerere.ai.ui.metadataAs
 import me.rerere.common.http.jsonObjectOrNull
 import me.rerere.rikkahub.ui.components.richtext.CodeHighlightText
 import androidx.compose.ui.res.stringResource
+import me.rerere.rikkahub.ui.context.LocalNavController
 import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.ComputerTerminal01
+import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.FileAdd
 import me.rerere.hugeicons.stroke.FileEdit
 import me.rerere.hugeicons.stroke.FileView
+import me.rerere.hugeicons.stroke.FolderOpen
 import me.rerere.rikkahub.R
+import me.rerere.rikkahub.Screen
+import me.rerere.rikkahub.data.repository.WorkspaceRepository
 import me.rerere.rikkahub.ui.components.richtext.HighlightCodeBlock
 import me.rerere.rikkahub.ui.modifier.shimmer
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceDetailTab
+import me.rerere.rikkahub.ui.pages.extensions.workspace.WorkspaceFileTargets
+import me.rerere.rikkahub.ui.pages.extensions.workspace.isWorkspaceRasterImagePath
+import me.rerere.rikkahub.ui.pages.extensions.workspace.resolveWorkspaceFileTargets
 import me.rerere.rikkahub.utils.generateUnifiedDiff
 import me.rerere.rikkahub.utils.jsonPrimitiveOrNull
 import me.rerere.ui.richtext.DiffAddedColor
 import me.rerere.ui.richtext.DiffRemovedColor
 import me.rerere.ui.richtext.DiffView
 import me.rerere.ui.richtext.parseDiffStats
+import org.koin.compose.koinInject
 
 /**
  * 工作空间编辑文件: 摘要显示增删统计与精简 diff, 详情为完整 diff view
@@ -117,10 +137,26 @@ object EditFileToolUI : ToolUIRenderer {
     }
 
     @Composable
+    override fun FallbackHeaderActions(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        WorkspaceFileNavigationActions(
+            workspaceId = context.completedWorkspaceId(),
+            path = context.arguments.getStringContent("path"),
+            canOpenFile = true,
+            iconOnly = true,
+            onDismissRequest = onDismissRequest,
+        )
+    }
+
+    @Composable
     override fun Preview(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        val path = context.arguments.getStringContent("path")
+        val workspaceId = context.completedWorkspaceId()
         val diff = remember(context) { diffOf(context) }
         if (diff == null) {
-            DefaultToolPreview(context = context)
+            DefaultToolPreview(
+                context = context,
+                headerActions = { FallbackHeaderActions(context = context, onDismissRequest = onDismissRequest) },
+            )
             return
         }
         val stats = remember(diff) { parseDiffStats(diff) }
@@ -138,10 +174,10 @@ object EditFileToolUI : ToolUIRenderer {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = context.arguments.getStringContent("path") ?: toolName,
+                    text = path ?: toolName,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    overflow = TextOverflow.StartEllipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -155,6 +191,13 @@ object EditFileToolUI : ToolUIRenderer {
                     color = DiffRemovedColor,
                 )
             }
+            WorkspaceFileNavigationActions(
+                workspaceId = workspaceId,
+                path = path,
+                canOpenFile = true,
+                iconOnly = false,
+                onDismissRequest = onDismissRequest,
+            )
             DiffView(
                 diff = diff,
                 modifier = Modifier.fillMaxWidth(),
@@ -196,13 +239,37 @@ object ReadFileToolUI : ToolUIRenderer {
     }
 
     @Composable
+    override fun FallbackHeaderActions(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        val path = context.arguments.getStringContent("path")
+        WorkspaceFileNavigationActions(
+            workspaceId = context.completedWorkspaceId(),
+            path = path,
+            canOpenFile = path != null && !isWorkspaceRasterImagePath(path),
+            iconOnly = true,
+            onDismissRequest = onDismissRequest,
+        )
+    }
+
+    @Composable
     override fun Preview(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        val path = context.arguments.getStringContent("path")
+        val workspaceId = context.completedWorkspaceId()
+        val canOpenFile = path != null && !isWorkspaceRasterImagePath(path)
         val text = remember(context) { textOf(context) }
         if (text == null) {
-            DefaultToolPreview(context = context)
+            DefaultToolPreview(
+                context = context,
+                headerActions = { FallbackHeaderActions(context = context, onDismissRequest = onDismissRequest) },
+            )
             return
         }
-        FileContentPreview(path = context.arguments.getStringContent("path"), code = text)
+        FileContentPreview(
+            path = path,
+            code = text,
+            workspaceId = workspaceId,
+            canOpenFile = canOpenFile,
+            onDismissRequest = onDismissRequest,
+        )
     }
 }
 
@@ -243,13 +310,36 @@ object WriteFileToolUI : ToolUIRenderer {
     }
 
     @Composable
+    override fun FallbackHeaderActions(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        WorkspaceFileNavigationActions(
+            workspaceId = context.completedWorkspaceId(),
+            path = context.arguments.getStringContent("path"),
+            canOpenFile = context.tool.isExecuted,
+            iconOnly = true,
+            onDismissRequest = onDismissRequest,
+        )
+    }
+
+    @Composable
     override fun Preview(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        val path = context.arguments.getStringContent("path")
+        val workspaceId = context.completedWorkspaceId()
+        val canOpenFile = context.tool.isExecuted
         val text = remember(context) { textOf(context) }
         if (text == null) {
-            DefaultToolPreview(context = context)
+            DefaultToolPreview(
+                context = context,
+                headerActions = { FallbackHeaderActions(context = context, onDismissRequest = onDismissRequest) },
+            )
             return
         }
-        FileContentPreview(path = context.arguments.getStringContent("path"), code = text)
+        FileContentPreview(
+            path = path,
+            code = text,
+            workspaceId = workspaceId,
+            canOpenFile = canOpenFile,
+            onDismissRequest = onDismissRequest,
+        )
     }
 }
 
@@ -279,9 +369,15 @@ private fun FileContentSummary(text: String, path: String?, loading: Boolean) {
     }
 }
 
-/** BottomSheet 详情: 文件路径 + 按扩展名语法高亮的完整内容 */
+/** BottomSheet 详情: 文件路径 + 工作区快捷跳转 + 按扩展名语法高亮的完整内容 */
 @Composable
-private fun FileContentPreview(path: String?, code: String) {
+private fun FileContentPreview(
+    path: String?,
+    code: String,
+    workspaceId: String?,
+    canOpenFile: Boolean,
+    onDismissRequest: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxHeight(0.8f)
@@ -293,14 +389,155 @@ private fun FileContentPreview(path: String?, code: String) {
             text = path ?: stringResource(R.string.tool_ui_file),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = TextOverflow.StartEllipsis,
             modifier = Modifier.fillMaxWidth(),
+        )
+        WorkspaceFileNavigationActions(
+            workspaceId = workspaceId,
+            path = path,
+            canOpenFile = canOpenFile,
+            iconOnly = false,
+            onDismissRequest = onDismissRequest,
         )
         HighlightCodeBlock(
             code = code,
             language = languageOf(path),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+private fun ToolUIContext.completedWorkspaceId(): String? =
+    assistant?.workspaceId?.toString()?.takeIf { tool.callComplete }
+
+@Composable
+internal fun rememberWorkspaceFileTargets(
+    workspaceId: String?,
+    path: String?,
+): WorkspaceFileTargets? {
+    if (workspaceId == null || path.isNullOrBlank()) return null
+    val workspaceRepository: WorkspaceRepository = koinInject()
+    val targets by produceState<WorkspaceFileTargets?>(
+        initialValue = null,
+        workspaceId,
+        path,
+    ) {
+        val layout = workspaceRepository.layout(workspaceId)
+        value = resolveWorkspaceFileTargets(path, layout)
+    }
+    return targets
+}
+
+@Composable
+private fun WorkspaceFileNavigationActions(
+    workspaceId: String?,
+    path: String?,
+    canOpenFile: Boolean,
+    iconOnly: Boolean,
+    onDismissRequest: () -> Unit,
+) {
+    if (workspaceId == null) return
+    val targets = rememberWorkspaceFileTargets(workspaceId = workspaceId, path = path) ?: return
+    val navController = LocalNavController.current
+    val fileTarget = targets.file.takeIf { canOpenFile }
+    val onOpenFile = fileTarget?.let { target ->
+        {
+            onDismissRequest()
+            navController.navigate(
+                Screen.WorkspaceFileEditor(
+                    id = workspaceId,
+                    area = target.area.name,
+                    path = target.path,
+                )
+            )
+        }
+    }
+    val onOpenFolder = {
+        onDismissRequest()
+        navController.navigate(
+            Screen.WorkspaceDetail(
+                id = workspaceId,
+                initialTab = WorkspaceDetailTab.FILES.name,
+                initialArea = targets.parentDirectory.area.name,
+                initialPath = targets.parentDirectory.path,
+            )
+        )
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onOpenFile != null) {
+            WorkspaceNavActionButton(
+                icon = HugeIcons.File02,
+                label = stringResource(R.string.tool_ui_open_file),
+                iconOnly = iconOnly,
+                onClick = onOpenFile,
+            )
+        }
+        WorkspaceNavActionButton(
+            icon = HugeIcons.FolderOpen,
+            label = stringResource(R.string.tool_ui_open_folder),
+            iconOnly = iconOnly,
+            onClick = onOpenFolder,
+        )
+    }
+}
+
+@Composable
+private fun WorkspaceFolderNavigationAction(
+    workspaceId: String?,
+    cwd: String?,
+    iconOnly: Boolean,
+    onDismissRequest: () -> Unit,
+) {
+    if (workspaceId == null || cwd.isNullOrBlank()) return
+    val navController = LocalNavController.current
+    WorkspaceNavActionButton(
+        icon = HugeIcons.FolderOpen,
+        label = stringResource(R.string.tool_ui_open_folder),
+        iconOnly = iconOnly,
+        onClick = {
+            onDismissRequest()
+            navController.navigate(
+                Screen.WorkspaceDetail(
+                    id = workspaceId,
+                    initialTab = WorkspaceDetailTab.FILES.name,
+                    initialPath = cwd,
+                )
+            )
+        },
+    )
+}
+
+@Composable
+private fun WorkspaceNavActionButton(
+    icon: ImageVector,
+    label: String,
+    iconOnly: Boolean,
+    onClick: () -> Unit,
+) {
+    if (iconOnly) {
+        FilledTonalIconButton(onClick = onClick) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onClick,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(label)
+        }
     }
 }
 
@@ -381,14 +618,29 @@ object ShellToolUI : ToolUIRenderer {
     }
 
     @Composable
+    override fun FallbackHeaderActions(context: ToolUIContext, onDismissRequest: () -> Unit) {
+        val cwd = context.arguments.getStringContent("cwd")?.trim()?.takeIf { it.isNotEmpty() }
+        WorkspaceFolderNavigationAction(
+            workspaceId = context.completedWorkspaceId(),
+            cwd = cwd,
+            iconOnly = true,
+            onDismissRequest = onDismissRequest,
+        )
+    }
+
+    @Composable
     override fun Preview(context: ToolUIContext, onDismissRequest: () -> Unit) {
         val content = context.content
         if (content == null) {
-            DefaultToolPreview(context = context)
+            DefaultToolPreview(
+                context = context,
+                headerActions = { FallbackHeaderActions(context = context, onDismissRequest = onDismissRequest) },
+            )
             return
         }
         val command = context.arguments.getStringContent("command").orEmpty()
-        val cwd = context.arguments.getStringContent("cwd")
+        val cwd = context.arguments.getStringContent("cwd")?.trim()?.takeIf { it.isNotEmpty() }
+        val workspaceId = context.completedWorkspaceId()
         val stdout = content.getStringContent("stdout").orEmpty()
         val stderr = content.getStringContent("stderr").orEmpty()
         Column(
@@ -410,8 +662,14 @@ object ShellToolUI : ToolUIRenderer {
                 )
                 ShellExitStatus(content, MaterialTheme.typography.labelMedium)
             }
+            WorkspaceFolderNavigationAction(
+                workspaceId = workspaceId,
+                cwd = cwd,
+                iconOnly = false,
+                onDismissRequest = onDismissRequest,
+            )
             HighlightCodeBlock(
-                code = if (cwd.isNullOrBlank()) command else "# cwd: $cwd\n$command",
+                code = if (cwd == null) command else "# cwd: $cwd\n$command",
                 language = "bash",
                 modifier = Modifier.fillMaxWidth(),
             )

@@ -1099,6 +1099,8 @@
   <string name="tool_ui_shell_timeout">timeout</string>
   <string name="tool_ui_shell_exit">exit %s</string>
   <string name="tool_ui_file">ファイル</string>
+  <string name="tool_ui_open_file">ファイルを開く</string>
+  <string name="tool_ui_open_folder">フォルダを開く</string>
   <string name="backup_page_s3_path_style">パス形式</string>
   <string name="backup_page_s3_path_style_desc">endpoint/bucket/object を使用します。オフにすると bucket.endpoint/object を使用します。</string>
   <string name="workspace_page_name_duplicate">名前は既に存在します</string>
@@ -1618,6 +1620,7 @@
   <string name="workspace_detail_name_exists">この名前のファイルまたはフォルダは既に存在します</string>
   <string name="chat_page_open_conversation_list">会話一覧</string>
   <string name="chat_page_new_conversation">新しい会話</string>
+  <string name="chat_page_open_workspace">ワークスペースを開く</string>
   <string name="clear">クリア</string>
   <string name="download">ダウンロード</string>
   <string name="refresh">更新</string>

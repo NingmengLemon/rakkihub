@@ -331,3 +331,18 @@
 - 理由：冷启动时 `RikkaHubApp.cleanupWorkspaceTempDirs()` 异步清空各工作区 `tmp` 与 `linux/tmp`，与 `McpManager.init` 自动拉起 stdio MCP 并发执行，可能误删刚写入的 `.env` / `.pid` 与 `PROOT_TMP_DIR`。
 - 合并注意：调整 `RikkaHubApp.onCreate` 启动顺序或 `McpManager` 初始化时保持先清理临时目录再拉起 stdio MCP；`WorkspaceManager.executeCommand` / `launchProcess` 保持与 `cleanupAllTempDirs` 按工作区互斥。不涉及 Room、Settings 或文案变更。
 - 测试：`WorkspaceManagerTempCleanupTest`（4 条，覆盖活跃进程跳过/关闭后清理、自然退出自动修剪、启动写入 `.env` 窗口保护与 `executeCommand` 运行期保护）与 `WorkspaceTempCleanupGateTest`（1 条）通过。
+
+<a id="c232"></a>
+
+## C232 会话与工作区路径快速导航
+
+- 来源：本分支体验改进，减少会话与工作区文件页之间反复往返的跳转层级，不是上游提交。
+- 落点：
+  - 新增 `app/.../ui/pages/extensions/workspace/WorkspaceNavigation.kt`：集中处理环境路径与 `WorkspaceStorageArea`（本地 `/workspace` / Rootfs 与 SSH 远程工作目录 / 根目录）之间的映射、路径规范化、父目录解析、光栅图片判断（排除 SVG 与文本文件）以及初始目录不存在时回退文件区根目录的 `loadWorkspaceEntriesWithFallback`。
+  - 路由与详情页：`RouteActivity.kt` 扩展 `Screen.WorkspaceDetail(id, initialTab, initialArea, initialPath)`（新增参数均有默认值）；`WorkspaceDetailPage.kt` 将 `WorkspaceDetailTab` 设为 `internal` 并按 `initialTab` 初始化 `pagerState`，向 `WorkspaceDetailVM` 透传 `WorkspaceInitialLocation`；`ViewModelModule.kt` 使用 `it.getOrNull()` 注入 `WorkspaceInitialLocation`（保持 `WorkspaceTerminalPage` 仅传 `id` 兼容）；`WorkspaceDetailVM.kt` 在加载 `WorkspaceLayout` 后解析初始目录并加载，不存在时自动回退文件区根目录。
+  - 会话顶栏入口：`ChatPage.kt` 在绑定工作区的会话非预览模式下，于 `TopBar` 右侧新增工作区快捷按钮（`HugeIcons.FolderCode`），直达 `Screen.WorkspaceDetail(id, initialTab = FILES, initialPath = conversation.workspaceCwd)`，按返回直接回到原会话。
+  - 工具卡片与编辑文件列表入口：`ToolUI.kt` / `ChatMessageTools.kt` 为 `ToolUIRenderer` 增加 `FallbackHeaderActions` 并在 `outputUnparsable` 走 `DefaultToolPreview` 兜底时透传；`WorkspaceToolUIs.kt` 为 `EditFileToolUI`、`ReadFileToolUI`、`WriteFileToolUI` 详情弹窗（含兜底路径）增加「打开文件」（打开 `WorkspaceFileEditor`，光栅图片与未执行的写入工具除外）与「打开目录」（直达父目录），为指定 `cwd` 的 `ShellToolUI` 详情（含待审批/兜底）增加「打开目录」；`ChatMessageEditedFiles.kt` 复用了 `rememberWorkspaceFileTargets` 并改用 `CardGroup` 重排底部弹窗，补充完整路径展示以及「打开文件」「打开目录」入口。
+  - 四份 `app/src/main/res/values*/strings.xml` 同步新增 `chat_page_open_workspace`、`tool_ui_open_file`、`tool_ui_open_folder`。新增 `WorkspaceNavigationTest`。
+- 理由：在带工作区的长对话里频繁查看或修改会话绑定目录及工具刚读写的文件时，原流程必须退回主菜单进入工作区再逐层点目录，切换成本高。
+- 合并注意：`Screen.WorkspaceDetail` 的新增字段保持默认 `null` 以兼容旧调用与序列化路由；`WorkspaceTerminalPage` 仍只传 `parametersOf(id)`，`WorkspaceDetailVM` 的 `WorkspaceInitialLocation` 需保持通过独立类型 `getOrNull()` 注入，避免与 `id: String` 冲突；不涉及 Room、Settings 或备份结构变化。
+- 测试：`WorkspaceNavigationTest`（8 条，覆盖本地/SSH 路径映射、`..` 规范化、兄弟目录前缀防误判、相对目录解析、光栅图片判断、缺失初始目录回退根目录与取消透传）通过。

@@ -139,7 +139,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.io.File
 
-private enum class WorkspaceDetailTab(
+internal enum class WorkspaceDetailTab(
     override val icon: ImageVector,
     @param:StringRes private val labelRes: Int,
 ) : PagerTab {
@@ -151,14 +151,38 @@ private enum class WorkspaceDetailTab(
 }
 
 @Composable
-fun WorkspaceDetailPage(id: String) {
+fun WorkspaceDetailPage(
+    id: String,
+    initialTab: String? = null,
+    initialArea: String? = null,
+    initialPath: String? = null,
+) {
     val navController = LocalNavController.current
-    val vm: WorkspaceDetailVM = koinViewModel(parameters = { parametersOf(id) })
+    val initialLocation = remember(initialArea, initialPath) {
+        val parsedArea = initialArea?.let { name ->
+            WorkspaceStorageArea.entries.firstOrNull { it.name == name }
+        }
+        if (parsedArea != null || !initialPath.isNullOrBlank()) {
+            WorkspaceInitialLocation(area = parsedArea, path = initialPath)
+        } else {
+            null
+        }
+    }
+    val initialPage = remember(initialTab) {
+        WorkspaceDetailTab.entries.indexOfFirst { it.name == initialTab }
+            .takeIf { it >= 0 }
+            ?: WorkspaceDetailTab.BASIC.ordinal
+    }
+    val vm: WorkspaceDetailVM = koinViewModel(
+        parameters = {
+            if (initialLocation != null) parametersOf(id, initialLocation) else parametersOf(id)
+        }
+    )
     val state by vm.state.collectAsStateWithLifecycle()
     val installProgress by vm.installProgress.collectAsStateWithLifecycle()
     val installError by vm.installError.collectAsStateWithLifecycle()
     val settingsError by vm.settingsError.collectAsStateWithLifecycle()
-    val pagerState = rememberPagerState { WorkspaceDetailTab.entries.size }
+    val pagerState = rememberPagerState(initialPage = initialPage) { WorkspaceDetailTab.entries.size }
     var deleteTarget by remember { mutableStateOf<WorkspaceFileEntry?>(null) }
     var showInstallDialog by remember { mutableStateOf(false) }
     var showCreateFolderDialog by remember { mutableStateOf(false) }

@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,7 @@ class WorkspaceDetailVM(
     private val id: String,
     private val repository: WorkspaceRepository,
     private val terminalSessionManager: WorkspaceTerminalSessionManager,
+    private val initialLocation: WorkspaceInitialLocation? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(WorkspaceDetailState())
     val state = _state.asStateFlow()
@@ -145,8 +147,34 @@ class WorkspaceDetailVM(
     }
 
     init {
-        loadWorkspace()
-        refresh()
+        initialize()
+    }
+
+    private fun initialize() {
+        val initial = initialLocation
+        val hasInitialTarget = initial != null && (initial.area != null || !initial.path.isNullOrBlank())
+        if (!hasInitialTarget) {
+            loadWorkspace()
+            refresh()
+            return
+        }
+        val layoutDeferred = viewModelScope.async { fetchWorkspace() }
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = null) }
+            val layout = layoutDeferred.await()
+            val target = resolveInitialWorkspaceLocation(initial, layout)
+            _state.update {
+                it.copy(
+                    area = target.area,
+                    path = target.path,
+                    entries = emptyList(),
+                    loading = true,
+                    error = null,
+                )
+            }
+            loadEntries(allowFallbackToRoot = target != WorkspaceLocation.ROOT)
+        }
     }
 
     fun selectArea(area: WorkspaceStorageArea) {
@@ -191,23 +219,39 @@ class WorkspaceDetailVM(
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            try {
-                val entries = repository.listFiles(
-                    id = id,
-                    area = state.value.area,
-                    path = state.value.path,
+            loadEntries(allowFallbackToRoot = false)
+        }
+    }
+
+    private suspend fun loadEntries(allowFallbackToRoot: Boolean) {
+        val currentTarget = WorkspaceLocation(state.value.area, state.value.path)
+        try {
+            val (resolvedLocation, entries) = loadWorkspaceEntriesWithFallback(
+                target = currentTarget,
+                allowFallbackToRoot = allowFallbackToRoot,
+            ) { area, path ->
+                repository.listFiles(id = id, area = area, path = path)
+            }
+            _state.update {
+                it.copy(
+                    area = resolvedLocation.area,
+                    path = resolvedLocation.path,
+                    entries = entries,
+                    loading = false,
                 )
-                _state.update { it.copy(entries = entries, loading = false) }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                _state.update {
-                    it.copy(
-                        entries = emptyList(),
-                        loading = false,
-                        error = error.toWorkspaceError(R.string.workspace_detail_load_failed),
-                    )
-                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            val fellBackToRoot = allowFallbackToRoot && currentTarget != WorkspaceLocation.ROOT
+            _state.update {
+                it.copy(
+                    area = if (fellBackToRoot) WorkspaceStorageArea.FILES else it.area,
+                    path = if (fellBackToRoot) "" else it.path,
+                    entries = emptyList(),
+                    loading = false,
+                    error = error.toWorkspaceError(R.string.workspace_detail_load_failed),
+                )
             }
         }
     }
@@ -456,11 +500,16 @@ class WorkspaceDetailVM(
         _terminalState.update { it.copy(history = emptyList()) }
     }
 
+    private suspend fun fetchWorkspace(): WorkspaceLayout? {
+        val workspace = repository.getById(id)
+        val layout = repository.layout(id)
+        _state.update { it.copy(workspace = workspace, layout = layout) }
+        return layout
+    }
+
     private fun loadWorkspace() {
         viewModelScope.launch {
-            val workspace = repository.getById(id)
-            val layout = repository.layout(id)
-            _state.update { it.copy(workspace = workspace, layout = layout) }
+            fetchWorkspace()
         }
     }
 }

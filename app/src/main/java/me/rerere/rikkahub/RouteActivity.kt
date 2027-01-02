@@ -518,7 +518,12 @@ class RouteActivity : ComponentActivity() {
                             }
 
                             entry<Screen.WorkspaceDetail> { key ->
-                                WorkspaceDetailPage(key.id)
+                                WorkspaceDetailPage(
+                                    id = key.id,
+                                    initialTab = key.initialTab,
+                                    initialArea = key.initialArea,
+                                    initialPath = key.initialPath,
+                                )
                             }
 
                             entry<Screen.WorkspaceTerminal> { key ->
@@ -745,7 +750,12 @@ sealed interface Screen : NavKey {
     data object Workspaces : Screen
 
     @Serializable
-    data class WorkspaceDetail(val id: String) : Screen
+    data class WorkspaceDetail(
+        val id: String,
+        val initialTab: String? = null,
+        val initialArea: String? = null,
+        val initialPath: String? = null,
+    ) : Screen
 
     @Serializable
     data class WorkspaceTerminal(val id: String) : Screen

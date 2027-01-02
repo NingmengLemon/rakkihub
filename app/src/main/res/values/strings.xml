@@ -1167,6 +1167,8 @@
   <string name="tool_ui_shell_timeout">timeout</string>
   <string name="tool_ui_shell_exit">exit %s</string>
   <string name="tool_ui_file">file</string>
+  <string name="tool_ui_open_file">Open file</string>
+  <string name="tool_ui_open_folder">Open folder</string>
   <string name="workspace_page_name_duplicate">Name already exists</string>
   <string name="setting_mcp_page_name_invalid">Name can only contain English letters and numbers</string>
   <string name="log_page_record_requests">Record requests</string>
@@ -1618,6 +1620,7 @@
   <string name="workspace_detail_name_exists">A file or folder with this name already exists</string>
   <string name="chat_page_open_conversation_list">Conversation list</string>
   <string name="chat_page_new_conversation">New conversation</string>
+  <string name="chat_page_open_workspace">Open workspace</string>
   <string name="clear">Clear</string>
   <string name="download">Download</string>
   <string name="refresh">Refresh</string>
