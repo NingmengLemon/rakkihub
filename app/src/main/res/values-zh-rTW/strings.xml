@@ -1605,4 +1605,6 @@
   <string name="workspace_file_save_failed">儲存失敗</string>
   <string name="workspace_file_load_failed">讀取檔案失敗</string>
   <string name="setting_provider_page_share_title">分享供應商</string>
+  <string name="setting_display_page_workspace_editor_line_numbers_title">工作區編輯器行號</string>
+  <string name="setting_display_page_workspace_editor_line_numbers_desc">在工作區文字編輯器中顯示行號</string>
 </resources>

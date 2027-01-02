@@ -49,11 +49,6 @@
 
 ## 待办方向
 
-### 近期优先
-
-- **工作区编辑与预览体验**：
-  - 文本编辑器可选显示行号（需确定逻辑行/视觉行与 `scrollState` 同步，不引入重型编辑器依赖）。
-
 ### 待办（未排期）
 
 - **聊天文本长按选择缺口**：补齐剩余工具摘要与纯 `Text` 卡片、引用列表、图片替代文本、用户气泡点击取消选区、复制 sheet 非 Text part 与选择模式复制动作（纯 `Text` 用 AndroidX `SelectionContainer`，BetterText 叶子保持 `SelectableContent`）。

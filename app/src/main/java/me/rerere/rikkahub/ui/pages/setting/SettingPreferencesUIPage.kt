@@ -370,6 +370,16 @@ fun SettingPreferencesUIPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_line_numbers_desc)) },
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_line_numbers_title)) },
                     )
+                    switchItem(
+                        checked = displaySetting.workspaceEditorLineNumbers,
+                        onCheckedChange = { updateDisplaySetting(displaySetting.copy(workspaceEditorLineNumbers = it)) },
+                        supportingContent = {
+                            Text(stringResource(R.string.setting_display_page_workspace_editor_line_numbers_desc))
+                        },
+                        headlineContent = {
+                            Text(stringResource(R.string.setting_display_page_workspace_editor_line_numbers_title))
+                        },
+                    )
                 }
             }
         }

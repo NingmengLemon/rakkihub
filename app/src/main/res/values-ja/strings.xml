@@ -1605,4 +1605,6 @@
   <string name="workspace_file_save_failed">保存に失敗しました</string>
   <string name="workspace_file_load_failed">ファイルの読み込みに失敗しました</string>
   <string name="setting_provider_page_share_title">プロバイダーを共有</string>
+  <string name="setting_display_page_workspace_editor_line_numbers_title">ワークスペースエディタの行番号</string>
+  <string name="setting_display_page_workspace_editor_line_numbers_desc">ワークスペースのテキストエディタに行番号を表示</string>
 </resources>

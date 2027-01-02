@@ -50,4 +50,19 @@ class DisplaySettingTest {
         )
         assertTrue(JsonInstant.decodeFromString(DisplaySetting.serializer(), encoded).diffAutoWrap)
     }
+
+    @Test
+    fun `old display settings default workspace editor line numbers on`() {
+        val setting = JsonInstant.decodeFromString(DisplaySetting.serializer(), "{}")
+        assertTrue(setting.workspaceEditorLineNumbers)
+    }
+
+    @Test
+    fun `workspace editor line numbers round trips`() {
+        val encoded = JsonInstant.encodeToString(
+            DisplaySetting.serializer(),
+            DisplaySetting(workspaceEditorLineNumbers = false),
+        )
+        assertFalse(JsonInstant.decodeFromString(DisplaySetting.serializer(), encoded).workspaceEditorLineNumbers)
+    }
 }

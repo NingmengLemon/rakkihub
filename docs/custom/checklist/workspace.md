@@ -361,3 +361,18 @@
 - 理由：原工作区 Markdown 预览使用裸 `MaterialMarkdown`，代码块无语法高亮/复制/折叠/行号，表格与公式简陋，且相对路径图片 `![]()` 仅显示占位文本。
 - 合并注意：`MarkdownBlock` 的 `imageModelResolver` 默认为 `null`，不影响聊天消息等现有调用方；工作区预览必须保持 `file://` 与 `content://` 拦截及 `canonicalFile` 边界检查，不得直接把原始 Markdown 图片 URL 透传给 Coil。不涉及 Room、Settings 或文案变更。
 - 测试：`WorkspacePreviewGuardTest`（新增 2 条用例，覆盖相对/绝对/SSH/百分号编码/远程与 `data:image` 放行，以及 `file://`/`content://`/`data:text/html`/越界穿越/非图片扩展名拦截）与 `spotlessCheck`、`markdownlint-cli2` 通过。
+
+<a id="c235"></a>
+
+## C235 工作区文本编辑器可选行号栏
+
+- 来源：本分支体验改进，在不引入重型第三方编辑器的前提下为工作区文本编辑器补齐行号，不是上游提交。
+- 落点：
+  - `app/.../data/datastore/Settings.kt`：`DisplaySetting` 新增带默认值的 `workspaceEditorLineNumbers: Boolean = true`（旧设置反序列化默认开启）。
+  - `app/.../ui/pages/setting/SettingPreferencesUIPage.kt`：在「代码显示设置」分组新增「工作区编辑器行号」统一开关；四份 `app/src/main/res/values*/strings.xml` 同步新增 `setting_display_page_workspace_editor_line_numbers_title` 与 `setting_display_page_workspace_editor_line_numbers_desc`。
+  - 新增 `app/.../ui/pages/extensions/workspace/WorkspaceEditorLineNumbers.kt`：提供逻辑行起点计算 `computeLogicalLineStarts`、视口二分定位 `findVisibleLogicalLineRange`、宽度位数计算 `gutterDigitCount` 及 `EditorLineNumberGutter` 组件；基于 `BasicTextField` 的 `TextLayoutResult` 为每个逻辑行首视觉行绘制右对齐行号，软换行时不错位，且在 `Canvas` 绘制阶段读取 `scrollState.value` 避免滚动重组。
+  - `app/.../ui/pages/extensions/workspace/WorkspaceFileEditorPage.kt`：源码编辑视图由 `TextField` 切为共享垂直边距与 `scrollState` 的 `Row(EditorLineNumberGutter + BasicTextField)`，保留原有焦点/输入法恢复、`savedScroll` 与只读模式。
+  - 新增 `WorkspaceEditorLineNumbersTest` 并补充 `DisplaySettingTest` 默认值与序列化往返用例。
+- 理由：在手机上排查工作区代码或日志时缺少行号定位困难；直接借助 `TextLayoutResult` 与绘制期按需绘制可见行，即可在保持自动换行的同时对齐逻辑行与视觉行，不引入额外大体积编辑器依赖。
+- 合并注意：`DisplaySetting.workspaceEditorLineNumbers` 必须保持 `= true` 默认值以兼容历史设置文件与官方备份；`BasicTextField` 不自动继承 `LocalContentColor`，必须显式指定 `editorTextStyle.color` 与 `cursorBrush`；编辑器与行号栏的 `EDITOR_VERTICAL_PADDING` 需保持一致以确保首行像素对齐。不涉及 Room 变更。
+- 测试：`WorkspaceEditorLineNumbersTest`（3 条）、`DisplaySettingTest`（新增 2 条）、`i18n list --missing`（0 缺翻）、`spotlessCheck` 与 `markdownlint-cli2` 通过；未在真机核对长行软换行与大文件滚动手感。

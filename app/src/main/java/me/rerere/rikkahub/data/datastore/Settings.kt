@@ -267,6 +267,7 @@ data class DisplaySetting(
     val codeBlockAutoCollapse: Boolean = false,
     val diffAutoWrap: Boolean = false,
     val showLineNumbers: Boolean = false,
+    val workspaceEditorLineNumbers: Boolean = true,
     val ttsOnlyReadQuoted: Boolean = false,
     val ttsOnlyReadOutsideBrackets: Boolean = false,
     val autoPlayTTSAfterGeneration: Boolean = false,

@@ -1,14 +1,17 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -19,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,6 +64,7 @@ import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.components.richtext.MarkdownBlock
 import me.rerere.rikkahub.ui.components.richtext.SelectableContent
 import me.rerere.rikkahub.ui.context.LocalNavController
+import me.rerere.rikkahub.ui.context.LocalSettings
 import me.rerere.rikkahub.ui.context.LocalToaster
 import me.rerere.rikkahub.ui.theme.CustomColors
 import me.rerere.rikkahub.ui.theme.JetbrainsMono
@@ -121,6 +126,7 @@ fun WorkspaceFileEditorPage(
     var loadedText by remember { mutableStateOf("") }
     var showUnsavedDialog by remember { mutableStateOf(false) }
     val navController = LocalNavController.current
+    val showLineNumbers = LocalSettings.current.displaySetting.workspaceEditorLineNumbers
     val currentText = textState.text.toString()
     val dirty = editable && !loading && loadError == null && currentText != loadedText
     val scrollState = rememberScrollState()
@@ -323,23 +329,57 @@ fun WorkspaceFileEditorPage(
                 )
             }
 
-            else -> TextField(
-                state = textState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .imePadding()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { editorFocused = it.isFocused },
-                readOnly = !editable,
-                lineLimits = TextFieldLineLimits.MultiLine(),
-                scrollState = scrollState,
-                textStyle = LocalTextStyle.current.copy(
+            else -> {
+                val editorTextStyle = LocalTextStyle.current.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontFamily = JetbrainsMono,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
-                ),
-            )
+                )
+                val logicalLineStarts = remember(currentText) { computeLogicalLineStarts(currentText) }
+                var textLayoutResult by remember(id, area, path) { mutableStateOf<TextLayoutResult?>(null) }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .imePadding()
+                        .background(MaterialTheme.colorScheme.surface),
+                ) {
+                    if (showLineNumbers) {
+                        EditorLineNumberGutter(
+                            logicalLineStarts = logicalLineStarts,
+                            textLayoutResult = textLayoutResult,
+                            scrollState = scrollState,
+                            verticalPadding = EDITOR_VERTICAL_PADDING,
+                            textStyle = editorTextStyle,
+                        )
+                    }
+                    BasicTextField(
+                        state = textState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { editorFocused = it.isFocused },
+                        readOnly = !editable,
+                        lineLimits = TextFieldLineLimits.MultiLine(),
+                        scrollState = scrollState,
+                        textStyle = editorTextStyle,
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        onTextLayout = { getResult -> textLayoutResult = getResult() },
+                        decorator = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 12.dp, vertical = EDITOR_VERTICAL_PADDING),
+                            ) {
+                                innerTextField()
+                            }
+                        },
+                    )
+                }
+            }
         }
     }
 
@@ -468,6 +508,8 @@ private fun WorkspaceWebPreview(
 
 /** SVG 预览上限，超过后只给提示，不把整份文件交给 WebView。 */
 private const val MAX_SVG_PREVIEW_CHARS = 1_000_000
+
+private val EDITOR_VERTICAL_PADDING = 12.dp
 
 /** Markdown 预览上限，和 workspace 文件大小上限对齐；超过后保留源码入口。 */
 private const val MAX_MARKDOWN_PREVIEW_CHARS = 512_000
